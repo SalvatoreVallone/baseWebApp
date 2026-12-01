@@ -180,7 +180,14 @@ const untranslated = langs
   .flatMap(l =>
     [...values[l]]
       .filter(([k]) => !k.includes('jhipster-needle')) // segnaposto del generatore: "do not translate!"
-      .filter(([k, v]) => values[native].get(k) === v && v.replace(/\{\{[^}]*\}\}|<[^>]+>/g, ' ').trim().split(/\s+/).length >= 3)
+      .filter(
+        ([k, v]) =>
+          values[native].get(k) === v &&
+          v
+            .replace(/\{\{[^}]*\}\}|<[^>]+>/g, ' ')
+            .trim()
+            .split(/\s+/).length >= 3,
+      )
       .map(([k, v]) => `[${l}] ${k} = "${v.length > 70 ? `${v.slice(0, 67)}...` : v}"`),
   );
 section(`Avviso: valori identici a '${native}' (probabilmente non tradotti)`, untranslated);
