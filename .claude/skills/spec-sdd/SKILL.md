@@ -5,7 +5,8 @@ description: "Formato e ciclo di vita delle specifiche per lo sviluppo guidato d
 
 # Specifiche (SDD)
 
-Ogni sviluppo parte da una spec approvata dall'utente. La spec è il contratto fra gli agenti: il coder
+Ogni sviluppo parte da una spec approvata dall'utente. Unica eccezione: i **fix piccoli**, con i
+criteri della modalità 2 di `.claude/agents/coder.md`; appena un fix richiede una scelta, torna qui. La spec è il contratto fra gli agenti: il coder
 implementa i task, il revisore verifica i criteri di accettazione, l'agente etichette installa le
 chiavi elencate.
 

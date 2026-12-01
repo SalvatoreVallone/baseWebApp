@@ -26,7 +26,7 @@ mergiata dall'utente. Gli agenti non fanno commit, push né PR: li fa la session
 | Agente | Ruolo | Scrive in | Skill che usa |
 |--------|-------|-----------|---------------|
 | `analista` | Dalla richiesta alla spec: requisiti, criteri di accettazione, impatti, task | `specs/**` | `leggi-docs`, `spec-sdd`, `etichette-i18n` (tono) |
-| `coder` | Implementa i task della spec approvata | codice, test, configurazione | `stile-codice`, `leggi-docs`, `verifica` |
+| `coder` | Implementa i task della spec approvata, o un fix piccolo senza spec | codice, test, configurazione | `stile-codice`, `leggi-docs`, `verifica` |
 | `etichette` | Controlla e installa le chiavi i18n in tutte le lingue | `src/main/webapp/i18n/**`, `src/main/resources/i18n/**` | `etichette-i18n` |
 | `revisore` | Revisiona rispetto a spec, stile e verifiche; non modifica nulla | — | `stile-codice`, `verifica`, `etichette-i18n` |
 
@@ -47,6 +47,10 @@ mergiata dall'utente. Gli agenti non fanno commit, push né PR: li fa la session
 - **Implementare**: "usa il coder sui task T1–T3 di specs/<id>" e, in parallelo, "usa l'agente etichette
   su specs/<id>".
 - **Rivedere**: "usa il revisore sul branch corrente per specs/<id>".
+- **Fix piccolo, senza spec**: "usa il coder per <problema>" (CI rossa, bug con causa chiara,
+  refuso, patch di una dipendenza). Criteri e punto di uscita verso l'analista in
+  [`agents/coder.md`](agents/coder.md); la revisione è facoltativa ma consigliata se il fix tocca
+  sicurezza o codice generato.
 - Le skill si caricano da sole quando la descrizione corrisponde al lavoro; si possono anche citare.
 
 ## Parallelismo: la regola che evita i conflitti
