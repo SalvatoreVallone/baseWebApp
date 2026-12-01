@@ -8,7 +8,7 @@ numero di riga: righe e dimensioni aggiornate le dà `sezione.sh <file>`.
 | Documento | Contiene | Aprilo quando | Sezioni chiave |
 |-----------|----------|---------------|----------------|
 | `docs/piattaforma-base.md` | Architettura e roadmap della base: decisioni, cosa dà JHipster e cosa è custom, artefatti condivisi, rapporto con i consumer | Serve capire **perché** una cosa è fatta così, o a che punto è la roadmap | `1. Decisioni`, `2. Cosa dà JHipster`, `3. Artefatti`, `4. Roadmap — Traccia BASE`, `5. Consumer della base`, `6. Valutazione dello stack` |
-| `docs/sviluppo-autonomo.md` | Processo: step, branch, PR, commit, Definition of Done, registro degli step | Inizio e fine di ogni step; prima di una PR | `2. Stato della roadmap`, `3.1 Branch`, `3.2 Commit`, `4. Definition of Done`, `5. Procedura operativa`, `Template descrizione PR`, `6. Registro`, `7. Vincoli tecnici` |
+| `docs/sviluppo-autonomo.md` | Processo: step, branch, PR, commit, Definition of Done, registro degli step | Inizio e fine di ogni step; prima di una PR | `2. Stato della roadmap`, `2.1 Prossimi passi`, `2.2 Decisioni aperte`, `2.3 Ripresa`, `3.1 Branch`, `3.2 Commit`, `4. Definition of Done`, `5. Procedura operativa`, `Template descrizione PR`, `6. Registro`, `7. Vincoli tecnici` |
 | `docs/convenzioni-api.md` | Contratto API: `/api/v1` e `@ApiV1`, errori RFC 7807 (incluso il 429), paginazione, CORS, OpenAPI | Si aggiunge o modifica un endpoint | `1.1 Come si espone`, `2. Formato degli errori`, `3. Paginazione`, `4. CORS`, `6. Checklist per un nuovo endpoint` |
 | `docs/guida-entita-jdl.md` | Entità definite in JDL, rigenerazione, esposizione sotto `/api/v1` | Si aggiunge o modifica un'entità di dominio | `2. Scrivere il JDL`, `3. Generare`, `4. Esporre l'entità`, `5. Verifica` |
 | `docs/sicurezza.md` | Postura di sicurezza: OWASP, CSRF, hardening, rate limit, scansioni, triage CodeQL, raccomandazioni aperte, dati sensibili, checklist | Qualsiasi modifica a auth, endpoint, log, dati sensibili, dipendenze | `3.3 CSRF`, `4.1 Rate limit`, `5.1 Aggiornamenti`, `5.2 Triage`, `6. Raccomandazioni aperte`, `7. Dati sensibili`, `8. Checklist` |
@@ -33,3 +33,5 @@ le estende. I documenti di dominio lunghi vanno letti **solo** per sezioni.
 | Cosa non deve finire nei log? | `sicurezza.md` → `5.2 Triage`, `7. Dati sensibili` |
 | Come configuro un provider AI? | README dello starter → `Configurazione` |
 | A che punto è la roadmap? | `sviluppo-autonomo.md` → `2. Stato della roadmap` |
+| Cosa si fa adesso, e in che ordine? | `sviluppo-autonomo.md` → `2.1 Prossimi passi` |
+| Riprendo in una sessione nuova: da dove? | `sviluppo-autonomo.md` → `2.3 Ripresa` |
