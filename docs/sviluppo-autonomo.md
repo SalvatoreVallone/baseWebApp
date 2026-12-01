@@ -35,10 +35,7 @@
 
 Legenda stato: ✅ completata · 🔜 prossimo step · ⬜ da fare · 🔒 bloccata da dipendenza
 
-Stato di dettaglio e deliverable per ogni step: [`piattaforma-base.md`](piattaforma-base.md) §4–5.
-Qui la vista combinata di avanzamento.
-
-**Traccia BASE** — repo piattaforma base (da creare, scaffold **JHipster**):
+Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.md) §4–5.
 
 | Step | Obiettivo | Stato | Branch | PR |
 |------|-----------|-------|--------|----|
@@ -51,12 +48,76 @@ Qui la vista combinata di avanzamento.
 | B3 — Starter AI/ML | contratto provider pluggable + adapter REST + mock (Maven, `.m2` locale) | ✅ | `B3-starter-ai-ml` | #7 (mergiata) |
 | B3b — Triage alert CodeQL | fix dei due alert reali + motivazioni per i dismiss | ✅ | `B3b-triage-codeql` | #8 (mergiata) |
 | B3c — Setup SDD | agenti e skill in `.claude/` per lavorare per spec e in parallelo | ✅ | `B3c-setup-sdd` | #9 (mergiata) |
-| B3d — Framework neutrale | base slegata da skin-lesion: documenti, esempi e test senza dominio | 🔜 in review | `B3d-framework-neutrale` | — |
-| B4 — Blueprint deploy costo-zero | GraalVM native (opz.), free-tier, ML isolato | ⬜ | — | — |
-| B5 — Archetype/create-app | ricetta nuovo consumer (JDL + starter) | ⬜ | — | — |
+| B3d — Framework neutrale | base slegata da skin-lesion: documenti, esempi e test senza dominio | ✅ | `B3d-framework-neutrale` | #10 (mergiata) |
+| B3d1 — Prossimi passi | backlog ordinato e procedura di ripresa (questa sezione) | 🔜 in review | `B3d1-prossimi-passi` | — |
+| B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | ⬜ | — | — |
+| B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | ⬜ | — | — |
+| B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | ⬜ | — | — |
+| B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` | ⬜ | — | — |
+| B5 — Archetype/create-app | ricetta ripetibile per avviare un consumer | 🔒 B4b | — | — |
 
-> **Prossimo passo concreto:** merge di **B3d**; poi la sperimentazione del primo consumer (nel suo
-> repository) oppure **B4** (deploy costo-zero) / **B5** (archetype) sulla base.
+### 2.1 Prossimi passi, in ordine
+
+1. **B3e — Etichette i18n** (piccolo; primo ciclo completo degli agenti). Il controllo
+   `node .claude/skills/etichette-i18n/controlla-i18n.mjs` riporta: 3 chiavi presenti in `en` e
+   assenti in `it` (`userManagement.home.notFound`, `userManagement.id`, `userManagement.imageUrl`
+   in `it/user-management.json`; la prima è usata nella lista utenti), 17 testi italiani rimasti in
+   inglese, e `login.messages.error.ratelimited` all'imperativo invece che nella forma impersonale
+   (regola nella skill `etichette-i18n`). **Come:** `analista` → spec breve in `specs/B3e-etichette/`
+   → approvazione dell'utente → `etichette` → `revisore`. **Fatto quando:** il controllo esce con 0
+   chiavi mancanti e i testi non tradotti rimasti sono motivati (es. termini tecnici).
+2. **B3f — Action CI aggiornate** (fix piccolo del `coder`). Le annotation dei run segnalano action su
+   Node 20 deprecato e `actions/setup-java@v4` non più aggiornato. Portare `checkout`, `setup-java`,
+   `setup-node`, `upload-artifact` alle major correnti in `ci.yml` e `security.yml` (verificare le
+   versioni dalle release ufficiali, non a memoria). **Fatto quando:** run verde senza avvisi di
+   deprecazione.
+3. **B4 — Deploy costo-zero** (lo step più importante che manca: la base non è mai stata in
+   produzione). Scegliere e provare un target free tier (es. Oracle Always Free + Postgres gestito);
+   verificare **su istanza reale** CSP di produzione e HSTS (`sicurezza.md` §4, nota di verifica);
+   chiudere le raccomandazioni legate al deploy (`sicurezza.md` §6: TLS end-to-end, gestione dei
+   segreti, `server.forward-headers-strategy` per il rate limit dietro proxy); GraalVM native
+   opzionale. Richiede decisioni dell'utente su provider e account: parte dall'`analista`.
+4. **B4b — Publishing dello starter**: oggi è solo nel `.m2` locale, quindi la CI di qualsiasi
+   consumer fallisce a risolverlo. Attivare la pubblicazione (GitHub Packages da GitHub Actions,
+   configurazione già scritta e commentata nel pom dello starter) e fare la release `0.1.0` (SemVer).
+   **Prerequisito** dell'app di esperimento.
+5. **B5 — Archetype/create-app**: ricetta per avviare un consumer (JDL iniziale, dipendenza dallo
+   starter, copia della `.claude` con l'indice adattato). Da fare subito prima di avviare l'app di
+   esperimento, **quando l'utente dà il via**: è lui a decidere quando e come iniziarla.
+
+### 2.2 Decisioni aperte (spettano all'utente)
+
+- **App di esperimento**: dominio, repository e tempi li comunica l'utente; finché non lo fa non si
+  avvia nulla.
+- **PII nei log**: email e login a livello DEBUG nel codice generato (`sicurezza.md` §6). Ridurli
+  significa divergere da JHipster.
+- **Refresh token / scadenza più corta** dei JWT (`sicurezza.md` §6): utile per consumer con dati
+  sensibili.
+- **Ruleset di `main`**: la regola `code_scanning` non risulta più attiva (era presente a fine
+  novembre); `required_status_checks` invece è attiva. Da confermare se voluto.
+- **Alert CodeQL**: i 15 da chiudere a mano con le motivazioni di `sicurezza.md` §5.2 (il dismiss
+  richiede l'interfaccia di GitHub).
+
+### 2.3 Ripresa del lavoro in una nuova sessione
+
+1. `git fetch origin && git switch main && git pull`; verificare che non ci siano branch aperti.
+2. Leggere questa §2 con la skill `leggi-docs`, non il documento intero:
+   `bash .claude/skills/leggi-docs/sezione.sh docs/sviluppo-autonomo.md "2. Stato"`.
+3. Il flusso di lavoro è in [`.claude/README.md`](../.claude/README.md): spec per gli step che
+   richiedono scelte, `coder` in modalità fix per quelli piccoli, `revisore` prima della PR.
+4. Prendere il primo step ⬜ di §2.1 e seguire la procedura di §5.
+
+**Ambiente di sviluppo noto** (limiti che hanno già causato errori):
+
+- Node non è nel PATH: `export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use --lts`.
+- Docker assente: gli IT con Testcontainers si verificano solo in CI (skill `verifica`).
+- Né `gh` né token GitHub: si fa push del branch e si fornisce l'URL compare (§3.3).
+- `main` è protetto: PR obbligatoria e check della CI obbligatori.
+- L'esito della CI si legge dall'API pubblica (job, step e annotation); log dei job, artifact e alert
+  di code scanning richiedono login: vanno chiesti all'utente.
+- Per il lint si usa `npm run lint` (`eslint .` su tutto il repo), non `npx eslint <cartella>`; per
+  il backend `verify`, non `test`.
+- Niente righe di attribuzione in commit e PR (§3.2).
 
 ---
 
@@ -71,6 +132,9 @@ Qui la vista combinata di avanzamento.
 
 - Messaggi in italiano, imperativi e specifici, coerenti con lo storico del repo.
 - Commit piccoli e coerenti (uno per unità logica), non un unico commit-monstre a fine step.
+- **Nessuna riga di attribuzione**: niente `Co-Authored-By: Claude …` nei commit e niente
+  "Generated with Claude Code" nelle descrizioni delle PR. È una scelta dell'utente e prevale
+  sulle impostazioni predefinite degli strumenti.
 
 ### 3.3 Pull request
 
@@ -169,6 +233,8 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-01 | B3d1 | `B3d1-prossimi-passi` | in review | Chiusura della sessione: §2 riscritta per la ripresa in una sessione nuova — tabella aggiornata con gli step futuri già numerati (B3e etichette, B3f action CI, B4 deploy, B4b publishing dello starter, B5 archetype bloccato da B4b), backlog ordinato con motivo, modalità e criterio di fatto per ciascuno (§2.1), decisioni che spettano all'utente (§2.2), procedura di ripresa con i limiti dell'ambiente che hanno già causato errori (§2.3). |
+| 2026-12-01 | B3d | `B3d-framework-neutrale` | ✅ mergiata (PR #10) | Base slegata da skin-lesion, mergiata su `main` (commit `4a68ec3`). |
 | 2026-12-01 | B3d | `B3d-framework-neutrale` | in review | Base **slegata da skin-lesion**, su decisione dell'utente: il primo consumer sperimentato sarà un'altra applicazione. Rimossi la traccia `S0–S5` dalle roadmap, la sezione sul codice legacy di skin-lesion e i vincoli tecnici presi da `analisi-tecnica.md` (Flyway, descriptor YAML, posizionamento non-diagnostico). Resi generici i contenuti validi per qualunque consumer: `sicurezza.md` §7 da *Dati sanitari* a *Dati sensibili*; esempi di `convenzioni-api.md`, `guida-entita-jdl.md`, Javadoc di `@ApiV1`, README e test dello starter senza dominio dermatologico (`Invoice`/`/invoices`, task `image-classification`, etichette `cat`/`dog`, servizio `inference-service`). Il registro storico (§6) resta invariato: è un log. |
 | 2026-12-01 | B3c | `B3c-setup-sdd` | ✅ mergiata (PR #9) | Setup SDD mergiato su `main` (commit `1ba02cc`). |
 | 2026-12-01 | B3c | `B3c-setup-sdd` | in review | Setup per lo sviluppo guidato da spec in `.claude/`: 4 agenti (`analista`, `coder`, `revisore`, `etichette` — quest'ultimo su Sonnet) e 5 skill (`leggi-docs`, `stile-codice`, `verifica`, `spec-sdd`, `etichette-i18n`), più `specs/` con template. `docs/` resta l'unica fonte: la `.claude` la indicizza (`indice.md`) e la legge per sezioni (`sezione.sh`: la §4.1 di `sicurezza.md` sono 48 righe su 256). Controllo i18n deterministico (`controlla-i18n.mjs`), provato su un progetto sintetico (verde quando è tutto tradotto, trova le chiavi mancanti con exit 1). Primo run della CI rosso: `eslint .` (il `pretest` del job frontend) applica Prettier anche allo script in `.claude/`, che `prettier:check` non copre; formattato dall'agente `coder` (primo uso reale) e skill `verifica` corretta per indicare `npm run lint`. Aggiunta al `coder` una **modalità fix piccolo** senza spec, con criteri d'ingresso e uscita verso l'`analista` se il fix richiede una scelta. Validati: frontmatter YAML di skill e agenti (trovato e corretto un `: ` non quotato che avrebbe impedito il caricamento di una skill), 45 riferimenti a sezioni dell'indice, percorsi e classi citati. **Trovato al primo uso**, non corretto in questo step: in `it/user-management.json` mancano 3 chiavi (fra cui `userManagement.home.notFound`, usata nella lista utenti), 17 testi italiani sono rimasti in inglese, e il messaggio di rate limit di B2b usa l'imperativo invece della forma impersonale. |

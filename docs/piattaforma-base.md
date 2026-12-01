@@ -65,9 +65,13 @@ Legenda: ✅ fatta · 🔜 prossimo · ⬜ da fare. Ogni step = un branch + una 
 | **B3 — Starter AI/ML** | Il pezzo custom | ✅ | `ai-ml-integration-starter` in `starters/ai-ml-integration-starter/` (progetto Maven indipendente): contratto `InferenceProvider` + `InferenceProviderRegistry`, adapter REST (`RestInferenceProvider`), provider mock, auto-configuration e proprietà `platform.ai.*`. SemVer da `0.1.0-SNAPSHOT`; publishing su `.m2` locale, GitHub Packages predisposto ma non attivo (serve un token). Coperto dalla CI: job `Starter AI/ML` in `ci.yml`, più CodeQL e dependency-check in `security.yml`. PR #7 mergiata. Vedi `starters/ai-ml-integration-starter/README.md` |
 | **B3b — Triage alert CodeQL** | Alert di sicurezza chiusi con criterio | ✅ | Primi 17 alert prodotti da CodeQL dopo il fix di B2c1: corrette le due cose reali (activation/reset key nei log, range regex permissivi), le altre 15 documentate come mitigate o corrette by design con le motivazioni per il dismiss. PR #8 mergiata. Vedi `sicurezza.md` §5.2 |
 | **B3c — Setup SDD** | Lavoro per spec, diviso fra agenti | ✅ | `.claude/` con 4 agenti (analista, coder, revisore, etichette) e 5 skill (lettura dei docs per sezioni, stile Java/Angular, verifica, formato delle spec, controllo i18n); `specs/` con template. Pensato per il framework e per le webapp consumer, che copiano la cartella. PR #9 mergiata. Vedi `.claude/README.md` |
-| **B3d — Framework neutrale** | Base agnostica rispetto al dominio | 🔜 in review | Base slegata da skin-lesion: niente traccia `S*` né riferimenti al suo dominio; esempi e test neutri (`Customer`/`Invoice`, `image-classification`); `sicurezza.md` §7 su dati sensibili in generale. Vedi §5 |
-| **B4 — Blueprint deploy costo-zero** | Produzione a costo zero | ⬜ | Profilo GraalVM native (opzionale) documentato; target di deploy free-tier provato (es. Oracle Always Free + Postgres gestito); ML isolato/scale-to-zero |
-| **B5 — Archetype/create-app** | Avvio nuovo progetto | ⬜ | Ricetta ripetibile per un nuovo consumer: JDL base + dipendenza starter AI/ML + convenzioni; eventuale Angular lib se necessaria |
+| **B3d — Framework neutrale** | Base agnostica rispetto al dominio | ✅ | Base slegata da skin-lesion: niente traccia `S*` né riferimenti al suo dominio; esempi e test neutri (`Customer`/`Invoice`, `image-classification`); `sicurezza.md` §7 su dati sensibili in generale. PR #10 mergiata. Vedi §5 |
+| **B3d1 — Prossimi passi** | Ripresa in una nuova sessione | 🔜 in review | Backlog ordinato, decisioni aperte e procedura di ripresa in `sviluppo-autonomo.md` §2 |
+| **B3e — Etichette i18n** | Traduzioni complete | ⬜ | 3 chiavi mancanti in `it`, 17 testi non tradotti, tono del messaggio di rate limit; primo ciclo completo degli agenti (analista → etichette → revisore) |
+| **B3f — Action CI aggiornate** | CI senza avvisi di deprecazione | ⬜ | `checkout`, `setup-java`, `setup-node`, `upload-artifact` alle major correnti; fix piccolo del coder |
+| **B4 — Blueprint deploy costo-zero** | Produzione a costo zero | ⬜ | Primo deploy reale su free tier (es. Oracle Always Free + Postgres gestito); CSP di produzione e HSTS verificati su istanza avviata; TLS end-to-end, gestione dei segreti, `forward-headers-strategy` per il rate limit dietro proxy (`sicurezza.md` §6); GraalVM native opzionale; ML isolato/scale-to-zero |
+| **B4b — Publishing dello starter** | Starter usabile fuori da questa macchina | ⬜ | Pubblicazione su GitHub Packages da GitHub Actions (configurazione già nel pom, commentata) e release `0.1.0`: senza, la CI di un consumer non risolve la dipendenza |
+| **B5 — Archetype/create-app** | Avvio nuovo progetto | 🔒 B4b | Ricetta ripetibile per un nuovo consumer: JDL base + dipendenza starter AI/ML + convenzioni; eventuale Angular lib se necessaria |
 
 > Molto più corta della bozza precedente: gli ex B1/B2/B4/B5 (generatore, backend-core, identità,
 > shell) sono assorbiti da JHipster in **B0**.
@@ -115,7 +119,8 @@ convenzioni (`convenzioni-api.md`, `sicurezza.md`) e il setup degli agenti (`.cl
 Se lo sviluppo di un consumer richiede di cambiare la base, quella parte diventa uno step `B*` di
 questo repo, generico e riusabile; il resto resta nel consumer.
 
-> **Ordine:** B4 (deploy) e B5 (archetype) quando la forma del primo consumer è chiara.
+> **Ordine:** B3e → B3f → B4 → B4b → B5; B5 subito prima di avviare il primo consumer, quando
+> l'utente dà il via. Dettaglio e motivi: `sviluppo-autonomo.md` §2.1.
 >
 > **Decisioni prese per B3** (2026-10-20, attuate in B3): lo starter vive in una **sottocartella di
 > questo repo** (`starters/ai-ml-integration-starter/`, pom indipendente, nessun impatto sul pom
