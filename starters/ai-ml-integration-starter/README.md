@@ -41,7 +41,7 @@ public class ScreeningService {
   }
 
   public String classify(String imageBase64) {
-    InferenceResponse response = providers.infer(InferenceRequest.of("skin-lesion-classification", Map.of("image", imageBase64)));
+    InferenceResponse response = providers.infer(InferenceRequest.of("image-classification", Map.of("image", imageBase64)));
     return response.best().map(Prediction::label).orElse("inconcludente");
   }
 }
@@ -62,13 +62,13 @@ platform:
       name: mock
       tasks: [] # vuoto = qualunque task
       predictions: # vuoto = una predizione segnaposto
-        melanoma: 0.9
-        nevus: 0.1
+        cat: 0.9
+        dog: 0.1
     rest:
       ml: # il nome della chiave è il nome del provider
-        base-url: http://ml-service:8000
+        base-url: http://inference-service:8000
         path: /infer
-        tasks: [skin-lesion-classification]
+        tasks: [image-classification]
         connect-timeout: 2s
         read-timeout: 30s
         api-key-header: X-API-Key
@@ -88,13 +88,13 @@ Si possono configurare più provider REST contemporaneamente (uno per chiave sot
 `POST <base-url><path>`
 
 ```json
-{ "task": "skin-lesion-classification", "inputs": { "image": "base64..." }, "metadata": {} }
+{ "task": "image-classification", "inputs": { "image": "base64..." }, "metadata": {} }
 ```
 
 Risposta attesa: un array `predictions` di oggetti con `label` e `score`.
 
 ```json
-{ "predictions": [{ "label": "melanoma", "score": 0.93 }], "model_version": "1.2.0" }
+{ "predictions": [{ "label": "cat", "score": 0.93 }], "model_version": "1.2.0" }
 ```
 
 I campi fuori contratto (qui `model_version`) restano leggibili in `InferenceResponse.raw()`. Un
@@ -131,7 +131,7 @@ questo pom a ogni PR; CodeQL e OWASP dependency-check lo analizzano insieme all'
 
 `install` pubblica nel repository Maven **locale** (`~/.m2`): è la modalità scelta per ora, perché su
 questa macchina non c'è un token GitHub e un deploy remoto non sarebbe verificabile. Le applicazioni
-consumatrici (skin-lesion, step S0/S1) risolvono così la dipendenza.
+consumatrici risolvono così la dipendenza.
 
 **GitHub Packages** è predisposto ma non attivo: il blocco `distributionManagement` è commentato nel
 [`pom.xml`](pom.xml). Per abilitarlo servono (1) un token con scope `write:packages`, (2) il server

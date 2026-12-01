@@ -11,13 +11,13 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 /**
- * Adapter verso un servizio di inferenza HTTP (es. il {@code ml-service} FastAPI di skin-lesion).
+ * Adapter verso un servizio di inferenza HTTP (es. un servizio FastAPI che espone un modello).
  *
  * <p><strong>Contratto HTTP atteso.</strong> {@code POST <base-url><path>} con corpo JSON:</p>
  * <pre>{"task": "...", "inputs": { ... }, "metadata": { ... }}</pre>
  * <p>e risposta JSON che contenga un array {@code predictions} di oggetti con {@code label} e
  * {@code score}:</p>
- * <pre>{"predictions": [{"label": "melanoma", "score": 0.93}], "model_version": "1.2.0"}</pre>
+ * <pre>{"predictions": [{"label": "cat", "score": 0.93}], "model_version": "1.2.0"}</pre>
  * <p>I campi fuori contratto (qui {@code model_version}) restano disponibili in
  * {@link InferenceResponse#raw()}. Un servizio che non rispetta questa forma si integra scrivendo
  * un {@link InferenceProvider} dedicato nell'applicazione, non piegando questo adapter.</p>

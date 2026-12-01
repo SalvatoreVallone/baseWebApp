@@ -31,14 +31,14 @@ class AiMlIntegrationAutoConfigurationTest {
         runner
             .withPropertyValues(
                 "platform.ai.mock.enabled=false",
-                "platform.ai.rest.ml.base-url=https://ml-service.test",
-                "platform.ai.rest.ml.tasks=skin-lesion",
+                "platform.ai.rest.ml.base-url=https://inference-service.test",
+                "platform.ai.rest.ml.tasks=image-classification",
                 "platform.ai.rest.ml.read-timeout=5s"
             )
             .run(context -> {
                 InferenceProviderRegistry registry = context.getBean(InferenceProviderRegistry.class);
                 assertThat(registry.names()).containsExactly("ml");
-                assertThat(registry.require("ml").supports("skin-lesion")).isTrue();
+                assertThat(registry.require("ml").supports("image-classification")).isTrue();
                 assertThat(registry.require("ml").supports("traduzione")).isFalse();
                 assertThat(context.getBean(AiMlProperties.class).getRest().get("ml").getReadTimeout().toSeconds()).isEqualTo(5);
             });
@@ -53,7 +53,7 @@ class AiMlIntegrationAutoConfigurationTest {
                 InferenceProviderRegistry registry = context.getBean(InferenceProviderRegistry.class);
                 assertThat(registry.names()).containsExactly("applicativo", "mock");
                 assertThat(registry.defaultProvider()).isPresent();
-                assertThat(registry.forTask("skin-lesion").name()).isEqualTo("applicativo");
+                assertThat(registry.forTask("image-classification").name()).isEqualTo("applicativo");
             });
     }
 

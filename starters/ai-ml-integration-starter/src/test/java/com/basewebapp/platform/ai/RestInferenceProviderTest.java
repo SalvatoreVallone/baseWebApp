@@ -25,7 +25,7 @@ import org.springframework.web.client.RestClient;
  */
 class RestInferenceProviderTest {
 
-    private static final String BASE_URL = "https://ml-service.test";
+    private static final String BASE_URL = "https://inference-service.test";
 
     private AiMlProperties.Rest config;
 
@@ -47,25 +47,25 @@ class RestInferenceProviderTest {
             .expect(requestTo(BASE_URL + "/infer"))
             .andExpect(method(HttpMethod.POST))
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-            .andExpect(jsonPath("$.task").value("skin-lesion"))
+            .andExpect(jsonPath("$.task").value("image-classification"))
             .andExpect(jsonPath("$.inputs.image").value("base64..."))
             .andExpect(jsonPath("$.metadata.correlationId").value("abc"))
             .andRespond(
                 withSuccess(
                     """
-                    {"predictions":[{"label":"melanoma","score":0.93},{"label":"nevus","score":0.07}],"model_version":"1.2.0"}""",
+                    {"predictions":[{"label":"cat","score":0.93},{"label":"dog","score":0.07}],"model_version":"1.2.0"}""",
                     MediaType.APPLICATION_JSON
                 )
             );
 
         InferenceResponse response = provider().infer(
-            new InferenceRequest("skin-lesion", Map.of("image", "base64..."), Map.of("correlationId", "abc"))
+            new InferenceRequest("image-classification", Map.of("image", "base64..."), Map.of("correlationId", "abc"))
         );
 
         server.verify();
         assertThat(response.provider()).isEqualTo("ml");
-        assertThat(response.predictions()).containsExactly(new Prediction("melanoma", 0.93), new Prediction("nevus", 0.07));
-        assertThat(response.best()).hasValue(new Prediction("melanoma", 0.93));
+        assertThat(response.predictions()).containsExactly(new Prediction("cat", 0.93), new Prediction("dog", 0.07));
+        assertThat(response.best()).hasValue(new Prediction("cat", 0.93));
         assertThat(response.raw()).containsEntry("model_version", "1.2.0").doesNotContainKey("predictions");
     }
 
@@ -85,7 +85,7 @@ class RestInferenceProviderTest {
                 )
             );
 
-        provider().infer(InferenceRequest.of("skin-lesion", Map.of()));
+        provider().infer(InferenceRequest.of("image-classification", Map.of()));
 
         server.verify();
     }
@@ -94,7 +94,7 @@ class RestInferenceProviderTest {
     void shouldWrapTransportAndServerErrorsIntoInferenceException() {
         server.expect(requestTo(BASE_URL + "/infer")).andRespond(withServerError());
 
-        assertThatThrownBy(() -> provider().infer(InferenceRequest.of("skin-lesion", Map.of())))
+        assertThatThrownBy(() -> provider().infer(InferenceRequest.of("image-classification", Map.of())))
             .isInstanceOf(InferenceException.class)
             .hasMessageContaining("Inferenza fallita sul provider 'ml'");
     }
@@ -109,7 +109,7 @@ class RestInferenceProviderTest {
             )
         );
 
-        assertThatThrownBy(() -> provider().infer(InferenceRequest.of("skin-lesion", Map.of())))
+        assertThatThrownBy(() -> provider().infer(InferenceRequest.of("image-classification", Map.of())))
             .isInstanceOf(InferenceException.class)
             .hasMessageContaining("non contiene il campo 'predictions'");
     }
@@ -119,21 +119,21 @@ class RestInferenceProviderTest {
         server.expect(requestTo(BASE_URL + "/infer")).andRespond(
             withSuccess(
                 """
-                {"predictions":[{"label":"melanoma","score":"alto"}]}""",
+                {"predictions":[{"label":"cat","score":"alto"}]}""",
                 MediaType.APPLICATION_JSON
             )
         );
 
-        assertThatThrownBy(() -> provider().infer(InferenceRequest.of("skin-lesion", Map.of())))
+        assertThatThrownBy(() -> provider().infer(InferenceRequest.of("image-classification", Map.of())))
             .isInstanceOf(InferenceException.class)
             .hasMessageContaining("'score' non numerico");
     }
 
     @Test
     void shouldHonourTheConfiguredTasks() {
-        config.setTasks(Set.of("skin-lesion"));
+        config.setTasks(Set.of("image-classification"));
 
-        assertThat(provider().supports("skin-lesion")).isTrue();
+        assertThat(provider().supports("image-classification")).isTrue();
         assertThat(provider().supports("traduzione")).isFalse();
     }
 

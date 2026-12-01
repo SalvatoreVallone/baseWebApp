@@ -6,7 +6,7 @@ import java.util.Objects;
 /**
  * Richiesta di inferenza, indipendente dal provider che la servirà.
  *
- * @param task identifica <em>cosa</em> si chiede (es. {@code "skin-lesion-classification"}); i
+ * @param task identifica <em>cosa</em> si chiede (es. {@code "image-classification"}); i
  *             provider dichiarano i task che sanno servire
  * @param inputs payload applicativo (es. {@code image} in base64, testo, feature numeriche)
  * @param metadata informazioni di contorno non interpretate dal contratto (es. id correlazione,

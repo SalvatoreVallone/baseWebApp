@@ -121,7 +121,7 @@ public class AiMlProperties {
 
     public static class Rest extends ProviderConfig {
 
-        /** URL base del servizio di inferenza (es. {@code http://ml-service:8000}). */
+        /** URL base del servizio di inferenza (es. {@code http://inference-service:8000}). */
         private String baseUrl;
 
         /** Percorso dell'endpoint di inferenza, relativo a {@code base-url}. */

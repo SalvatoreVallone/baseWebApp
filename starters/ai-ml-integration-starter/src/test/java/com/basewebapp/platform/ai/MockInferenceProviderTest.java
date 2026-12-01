@@ -15,22 +15,22 @@ class MockInferenceProviderTest {
     @Test
     void shouldReturnConfiguredPredictionsSortedByScore() {
         Map<String, Double> predictions = new LinkedHashMap<>();
-        predictions.put("nevus", 0.2);
-        predictions.put("melanoma", 0.8);
+        predictions.put("dog", 0.2);
+        predictions.put("cat", 0.8);
         config.setPredictions(predictions);
 
-        InferenceResponse response = new MockInferenceProvider(config).infer(InferenceRequest.of("skin-lesion", Map.of()));
+        InferenceResponse response = new MockInferenceProvider(config).infer(InferenceRequest.of("image-classification", Map.of()));
 
         assertThat(response.provider()).isEqualTo("mock");
-        assertThat(response.task()).isEqualTo("skin-lesion");
-        assertThat(response.predictions()).extracting(Prediction::label).containsExactly("melanoma", "nevus");
-        assertThat(response.best()).hasValue(new Prediction("melanoma", 0.8));
+        assertThat(response.task()).isEqualTo("image-classification");
+        assertThat(response.predictions()).extracting(Prediction::label).containsExactly("cat", "dog");
+        assertThat(response.best()).hasValue(new Prediction("cat", 0.8));
         assertThat(response.raw()).containsEntry("mock", true);
     }
 
     @Test
     void shouldFallBackToAPlaceholderPredictionWhenNoneIsConfigured() {
-        InferenceResponse response = new MockInferenceProvider(config).infer(InferenceRequest.of("skin-lesion", Map.of()));
+        InferenceResponse response = new MockInferenceProvider(config).infer(InferenceRequest.of("image-classification", Map.of()));
 
         assertThat(response.predictions())
             .extracting(Prediction::label)
@@ -39,11 +39,11 @@ class MockInferenceProviderTest {
 
     @Test
     void shouldReplaceAndNotMergeTheDefaultPrediction() {
-        config.setPredictions(Map.of("melanoma", 0.9));
+        config.setPredictions(Map.of("cat", 0.9));
 
-        InferenceResponse response = new MockInferenceProvider(config).infer(InferenceRequest.of("skin-lesion", Map.of()));
+        InferenceResponse response = new MockInferenceProvider(config).infer(InferenceRequest.of("image-classification", Map.of()));
 
-        assertThat(response.predictions()).extracting(Prediction::label).containsExactly("melanoma");
+        assertThat(response.predictions()).extracting(Prediction::label).containsExactly("cat");
     }
 
     @Test
@@ -53,10 +53,10 @@ class MockInferenceProviderTest {
 
     @Test
     void shouldSupportOnlyTheConfiguredTasks() {
-        config.setTasks(Set.of("skin-lesion"));
+        config.setTasks(Set.of("image-classification"));
         MockInferenceProvider provider = new MockInferenceProvider(config);
 
-        assertThat(provider.supports("skin-lesion")).isTrue();
+        assertThat(provider.supports("image-classification")).isTrue();
         assertThat(provider.supports("altro")).isFalse();
         assertThatThrownBy(() -> provider.infer(InferenceRequest.of("altro", Map.of())))
             .isInstanceOf(InferenceException.class)
