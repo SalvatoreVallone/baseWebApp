@@ -4,17 +4,11 @@
 > roadmap **uno step alla volta**, ogni step su un branch dedicato, chiudendo con una Pull request
 > che l'utente **revisiona e mergia manualmente** su `main`.
 >
-> **Modello a due repository (deciso):** la base è una **piattaforma generata con JHipster** (repo
-> separato) più i pochi artefatti custom condivisi (starter AI/ML); `skin-lesion-webapp` ne diventa
-> **consumer** (ri-scaffoldato come app JHipster). La roadmap revisionata, divisa in traccia **BASE**
-> (`B*`) e traccia **skin-lesion** (`S*`), con la valutazione build-vs-buy e dello stack, è in
-> [`piattaforma-base.md`](piattaforma-base.md). La roadmap di dominio originale
-> ([`analisi-tecnica.md`](analisi-tecnica.md) §14) resta come **visione**.
->
-> Ogni repository ha la **sua** copia di questo documento come fonte di verità sullo stato: la
-> tabella §2 qui sotto tiene lo stato **combinato** finché il repo base non esiste; dopo, ciascun
-> repo aggiorna la propria. Le regole tecniche di dettaglio restano in `analisi-tecnica.md`; qui c'è
-> solo il *processo*.
+> **Modello:** baseWebApp è una **piattaforma generata con JHipster** più i pochi artefatti custom
+> condivisi (starter AI/ML), da cui nascono le webapp **consumer**, ciascuna nel proprio repository
+> con la propria roadmap. Architettura e roadmap della base: [`piattaforma-base.md`](piattaforma-base.md).
+> Qui c'è solo il *processo*; le regole tecniche stanno nei documenti tematici
+> (`convenzioni-api.md`, `guida-entita-jdl.md`, `sicurezza.md`) e nella skill `stile-codice`.
 
 ---
 
@@ -27,13 +21,13 @@
 3. **Merge manuale dell'utente.** Claude **non** mergia mai su `main` e **non** abilita mai
    l'auto-merge. Alla fine di uno step apre/prepara la PR; l'utente controlla e mergia.
 4. **Uno step = uno step della roadmap.** L'unità di lavoro è uno step della roadmap revisionata
-   (`piattaforma-base.md`): traccia BASE (`B0`, `B1`, …) sul repo base, traccia skin-lesion (`S0`,
-   `S1`, …) su questo repo. Step ampi possono essere spezzati in più commit sullo stesso branch, ma
+   (`piattaforma-base.md`): step `B0`, `B1`, … su questo repo; i consumer hanno i propri step nei
+   propri repository. Step ampi possono essere spezzati in più commit sullo stesso branch, ma
    restano **una sola PR** (decisione presa: "una PR per step/fase").
 5. **Ogni step è rilasciabile e verificato.** Niente PR con codice non compilato o non provato: vedi
    la Definition of Done (§4).
-6. **Vincoli tecnici del progetto sempre validi** (§7): append-only su Flyway, override solo via
-   `/* KEEP */`, posizionamento non-diagnostico, isolamento pazienti prima dell'AI sui dati.
+6. **Vincoli tecnici del progetto sempre validi** (§7): migrazioni append-only, codice generato
+   toccato il meno possibile, isolamento per utente prima dell'AI sui dati degli utenti.
 
 ---
 
@@ -56,28 +50,13 @@ Qui la vista combinata di avanzamento.
 | B2c1 — CI verde | fix dei tre rossi emersi al primo run della CI | ✅ | `B2c1-ci-verde` | #6 (mergiata) |
 | B3 — Starter AI/ML | contratto provider pluggable + adapter REST + mock (Maven, `.m2` locale) | ✅ | `B3-starter-ai-ml` | #7 (mergiata) |
 | B3b — Triage alert CodeQL | fix dei due alert reali + motivazioni per i dismiss | ✅ | `B3b-triage-codeql` | #8 (mergiata) |
-| B3c — Setup SDD | agenti e skill in `.claude/` per lavorare per spec e in parallelo | 🔜 in review | `B3c-setup-sdd` | — |
+| B3c — Setup SDD | agenti e skill in `.claude/` per lavorare per spec e in parallelo | ✅ | `B3c-setup-sdd` | #9 (mergiata) |
+| B3d — Framework neutrale | base slegata da skin-lesion: documenti, esempi e test senza dominio | 🔜 in review | `B3d-framework-neutrale` | — |
 | B4 — Blueprint deploy costo-zero | GraalVM native (opz.), free-tier, ML isolato | ⬜ | — | — |
 | B5 — Archetype/create-app | ricetta nuovo consumer (JDL + starter) | ⬜ | — | — |
 
-**Traccia skin-lesion** — questo repo (→ app JHipster):
-
-| Step | Obiettivo | Stato | Branch | PR |
-|------|-----------|-------|--------|----|
-| Fase 0 — Fondamenta DB | core-datagen + pipeline | ✅ → legacy (sostituito da JHipster) | — | — |
-| Fase 0b — Catalogo i18n | label/app_message, seeder | ✅ → legacy (i18n statico JHipster) | — | — |
-| S0 — Ri-scaffold come app JHipster | rigenera + importa starter AI/ML, dominio in JDL | 🔒 B0–B3 | — | — |
-| S1 — ml-service provider | modello CV dietro lo starter AI/ML | 🔒 B3 | — | — |
-| S2 — Diario clinico (ex Fase 1) | entità dominio (JDL), timeline, grafici, referti | ⬜ | — | — |
-| S3 — AI multimodale (ex Fase 2) | orchestratore sui dati paziente | 🔒 isolamento utenti | — | — |
-| S4 — PWA / client mobile (ex Fase 3) | PWA + client sull'API mobile-ready | 🔒 B1 | — | — |
-| S5 — Interoperabilità (ex Fase 4) | export FHIR, LOINC/ATC | ⬜ | — | — |
-
-> **Regole di dipendenza:** S0 richiede B0–B3 (base, sicurezza di base e starter AI/ML consumabile); l'AI sui dati (S3)
-> non parte prima che l'isolamento utenti sia configurato/solido.
-> **Prossimo passo concreto:** merge di **B3**; poi **B4** (deploy costo-zero) o **B5** (archetype)
-> sulla base, oppure si passa alla traccia skin-lesion con **S0**, che ora ha lo starter AI/ML
-> consumabile dal `.m2` locale.
+> **Prossimo passo concreto:** merge di **B3d**; poi la sperimentazione del primo consumer (nel suo
+> repository) oppure **B4** (deploy costo-zero) / **B5** (archetype) sulla base.
 
 ---
 
@@ -100,8 +79,7 @@ Qui la vista combinata di avanzamento.
   1. fa il push del branch (`git push -u origin <branch>`);
   2. fornisce all'utente l'**URL compare precompilato** del repo in cui si sta lavorando:
      `https://github.com/<owner>/<repo>/compare/main...<branch>?expand=1`
-     (per questo repo: `.../salvatorevallone07/skin-lesion-webapp/compare/...`; per il repo base,
-     l'URL corrispondente una volta noto owner/nome)
+     (per questo repo: `https://github.com/SalvatoreVallone/baseWebApp/compare/main...<branch>?expand=1`)
   3. fornisce **titolo e descrizione PR** già pronti da incollare (vedi template §5).
   L'utente apre la PR con un click, la revisiona e la mergia.
 
@@ -166,7 +144,7 @@ Claude segue questi passi a ogni step:
 ## Fase <id> — <titolo>
 
 ### Cosa fa
-<sintesi dei deliverable realizzati, riferiti a analisi-tecnica.md §n>
+<sintesi dei deliverable realizzati, riferiti alla spec (`specs/<id>`) o alla roadmap>
 
 ### Modifiche principali
 - <file/area> — <cosa>
@@ -191,6 +169,8 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-01 | B3d | `B3d-framework-neutrale` | in review | Base **slegata da skin-lesion**, su decisione dell'utente: il primo consumer sperimentato sarà un'altra applicazione. Rimossi la traccia `S0–S5` dalle roadmap, la sezione sul codice legacy di skin-lesion e i vincoli tecnici presi da `analisi-tecnica.md` (Flyway, descriptor YAML, posizionamento non-diagnostico). Resi generici i contenuti validi per qualunque consumer: `sicurezza.md` §7 da *Dati sanitari* a *Dati sensibili*; esempi di `convenzioni-api.md`, `guida-entita-jdl.md`, Javadoc di `@ApiV1`, README e test dello starter senza dominio dermatologico (`Invoice`/`/invoices`, task `image-classification`, etichette `cat`/`dog`, servizio `inference-service`). Il registro storico (§6) resta invariato: è un log. |
+| 2026-12-01 | B3c | `B3c-setup-sdd` | ✅ mergiata (PR #9) | Setup SDD mergiato su `main` (commit `1ba02cc`). |
 | 2026-12-01 | B3c | `B3c-setup-sdd` | in review | Setup per lo sviluppo guidato da spec in `.claude/`: 4 agenti (`analista`, `coder`, `revisore`, `etichette` — quest'ultimo su Sonnet) e 5 skill (`leggi-docs`, `stile-codice`, `verifica`, `spec-sdd`, `etichette-i18n`), più `specs/` con template. `docs/` resta l'unica fonte: la `.claude` la indicizza (`indice.md`) e la legge per sezioni (`sezione.sh`: la §4.1 di `sicurezza.md` sono 48 righe su 256). Controllo i18n deterministico (`controlla-i18n.mjs`), provato su un progetto sintetico (verde quando è tutto tradotto, trova le chiavi mancanti con exit 1). Primo run della CI rosso: `eslint .` (il `pretest` del job frontend) applica Prettier anche allo script in `.claude/`, che `prettier:check` non copre; formattato dall'agente `coder` (primo uso reale) e skill `verifica` corretta per indicare `npm run lint`. Aggiunta al `coder` una **modalità fix piccolo** senza spec, con criteri d'ingresso e uscita verso l'`analista` se il fix richiede una scelta. Validati: frontmatter YAML di skill e agenti (trovato e corretto un `: ` non quotato che avrebbe impedito il caricamento di una skill), 45 riferimenti a sezioni dell'indice, percorsi e classi citati. **Trovato al primo uso**, non corretto in questo step: in `it/user-management.json` mancano 3 chiavi (fra cui `userManagement.home.notFound`, usata nella lista utenti), 17 testi italiani sono rimasti in inglese, e il messaggio di rate limit di B2b usa l'imperativo invece della forma impersonale. |
 | 2026-11-24 | B3b | `B3b-triage-codeql` | ✅ mergiata (PR #8) | Triage CodeQL mergiato su `main`. |
 | 2026-11-24 | B3b | `B3b-triage-codeql` | in review | Triage dei **17 alert** CodeQL su `main` (i primi prodotti davvero, dopo il fix di B2c1). Corretti i due reali: `UserService` stampava **activation e reset key** nei log (`LOG.debug`), e la regex del misuratore di forza password usava range ASCII permissivi (sostituiti con l'insieme enumerato, identico — verificato su tutto l'ASCII stampabile). Gli altri 15 sono 12 Log Injection **mitigati** da `CRLFLogConverter` + `%crlf(%m)` in `logback-spring.xml`, 1 CSRF disabilitato **corretto by design** (JWT stateless in header) e 2 `password:` vuote in file di esempio/monitoraggio locale: documentati in `sicurezza.md` §5.2 con le motivazioni pronte per il dismiss (che richiede l'interfaccia: l'API di code scanning vuole autenticazione). Nuova raccomandazione aperta: PII (email/login) nei log a livello DEBUG. |
@@ -217,16 +197,16 @@ branch, esito.
 
 ## 7. Vincoli tecnici sempre validi
 
-Riassunto operativo; il dettaglio è in `analisi-tecnica.md` (§ indicati).
+Riassunto operativo; il dettaglio è nei documenti indicati.
 
-- **Flyway append-only** (§5.4): mai modificare una migrazione già applicata; solo nuove `V<n>__`.
-- **Codice generato non si edita a mano** (§5.7): override puntuali solo con marker `/* KEEP */`,
-  con la responsabilità di tenerli allineati allo schema.
-- **Single source of truth = descriptor YAML** (§5): nuove entità si aggiungono con un descriptor +
-  build, non scrivendo a mano entità/DAO/REST.
-- **Isolamento pazienti prima dell'AI** (§14): la Fase 2 non parte finché la 0c non è solida.
-- **Posizionamento non-diagnostico** (§12): niente claim clinici/auto-diagnosi; screening informativo.
-- **Privacy dati sanitari** (§12): minimizzazione, cifratura dove previsto, audit degli accessi.
+- **Migrazioni append-only**: mai modificare un changeset Liquibase già applicato; solo changeset nuovi.
+- **Codice generato da JHipster**: si rigenera dal JDL (`guida-entita-jdl.md`); le modifiche a mano
+  sono minime e dichiarate, perché vanno riconciliate a ogni rigenerazione.
+- **Single source of truth = JDL** per le entità di dominio: niente entità, repository o REST scritti
+  a mano quando JHipster li genera.
+- **Isolamento per utente prima dell'AI sui dati degli utenti** (`sicurezza.md` §7).
+- **Dati sensibili**: minimizzazione, niente segreti né PII nei log, cifratura dove serve, audit
+  degli accessi (`sicurezza.md` §7).
 - **Onestà nella verifica**: dichiarare sempre cosa è stato provato davvero e cosa no.
 
 ---
