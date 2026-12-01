@@ -1,0 +1,40 @@
+---
+name: stile-codice
+description: "Stile e convenzioni di codice di baseWebApp e delle webapp che la usano: backend Java/Spring Boot (layering, configurazione, errori, log, test) e frontend Angular (componenti standalone, signal, i18n, test). Da usare prima di scrivere o revisionare codice; ogni convenzione è ricavata dal codice esistente e dagli step già fatti."
+---
+
+# Stile del codice
+
+Le regole valgono per il framework e per i consumer. Sono **ricavate dal codice reale**, non da gusti
+generali: quando una regola cita un esempio, l'esempio è nel repo.
+
+## Come usarla senza sprecare contesto
+
+Leggi **solo** il file della parte che tocchi:
+
+- backend Java, configurazione, test JUnit → [`java.md`](java.md)
+- frontend Angular, template, test Vitest → [`frontend.md`](frontend.md)
+
+## Principi trasversali
+
+1. **Coerenza prima dell'originalità.** Prima di introdurre un pattern, cerca come il repo fa già la
+   stessa cosa e seguilo. Un pattern nuovo si introduce solo se la spec lo richiede, e va aggiunto in
+   fondo a questo file (sotto).
+2. **Codice generato vs codice nostro.** Il generato da JHipster si tocca il meno possibile: ogni
+   modifica si perde o va riconciliata a ogni rigenerazione. Il codice nostro vive in punti
+   riconoscibili (`web/rest/api`, `security/LoginRateLimiter`, `starters/`, ...).
+3. **Lingue.** Commenti e Javadoc del codice **nostro** in italiano; codice generato, messaggi di log,
+   messaggi di errore delle API e nomi in inglese.
+4. **Niente segreti né PII nei log**: token, chiavi di attivazione/reset, password, email (vedi
+   `docs/sicurezza.md` §5.2 e §7).
+5. **Formattazione**: Prettier (Java, TS, HTML, JSON, YAML), `printWidth` 140, apici singoli in TS. Si
+   applica con `npx prettier --write <file>` sui soli file toccati.
+
+## Convenzioni aggiunte
+
+Quando l'utente approva una convenzione nuova in uno sviluppo, va registrata qui (data, regola,
+motivo, esempio), così coder e revisore la applicano da subito.
+
+| Data | Regola | Motivo | Esempio |
+|------|--------|--------|---------|
+| — | — | — | — |
