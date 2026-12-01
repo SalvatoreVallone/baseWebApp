@@ -1,0 +1,52 @@
+---
+name: verifica
+description: "Controlli che uno sviluppo deve superare prima della PR — Definition of Done, gate di sicurezza e comandi esatti di verifica per backend, frontend, starter e i18n, con cosa ciascuno intercetta e cosa si può verificare solo in CI. Da usare a fine implementazione (coder) e in revisione (revisore)."
+---
+
+# Verifica di uno sviluppo
+
+Riassume la Definition of Done di `docs/sviluppo-autonomo.md` §4 in comandi eseguibili. Si eseguono
+**solo i controlli delle aree toccate**, e si riporta l'esito vero, rosso compreso.
+
+## Comandi, per area
+
+| Area toccata | Comando | Cosa intercetta |
+|--------------|---------|-----------------|
+| Backend | `./mvnw -ntp -Dskip.installnodenpm -Dskip.npm verify` | Compilazione, test unitari, **modernizer**, enforcer, repackage, IT. Usare `verify`, **non** `test`: modernizer gira solo qui (lezione di B2c1) |
+| Backend, solo IT eseguibili senza Docker | aggiungere `-Dit.test='TokenAuthenticationIT,TokenAuthenticationSecurityMetersIT' -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false` | I contesti a fette, gli unici IT verificabili su questa macchina |
+| Backend, nohttp | `./mvnw -ntp checkstyle:check` | URL `http://` vietati |
+| Frontend | `npx eslint <cartelle toccate>` | Regole TS strict (tipo di ritorno, enum, condizioni inutili) |
+| Frontend | `npx ng test --no-watch --include "**/<nome>.spec.ts"` | I test del componente toccato; tutta la suite con `npm test` |
+| Frontend | `npm run webapp:build:prod` | Build di produzione |
+| Formattazione | `npm run prettier:check` | Copre `src/**` e i `*.md` di radice, **non** `docs/` |
+| i18n | `node .claude/skills/etichette-i18n/controlla-i18n.mjs` | Chiavi mancanti in una lingua, disparità, chiavi dinamiche |
+| Starter | `./mvnw -ntp -f starters/ai-ml-integration-starter/pom.xml verify` | Test dello starter |
+
+Node non è nel PATH di default: `export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use --lts`.
+
+## Cosa si verifica solo in CI
+
+Gli IT con Testcontainers (`*IT` con `@IntegrationTest`) richiedono Docker, assente su questa
+macchina: in locale `verify` si ferma lì. Va **dichiarato** nella PR, e il loro esito si legge nel run
+della PR (l'API pubblica mostra job e step: `docs/sviluppo-autonomo.md` §4).
+
+## Gate di sicurezza (da `docs/sicurezza.md` §8, più le lezioni degli step)
+
+- [ ] Nessuna query nativa o concatenata.
+- [ ] Ogni endpoint nuovo ha un controllo d'accesso esplicito; default autenticato.
+- [ ] Nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente.
+- [ ] Nessun segreto committato; valori di produzione da variabili d'ambiente.
+- [ ] Nessun token, key, password, email o PII nei messaggi di log.
+- [ ] Se si introduce autenticazione via cookie, CSRF riattivato.
+- [ ] Dati sensibili: isolamento per utente verificato da test.
+- [ ] Dipendenze nuove: nessuna vulnerabilità High/Critical (`npm audit --omit=dev --audit-level=high`).
+
+## Formato del rapporto di verifica
+
+```
+Verifiche eseguite
+- <comando>: <esito> (<numeri: test, violazioni>)
+Non eseguibili qui
+- <cosa>: <perché> → <dove si verifica>
+Gate di sicurezza: <ok | punti aperti>
+```
