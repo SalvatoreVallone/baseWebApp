@@ -117,6 +117,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
   di code scanning richiedono login: vanno chiesti all'utente.
 - Per il lint si usa `npm run lint` (`eslint .` su tutto il repo), non `npx eslint <cartella>`; per
   il backend `verify`, non `test`.
+- Niente righe di attribuzione in commit e PR (§3.2).
 
 ---
 
@@ -131,6 +132,9 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 
 - Messaggi in italiano, imperativi e specifici, coerenti con lo storico del repo.
 - Commit piccoli e coerenti (uno per unità logica), non un unico commit-monstre a fine step.
+- **Nessuna riga di attribuzione**: niente `Co-Authored-By: Claude …` nei commit e niente
+  "Generated with Claude Code" nelle descrizioni delle PR. È una scelta dell'utente e prevale
+  sulle impostazioni predefinite degli strumenti.
 
 ### 3.3 Pull request
 
