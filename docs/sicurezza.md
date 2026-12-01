@@ -5,19 +5,19 @@
 > JHipster, l'esito della review (OWASP Top-10/ASVS), gli hardening applicati in B2 e la checklist
 > ricorrente che ogni step successivo deve rispettare (gate in [`sviluppo-autonomo.md`](sviluppo-autonomo.md) §4).
 >
-> La base è generica: i consumer (es. skin-lesion) ereditano questa postura e **aggiungono** i
-> controlli specifici del dominio (vedi §7, dati sanitari).
+> La base è generica: i consumer ereditano questa postura e **aggiungono** i controlli specifici
+> del proprio dominio (vedi §7 per chi tratta dati sensibili).
 
 ---
 
 ## 1. Modello di minaccia (sintesi)
 
 - **Attore**: client web/mobile non fidati su rete pubblica; utenti autenticati con ruoli diversi.
-- **Asset**: credenziali, token JWT, dati applicativi (per i consumer sanitari: dati personali e
-  clinici → categoria particolare GDPR art. 9).
+- **Asset**: credenziali, token JWT, dati applicativi (per i consumer che trattano categorie
+  particolari di dati — salute, biometria, ... — vale l'art. 9 GDPR).
 - **Superficie**: API REST (`/api`, `/api/v1`), endpoint di management, SPA Angular, DB PostgreSQL.
 - **Fuori ambito base**: sicurezza fisica dell'host, hardening del DB gestito (demandato al provider),
-  sicurezza del modello ML (step della traccia skin-lesion).
+  sicurezza dei modelli ML integrati dai consumer (a carico di ciascun consumer).
 
 ---
 
@@ -220,7 +220,7 @@ messaggio invece di essere lasciate con un dismiss.
   `jhipster` solo su repository fidati; rivalutare alla prossima release del generatore.
 - **PII nei log**: il codice generato logga email e login a livello `DEBUG` (`MailService`,
   `UserService`, `UserResource`). In prod il livello è `INFO`, quindi non vengono stampate, ma per un
-  consumer sanitario (§7) va deciso se ridurli comunque: toccare quei call site significa divergere
+  consumer che tratta dati sensibili (§7) va deciso se ridurli comunque: toccare quei call site significa divergere
   dal codice generato da JHipster, con attrito a ogni rigenerazione. Emerso dal triage §5.2.
 - **Rotazione/scadenza token**: valutare refresh token e TTL più corto per i client sensibili.
 - **TLS end-to-end**: garantire HTTPS al reverse proxy (HSTS ha effetto solo su HTTPS).
@@ -229,17 +229,20 @@ messaggio invece di essere lasciate con un dismiss.
 
 ---
 
-## 7. Dati sanitari (per i consumer, es. skin-lesion)
+## 7. Dati sensibili (per i consumer che li trattano)
 
-Controlli **aggiuntivi** che il consumer deve implementare (non sono nella base generica):
+Controlli **aggiuntivi** che un consumer deve implementare quando tratta dati personali o sensibili
+(non sono nella base generica):
 
-- **Isolamento per paziente/utente**: ogni query di dominio filtrata sull'utente proprietario;
-  test di accesso negato cross-utente. Prerequisito prima dell'AI sui dati (vincolo di roadmap).
-- **Minimizzazione**: raccogliere solo i dati necessari; evitare PII nei log.
-- **Cifratura at-rest** dei dati clinici dove previsto; cifratura in transito (TLS).
+- **Isolamento per utente**: ogni query di dominio filtrata sull'utente proprietario; test di
+  accesso negato cross-utente. Prerequisito prima di usare l'AI sui dati degli utenti.
+- **Minimizzazione**: raccogliere solo i dati necessari; niente PII né segreti nei log.
+- **Cifratura at-rest** dei dati sensibili dove previsto; cifratura in transito (TLS).
 - **Audit degli accessi** ai dati sensibili (chi, cosa, quando).
-- **Data retention / cancellazione** (GDPR art. 17); base giuridica del trattamento (art. 9).
-- **Posizionamento non-diagnostico**: nessun claim clinico (vincolo di progetto).
+- **Data retention / cancellazione** (GDPR art. 17) e base giuridica del trattamento; per le
+  categorie particolari (art. 9: salute, biometria, ...) obblighi rafforzati.
+- **Domini regolati** (es. sanità, finanza): nessuna funzionalità che ricada nella regolamentazione
+  senza le verifiche che essa richiede.
 
 ---
 

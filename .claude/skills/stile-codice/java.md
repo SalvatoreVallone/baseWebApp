@@ -9,7 +9,7 @@
   nessuno. Uniche eccezioni: `Constants` e `ApplicationProperties` — **ma non le sue classi annidate**
   (lezione di B2b: un filtro in `web` non può dipendere da `ApplicationProperties.Security.X`).
 - API di dominio: controller scritti a mano in `web.rest.api`, annotati `@ApiV1` con path
-  **relativo** (`@RequestMapping("/lesions")` → `/api/v1/lesions`). I controller generati restano su
+  **relativo** (`@RequestMapping("/invoices")` → `/api/v1/invoices`). I controller generati restano su
   `/api`. Dettagli: `docs/convenzioni-api.md` §1.1.
 
 ## Configurazione

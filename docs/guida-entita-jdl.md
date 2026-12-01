@@ -1,8 +1,7 @@
 # Guida — aggiungere un'entità via JDL
 
 > Come si aggiunge un'entità di dominio alla piattaforma (o a un consumer) usando **JDL**, il
-> single source of truth di JHipster. Prodotta nello step **B1**. Sostituisce il vecchio flusso
-> "descriptor YAML + core-datagen" (ora legacy, vedi [`piattaforma-base.md`](piattaforma-base.md) §7).
+> single source of truth di JHipster. Prodotta nello step **B1**.
 
 ---
 
@@ -27,26 +26,26 @@ jhipster --version   # 9.x
 Crea un file, es. `entities.jdl` (separato da `app.jdl`, che descrive l'applicazione):
 
 ```jdl
-entity Patient {
+entity Customer {
   firstName String required
   lastName String required
-  birthDate LocalDate
+  email String
 }
 
-entity Lesion {
-  takenAt Instant required
-  bodySite String
+entity Invoice {
+  issuedAt Instant required
+  amount BigDecimal required
   notes TextBlob
 }
 
 relationship ManyToOne {
-  Lesion{patient(lastName)} to Patient
+  Invoice{customer(lastName)} to Customer
 }
 
 // opzioni: DTO, service layer, paginazione
-dto Patient, Lesion with mapstruct
-service Patient, Lesion with serviceClass
-paginate Lesion with infinite-scroll
+dto Customer, Invoice with mapstruct
+service Customer, Invoice with serviceClass
+paginate Invoice with infinite-scroll
 ```
 
 Riferimento sintassi: <https://www.jhipster.tech/jdl/>.
@@ -86,15 +85,15 @@ generato:
 package com.basewebapp.web.rest.api;
 
 @ApiV1
-@RequestMapping("/lesions")
-public class LesionApi {
+@RequestMapping("/invoices")
+public class InvoiceApi {
 
-    private final LesionService lesionService;   // generato da JHipster
+    private final InvoiceService invoiceService;   // generato da JHipster
 
-    public LesionApi(LesionService lesionService) { this.lesionService = lesionService; }
+    public InvoiceApi(InvoiceService invoiceService) { this.invoiceService = invoiceService; }
 
     @GetMapping
-    public List<LesionDTO> list() { return lesionService.findAll(); }   // → GET /api/v1/lesions
+    public List<InvoiceDTO> list() { return invoiceService.findAll(); }   // → GET /api/v1/invoices
 }
 ```
 

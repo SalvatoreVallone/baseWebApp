@@ -35,11 +35,11 @@ generato. Un controller di dominio:
 package com.basewebapp.web.rest.api;
 
 @ApiV1
-@RequestMapping("/lesions")
-public class LesionResource {
+@RequestMapping("/invoices")
+public class InvoiceResource {
 
     @GetMapping
-    public List<LesionDTO> getAll() { ... }   // → GET /api/v1/lesions
+    public List<InvoiceDTO> getAll() { ... }   // → GET /api/v1/invoices
 }
 ```
 
@@ -77,8 +77,8 @@ Gli errori sono `application/problem+json`:
   "type": "https://www.jhipster.tech/problem/constraint-violation",
   "title": "Method argument not valid",
   "status": 400,
-  "path": "/api/v1/lesions",
-  "fieldErrors": [{ "objectName": "lesion", "field": "name", "message": "must not be null" }]
+  "path": "/api/v1/invoices",
+  "fieldErrors": [{ "objectName": "invoice", "field": "amount", "message": "must not be null" }]
 }
 ```
 

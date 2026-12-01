@@ -10,7 +10,7 @@
  *  - i18n statico JHipster: italiano + inglese
  *
  * Nessuna entità di dominio qui: la base è generica. Le entità dei consumer
- * (es. skin-lesion) si definiscono nei rispettivi JDL.
+ * si definiscono nei rispettivi JDL.
  */
 application {
   config {

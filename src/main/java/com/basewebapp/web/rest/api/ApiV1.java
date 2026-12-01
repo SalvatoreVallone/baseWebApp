@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>I controller annotati con {@code @ApiV1} vengono esposti automaticamente sotto il prefisso
  * {@code /api/v1} (vedi {@link com.basewebapp.config.ApiVersioningConfiguration}). Il percorso
  * dichiarato dal controller è quindi <em>relativo</em> alla versione: un controller con
- * {@code @RequestMapping("/lesions")} risponde su {@code /api/v1/lesions}.</p>
+ * {@code @RequestMapping("/invoices")} risponde su {@code /api/v1/invoices}.</p>
  *
  * <p>È un meta-stereotipo {@link RestController}: una classe annotata con {@code @ApiV1} è già un
  * controller REST, non serve aggiungere anche {@code @RestController}.</p>

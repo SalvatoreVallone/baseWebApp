@@ -3,7 +3,7 @@
 This application was generated using JHipster 9.4.0, you can find documentation and help at [https://www.jhipster.tech/documentation-archive/v9.4.0](https://www.jhipster.tech/documentation-archive/v9.4.0).
 
 > **Piattaforma base riutilizzabile.** Questo repo è lo scheletro da cui nascono i progetti concreti
-> (primo consumer: `skin-lesion-webapp`). Vedi
+> (le webapp consumer, ciascuna nel proprio repository). Vedi
 > [`docs/piattaforma-base.md`](docs/piattaforma-base.md) per architettura e roadmap, e
 > [`docs/sviluppo-autonomo.md`](docs/sviluppo-autonomo.md) per il workflow di sviluppo (uno step per
 > branch + Pull request). La configurazione dello scaffold è in [`app.jdl`](app.jdl).
