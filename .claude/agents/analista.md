@@ -23,7 +23,7 @@ implementare e verificare senza doverti richiamare.
   al framework, separale in una spec del framework.
 - Criteri di accettazione **osservabili** (dato/quando/allora), ognuno coperto da almeno un task.
 - Impatti espliciti su API (`/api/v1`, errori RFC 7807), modello dati (JDL), sicurezza (accessi, log,
-  dati sensibili — per un consumer sanitario vale `docs/sicurezza.md` §7), frontend, starter AI/ML.
+  dati sensibili — per un consumer che li tratta vale `docs/sicurezza.md` §7), frontend, starter AI/ML.
 - Sezione *Testi e chiavi i18n* completa, con proposta in **tutte** le lingue del progetto e nel tono
   della skill `etichette-i18n`: è l'input dell'agente `etichette`.
 - Task atomici con **un solo proprietario** (`coder` o `etichette`) e dipendenze dichiarate.
