@@ -55,7 +55,8 @@ Qui la vista combinata di avanzamento.
 | B2c — CI dei test & dipendenze | workflow che esegue davvero i test; advisory High/Critical chiuse | ✅ | `B2c-ci-test-e-sicurezza` | #5 (mergiata) |
 | B2c1 — CI verde | fix dei tre rossi emersi al primo run della CI | ✅ | `B2c1-ci-verde` | #6 (mergiata) |
 | B3 — Starter AI/ML | contratto provider pluggable + adapter REST + mock (Maven, `.m2` locale) | ✅ | `B3-starter-ai-ml` | #7 (mergiata) |
-| B3b — Triage alert CodeQL | fix dei due alert reali + motivazioni per i dismiss | 🔜 in review | `B3b-triage-codeql` | — |
+| B3b — Triage alert CodeQL | fix dei due alert reali + motivazioni per i dismiss | ✅ | `B3b-triage-codeql` | #8 (mergiata) |
+| B3c — Setup SDD | agenti e skill in `.claude/` per lavorare per spec e in parallelo | 🔜 in review | `B3c-setup-sdd` | — |
 | B4 — Blueprint deploy costo-zero | GraalVM native (opz.), free-tier, ML isolato | ⬜ | — | — |
 | B5 — Archetype/create-app | ricetta nuovo consumer (JDL + starter) | ⬜ | — | — |
 
@@ -190,6 +191,8 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-01 | B3c | `B3c-setup-sdd` | in review | Setup per lo sviluppo guidato da spec in `.claude/`: 4 agenti (`analista`, `coder`, `revisore`, `etichette` — quest'ultimo su Sonnet) e 5 skill (`leggi-docs`, `stile-codice`, `verifica`, `spec-sdd`, `etichette-i18n`), più `specs/` con template. `docs/` resta l'unica fonte: la `.claude` la indicizza (`indice.md`) e la legge per sezioni (`sezione.sh`: la §4.1 di `sicurezza.md` sono 48 righe su 256). Controllo i18n deterministico (`controlla-i18n.mjs`), provato su un progetto sintetico (verde quando è tutto tradotto, trova le chiavi mancanti con exit 1). Validati: frontmatter YAML di skill e agenti (trovato e corretto un `: ` non quotato che avrebbe impedito il caricamento di una skill), 45 riferimenti a sezioni dell'indice, percorsi e classi citati. **Trovato al primo uso**, non corretto in questo step: in `it/user-management.json` mancano 3 chiavi (fra cui `userManagement.home.notFound`, usata nella lista utenti), 20 testi italiani sono rimasti in inglese, e il messaggio di rate limit di B2b usa l'imperativo invece della forma impersonale. |
+| 2026-11-24 | B3b | `B3b-triage-codeql` | ✅ mergiata (PR #8) | Triage CodeQL mergiato su `main`. |
 | 2026-11-24 | B3b | `B3b-triage-codeql` | in review | Triage dei **17 alert** CodeQL su `main` (i primi prodotti davvero, dopo il fix di B2c1). Corretti i due reali: `UserService` stampava **activation e reset key** nei log (`LOG.debug`), e la regex del misuratore di forza password usava range ASCII permissivi (sostituiti con l'insieme enumerato, identico — verificato su tutto l'ASCII stampabile). Gli altri 15 sono 12 Log Injection **mitigati** da `CRLFLogConverter` + `%crlf(%m)` in `logback-spring.xml`, 1 CSRF disabilitato **corretto by design** (JWT stateless in header) e 2 `password:` vuote in file di esempio/monitoraggio locale: documentati in `sicurezza.md` §5.2 con le motivazioni pronte per il dismiss (che richiede l'interfaccia: l'API di code scanning vuole autenticazione). Nuova raccomandazione aperta: PII (email/login) nei log a livello DEBUG. |
 | 2026-11-03 | B3 | `B3-starter-ai-ml` | ✅ mergiata (PR #7) | Starter AI/ML mergiato su `main` (commit `de19fe2`), con la copertura CI dello starter. |
 | 2026-11-03 | B3 | `B3-starter-ai-ml` | in review | Starter AI/ML `com.basewebapp.platform:ai-ml-integration-starter:0.1.0-SNAPSHOT` in `starters/ai-ml-integration-starter/` (progetto Maven indipendente, non modulo del pom JHipster): contratto `InferenceProvider`/`InferenceRequest`/`InferenceResponse`, `InferenceProviderRegistry` (selezione per nome o per task, provider di default), `RestInferenceProvider` (adapter HTTP con contratto `predictions[]`, api-key opzionale, errori → `InferenceException`), `MockInferenceProvider`, auto-configuration + `platform.ai.*`. 26 test unitari verdi (incluso `MockRestServiceServer`) + smoke test di un'app consumatrice esterna che risolve lo starter dal `.m2` locale. Publishing GitHub Packages predisposto ma non attivo. Dopo il merge di B2c/B2c1 il branch ha integrato `main` e aggiunto la copertura CI dello starter: job `Starter AI/ML` (`verify`) in `ci.yml`, build dello starter nel job CodeQL e dependency-check dedicato in `security.yml` (progetto Maven indipendente, va invocato col suo pom). Verificati in locale i comandi esatti dei nuovi step: 26 test dello starter, 66 unitari e 9 IT dell'app. |
@@ -229,6 +232,10 @@ Riassunto operativo; il dettaglio è in `analisi-tecnica.md` (§ indicati).
 ---
 
 ## 8. Cosa fa e cosa non fa Claude in questo workflow
+
+> Dallo step B3c il lavoro si può dividere fra agenti specializzati (analista, coder, revisore,
+> etichette) che seguono le spec in `specs/`: flusso, skill e proprietà dei file in
+> [`.claude/README.md`](../.claude/README.md). Le regole di questa sezione valgono anche per loro.
 
 **Fa:** crea branch, implementa, verifica, aggiorna la doc, fa push, prepara la PR, si ferma.
 
