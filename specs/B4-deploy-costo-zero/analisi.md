@@ -1,6 +1,6 @@
 # B4 — Deploy costo-zero
 
-**Stato:** bozza · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-05 (rev. con le
+**Stato:** approvata · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-05 (rev. con le
 risposte dell'utente)
 
 ## Contesto e obiettivo
@@ -30,7 +30,7 @@ Il lavoro è diviso in blocchi, perché hanno prerequisiti diversi:
   per entrambi i target.
 - **(b) Azioni dell'utente**: account, carta, segreti, dominio. Nessun agente può farle.
 - **(c1) Verifica reale del target server** e **(c2) verifica reale del target cloud**, dopo (a) e
-  (b). Se (c2) resta in B4 o passa a un B4a è l'unica domanda aperta.
+  (b). Per D8, (c2) passa allo step B4a.
 
 Vincolo d'ambiente (§2.3 di `sviluppo-autonomo.md`): Docker non c'è nella sessione cloud né sulla
 macchina locale, quindi **immagine e compose si verificano solo in CI** (il runner GitHub ha Docker).
@@ -46,6 +46,7 @@ macchina locale, quindi **immagine e compose si verificano solo in CI** (il runn
 | D5 | Email | **Nessun SMTP in prod.** Attivazione account e reset password non funzionano. La registrazione pubblica senza SMTP è un tema per una **spec separata** (vedi *Fuori ambito*) |
 | D6 | Account di default | Approvata la procedura: primo avvio non esposto, cambio password di `admin`, disattivazione di `user`. Va documentata e verificata (AC14, AC22) |
 | D7 | GraalVM native | Fuori ambito (eventuale B4c) |
+| D8 | Verifica reale | In B4 solo il **target server** (c1). La verifica reale del **target cloud** (c2: AC19–AC22, T14–T15) passa allo step **B4a**. B4 prepara e documenta entrambi i target; il percorso cloud di `docs/deploy.md` resta marcato "verificato solo in CI" fino a B4a |
 
 ## Stato attuale (verificato nel codice il 2026-12-05)
 
@@ -314,7 +315,7 @@ qui, passando solo `SPRING_DATASOURCE_*`.
 - R10 — Smoke test di R6 sull'URL pubblico, più i controlli che richiedono un browser o una seconda
   rete.
 
-### (c2) Verifica su istanza reale, target cloud — in B4 o in B4a (domanda aperta)
+### (c2) Verifica su istanza reale, target cloud — spostata in B4a (D8)
 
 - R11 — Smoke test di R6 sull'URL `run.app`. Va misurato e documentato come il load balancer
   presenta l'IP del client, con l'eventuale configurazione dei proxy fidati. Vanno verificati anche
@@ -431,26 +432,28 @@ qui, passando solo `SPRING_DATASOURCE_*`.
   è stato ripristinato con successo in un database di prova.
   - *Verifica dell'utente*, riportata in T9.
 
-### (c2) Target cloud, su istanza reale (B4 o B4a, vedi domanda aperta)
+### (c2) Target cloud, su istanza reale — spostati in B4a (D8)
 
-- **AC19** — Dato il servizio Cloud Run pubblico, quando si esegue lo smoke test su
+I criteri restano qui come riferimento per B4a, ma **non** fanno parte dell'accettazione di B4.
+
+- **AC19** *(spostato in B4a, D8)* — Dato il servizio Cloud Run pubblico, quando si esegue lo smoke test su
   `https://<servizio>.run.app` (senza controllo del redirect), allora valgono gli stessi controlli
   di AC4 su header, health, management e 429. Una navigazione nel browser come in AC11 non mostra
   violazioni CSP (*verifica dell'utente*).
-- **AC20** — Dato il servizio pubblico:
+- **AC20** *(spostato in B4a, D8)* — Dato il servizio pubblico:
   - 5 login falliti da un client portano il 6° a 429;
   - nello stesso momento un login fallito da un'altra rete riceve 401;
   - gli `X-Forwarded-For` inventati non aggirano il limite.
 
   In `docs/deploy.md` sono scritti l'indirizzo del peer e la forma di `X-Forwarded-For` osservati,
   e la configurazione dei proxy fidati adottata (anche se è il default).
-- **AC21** — Dato il servizio, allora:
+- **AC21** *(spostato in B4a, D8)* — Dato il servizio, allora:
   - la sua configurazione mostra `max-instances=1` e `min-instances=0`;
   - JWT e password del DB arrivano da Secret Manager, senza valori in chiaro nella configurazione;
   - la connessione a Neon è cifrata (`pg_stat_ssl` o console di Neon);
   - in `docs/deploy.md` sono scritti il tempo di risposta della prima richiesta dopo uno
     scale-to-zero e l'avviso di budget attivo.
-- **AC22** — Dato il servizio pubblico, il login con `admin`/`admin` e con `user`/`user` fallisce.
+- **AC22** *(spostato in B4a, D8)* — Dato il servizio pubblico, il login con `admin`/`admin` e con `user`/`user` fallisce.
   Il primo avvio è avvenuto con `--no-allow-unauthenticated` (dichiarato dall'utente).
 
 ### Esiti
@@ -462,7 +465,7 @@ qui, passando solo `SPRING_DATASOURCE_*`.
     aperto;
   - `piattaforma-base.md` §1 e §4 riportano i due target e GHCR pubblico come default modificabile.
 
-  Un target non ancora verificato è dichiarato tale.
+  In B4 il target cloud è dichiarato come non ancora verificato su istanza reale (D8).
 
 ## Impatti
 
@@ -530,16 +533,5 @@ Nessuna chiave nuova: lo step non tocca testi dell'interfaccia. Il messaggio del
 
 ## Domande aperte
 
-- [ ] **Organizzazione della verifica reale.** Le opzioni sono due:
-  - **(1)** entrambi i target verificati in B4 (c1 e c2);
-  - **(2)** B4 prepara e documenta entrambi i target, ma verifica su istanza reale solo il
-    **server**; la verifica reale del **cloud** (c2: AC19–AC22, T14–T15) passa a uno step **B4a**.
-
-  **Raccomandazione: (2).** Motivi:
-  - i due target richiedono account, carte e azioni dell'utente diversi: con (1) la chiusura di B4
-    dipenderebbe da entrambi;
-  - il server copre già tutti gli obiettivi di `sicurezza.md` §4 e §6;
-  - il cloud aggiunge incognite che vanno misurate e potrebbero cambiare la configurazione (forma di
-    `X-Forwarded-For`, origine dell'immagine), e conviene affrontarle in uno step a sé.
-
-  Con (2) il percorso cloud di `docs/deploy.md` resta marcato "verificato solo in CI" fino a B4a.
+Nessuna. L'ultima domanda (organizzazione della verifica reale) è chiusa con D8: l'utente ha scelto
+l'opzione 2.

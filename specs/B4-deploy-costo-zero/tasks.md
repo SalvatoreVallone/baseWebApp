@@ -2,9 +2,8 @@
 
 Legenda stato: `[ ]` da fare · `[~]` in corso · `[x]` fatto · `[!]` bloccato (motivo nella nota)
 
-La spec è in **bozza**: nessun task parte prima dell'approvazione dell'utente. Le decisioni D1–D7
-sono in `analisi.md`. Resta aperta una sola domanda: se la verifica reale del cloud (T14, T15) resta
-in B4 o passa a B4a. Il blocco (a) non dipende da quella risposta.
+La spec è **approvata**. Le decisioni D1–D8 sono in `analisi.md`. Per D8, la verifica reale del
+cloud (T14, T15, U9–U13) è spostata nello step B4a e non fa parte di B4.
 
 ## (a) Senza account — coder, verificati in CI
 
@@ -19,7 +18,7 @@ in B4 o passa a B4a. Il blocco (a) non dipende da quella risposta.
 | T12 | `.github/workflows/image.yml`, job sulle PR, **scenario cloud**: container `app` da solo, configurato con le sole variabili del target cloud, collegato a un Postgres con TLS attivo (certificato autofirmato generato nel job, se l'immagine Postgres non ne ha uno pronto) tramite `sslmode=require`; health UP; query su `pg_stat_ssl` che mostra `ssl = true` per le connessioni dell'app; tempo fino a health UP nel riepilogo | coder | AC9, AC17 | T1, T2 | [ ] | Riusa l'immagine costruita in T6 |
 | T7 | `.github/workflows/image.yml`, job di pubblicazione: al completamento con successo di `ci` su `main`, `jib:build` multi-arch su `ghcr.io/<owner>/basewebapp` con tag `sha-<7>` e `main`; login con `GITHUB_TOKEN`; `packages: write` solo in questo job; ispezione del manifest (amd64 + arm64) | coder | AC1 | T1, T6 | [ ] | Verificabile solo dopo il merge: esito da riportare nel registro dello step |
 | T8 | `docs/deploy.md`: **parte comune** (immagine e tag, tabella unica delle variabili con una colonna per target, rilascio manuale e rollback, *Dominio e HSTS*, account di default, smoke test, assenza di SMTP) e **percorso server** (VM, firewall del provider e del sistema operativo, `.env`, CA staging → produzione, primo avvio non esposto, backup/ripristino, limiti del free tier con data di verifica). Riga nuova in `.claude/skills/leggi-docs/indice.md` | coder | AC8, AC9 | T2, T4, T5, T6 | [ ] | Tabella delle variabili confrontata con `application-prod.yml` e `compose.yml` |
-| T13 | `docs/deploy.md`, **percorso cloud** (Cloud Run + Neon): progetto e avviso di budget (e il fatto che non blocca la spesa); Neon con endpoint diretto e URL JDBC con TLS; pool Hikari; Secret Manager; origine dell'immagine (repository remoto di Artifact Registry verso GHCR, da verificare); comando di deploy con `--max-instances=1`, `--min-instances=0`, memoria motivata da AC9, porta 8080, startup probe; primo avvio con `--no-allow-unauthenticated`; limiti del target (avvio a freddo, stato del rate limit, revisioni sovrapposte, CPU fuori dalle richieste). Marcato "verificato solo in CI" finché T14 non è fatto | coder | AC18 | T8, T12 | [ ] | Comandi e flag di `gcloud` verificati sulla documentazione ufficiale, non a memoria |
+| T13 | `docs/deploy.md`, **percorso cloud** (Cloud Run + Neon): progetto e avviso di budget (e il fatto che non blocca la spesa); Neon con endpoint diretto e URL JDBC con TLS; pool Hikari; Secret Manager; origine dell'immagine (repository remoto di Artifact Registry verso GHCR, da verificare); comando di deploy con `--max-instances=1`, `--min-instances=0`, memoria motivata da AC9, porta 8080, startup probe; primo avvio con `--no-allow-unauthenticated`; limiti del target (avvio a freddo, stato del rate limit, revisioni sovrapposte, CPU fuori dalle richieste). Marcato "verificato solo in CI" (la verifica reale è in B4a, D8) | coder | AC18 | T8, T12 | [ ] | Comandi e flag di `gcloud` verificati sulla documentazione ufficiale, non a memoria |
 
 T1–T5 toccano file diversi e possono procedere in parallelo; T6 e T12 li integrano.
 
@@ -30,7 +29,7 @@ Non sono task di un agente: senza queste azioni, il blocco (c) del target corris
 
 | Id | Azione | Serve a | Stato |
 |----|--------|---------|-------|
-| U1 | Rispondere alla domanda aperta (B4 o B4a per il cloud) e approvare la spec | tutto | [ ] |
+| U1 | Approvare la spec (fatto: opzione 2, D8) | tutto | [x] |
 | U2 | *Server* — Creare l'account Oracle Cloud (con carta) e la VM Ampere A1 (Ubuntu o Oracle Linux, in una region con capacità disponibile) | T9 | [ ] |
 | U3 | *Server* — Aprire 80 e 443 nella security list del provider e nel firewall del sistema operativo; la 22 solo dal proprio IP. **Non** aprire 8080 né 5432 | AC13 | [ ] |
 | U4 | *Server* — Sottodominio gratuito di un servizio DNS dinamico (verificare prima che sia nella Public Suffix List) puntato all'IP pubblico della VM | AC10 | [ ] |
@@ -38,26 +37,26 @@ Non sono task di un agente: senza queste azioni, il blocco (c) del target corris
 | U6 | *Server* — Sulla VM creare `.env` da `.env.example`, con segreti generati (JWT, password del DB) e permessi `600` | AC5, AC10 | [ ] |
 | U7 | *Server* — Primo avvio non esposto (D6): cambio password di `admin`, disattivazione di `user`, poi apertura delle porte | AC14 | [ ] |
 | U8 | *(rimossa: deploy automatico fuori ambito, D4)* | — | — |
-| U9 | *Cloud* — Account Google Cloud con fatturazione (carta), progetto dedicato, **avviso di budget** a una soglia bassa | T14 | [ ] |
-| U10 | *Cloud* — Progetto Neon free: database, utente, stringa di connessione dell'endpoint **diretto** | AC21 | [ ] |
-| U11 | *Cloud* — Configurare l'origine dell'immagine per Cloud Run secondo `docs/deploy.md` (repository remoto di Artifact Registry verso GHCR, o il ripiego deciso) | T14 | [ ] |
-| U12 | *Cloud* — Secret Manager: segreto JWT generato e password del DB | AC21 | [ ] |
-| U13 | *Cloud* — Deploy del servizio con i flag di `docs/deploy.md`, prima con `--no-allow-unauthenticated`; cambio password di `admin`, disattivazione di `user`; poi accesso pubblico | AC21, AC22 | [ ] |
+| U9 | *(spostata in B4a, D8)* *Cloud* — Account Google Cloud con fatturazione (carta), progetto dedicato, **avviso di budget** a una soglia bassa | T14 | — |
+| U10 | *(spostata in B4a, D8)* *Cloud* — Progetto Neon free: database, utente, stringa di connessione dell'endpoint **diretto** | AC21 | — |
+| U11 | *(spostata in B4a, D8)* *Cloud* — Configurare l'origine dell'immagine per Cloud Run secondo `docs/deploy.md` (repository remoto di Artifact Registry verso GHCR, o il ripiego deciso) | T14 | — |
+| U12 | *(spostata in B4a, D8)* *Cloud* — Secret Manager: segreto JWT generato e password del DB | AC21 | — |
+| U13 | *(spostata in B4a, D8)* *Cloud* — Deploy del servizio con i flag di `docs/deploy.md`, prima con `--no-allow-unauthenticated`; cambio password di `admin`, disattivazione di `user`; poi accesso pubblico | AC21, AC22 | — |
 
 ## (c1) Verifica su istanza reale — target server
 
 | Id | Task | Proprietario | AC | Dipende da | Stato | Nota |
 |----|------|--------------|----|------------|-------|------|
 | T9 | Eseguire `smoke-test.sh https://<sottodominio> --default-accounts` dall'ambiente del coder, e farlo rieseguire da un'altra rete (`workflow_dispatch` sul runner di CI, o l'utente dalla sua macchina) per AC12; sondare 8080 e 5432 dall'esterno; raccogliere dall'utente l'esito di AC11 e AC15. Riportare comandi ed esiti veri, rossi compresi | coder | AC10, AC11, AC12, AC13, AC14, AC15 | T7, T8, U2–U7 | [ ] | AC11 e AC15 li esegue l'utente (browser, accesso alla VM) e il coder li registra. Le violazioni CSP risolvibili in configurazione si correggono in `application-prod.yml`, poi si ripete la verifica |
-| T10 | Aggiornare `docs/sicurezza.md` (§4 nota di verifica con data ed esito, §4.1 limite 2, §6 TLS/segreti/forward headers), `docs/piattaforma-base.md` (§1 i due target e GHCR pubblico come default modificabile, §4 stato di B4) e `docs/sviluppo-autonomo.md` (§2.1 e registro). Dichiarare il target cloud come non ancora verificato, se T14 non è fatto | coder | AC16 | T9 | [ ] | Scrivere cosa è stato verificato davvero e cosa no |
+| T10 | Aggiornare `docs/sicurezza.md` (§4 nota di verifica con data ed esito, §4.1 limite 2, §6 TLS/segreti/forward headers), `docs/piattaforma-base.md` (§1 i due target e GHCR pubblico come default modificabile, §4 stato di B4) e `docs/sviluppo-autonomo.md` (§2.1 e registro). Dichiarare il target cloud come non ancora verificato su istanza reale (D8, B4a) | coder | AC16 | T9 | [ ] | Scrivere cosa è stato verificato davvero e cosa no |
 | T11 | *(rimosso: deploy automatico fuori ambito, D4)* | — | — | — | — | |
 
-## (c2) Verifica su istanza reale — target cloud (in B4 o in B4a, secondo la domanda aperta)
+## (c2) Verifica su istanza reale — target cloud: spostata in B4a (D8)
 
 | Id | Task | Proprietario | AC | Dipende da | Stato | Nota |
 |----|------|--------------|----|------------|-------|------|
-| T14 | Eseguire `smoke-test.sh https://<servizio>.run.app --no-http-redirect --default-accounts` da due reti; osservare indirizzo del peer e forma di `X-Forwarded-For` (log temporaneo o endpoint di diagnostica **solo** durante la prova, poi rimosso; oppure log della richiesta di Cloud Run) e, se serve, impostare i proxy fidati; controllare `max-instances`/`min-instances`, i segreti da Secret Manager e il TLS verso Neon; misurare la prima risposta dopo uno scale-to-zero. Raccogliere dall'utente l'esito nel browser (CSP) e la conferma del primo avvio non pubblico | coder | AC19, AC20, AC21, AC22 | T7, T13, U5, U9–U13 | [ ] | Ogni strumento di diagnostica non deve loggare token né password, e va rimosso a fine prova |
-| T15 | Aggiornare `docs/deploy.md` (percorso cloud: valori osservati, configurazione dei proxy fidati, tempi di avvio a freddo, data di verifica; togliere "verificato solo in CI") e `docs/sicurezza.md` §4, §4.1 e §6 con l'esito del target cloud | coder | AC16, AC20, AC21 | T14 | [ ] | |
+| T14 | *(spostato in B4a, D8)* Eseguire `smoke-test.sh https://<servizio>.run.app --no-http-redirect --default-accounts` da due reti; osservare indirizzo del peer e forma di `X-Forwarded-For` (log temporaneo o endpoint di diagnostica **solo** durante la prova, poi rimosso; oppure log della richiesta di Cloud Run) e, se serve, impostare i proxy fidati; controllare `max-instances`/`min-instances`, i segreti da Secret Manager e il TLS verso Neon; misurare la prima risposta dopo uno scale-to-zero. Raccogliere dall'utente l'esito nel browser (CSP) e la conferma del primo avvio non pubblico | coder | AC19, AC20, AC21, AC22 | T7, T13, U5, U9–U13 | — | Ogni strumento di diagnostica non deve loggare token né password, e va rimosso a fine prova |
+| T15 | *(spostato in B4a, D8)* Aggiornare `docs/deploy.md` (percorso cloud: valori osservati, configurazione dei proxy fidati, tempi di avvio a freddo, data di verifica; togliere "verificato solo in CI") e `docs/sicurezza.md` §4, §4.1 e §6 con l'esito del target cloud | coder | AC16, AC20, AC21 | T14 | — | |
 
 Nessun task per `etichette`: lo step non introduce testi dell'interfaccia.
 
