@@ -53,6 +53,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | ✅ | `claude/dreamy-hamilton-a5adm7` | #12 (mergiata) |
 | B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | ✅ | `claude/dreamy-hamilton-a5adm7` | #13 (mergiata) |
 | B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | 🔜 in corso | `claude/dreamy-hamilton-a5adm7` | — |
+| B4a — Deploy cloud verificato | verifica su istanza reale del target cloud (Cloud Run + Neon) preparato in B4 | ⬜ | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` | ⬜ | — | — |
 | B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
 | B5 — Archetype/create-app | ricetta ripetibile per avviare un consumer | 🔒 B4b | — | — |
