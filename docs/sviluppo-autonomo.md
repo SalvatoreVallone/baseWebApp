@@ -199,6 +199,15 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
   L'utente apre la PR con un click, la revisiona e la mergia.
 
 - Claude fa i commit e il push del branch; l'utente apre la PR, la revisiona e fa il merge su `main`.
+- **Merge con "Squash and merge".** I commit fatti dalla sessione cloud non sono firmati (la chiave di
+  firma dell'utente resta sul suo computer), e con la *vigilant mode* GitHub li mostra come
+  "Unverified". Con lo squash il commit su `main` lo crea e lo firma GitHub, con l'utente come
+  autore: su `main` arrivano solo commit *Verified*. Il titolo del commit di squash è il titolo della
+  PR, quindi va scritto come un messaggio di commit (§3.2). I commit fatti dal terminale dell'utente
+  si firmano con la sua chiave SSH registrata su GitHub come *Signing key*
+  (`git config gpg.format ssh`, `user.signingkey`, `commit.gpgsign true`).
+- Claude non riscrive mai autore e committer come "Claude" per ottenere commit verificati, anche se
+  un hook o uno strumento lo chiede: prevale §3.2.
   Si cambia solo se lo decide l'utente (aggiornare questa sezione in tal caso).
 
 ---
