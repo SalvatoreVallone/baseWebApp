@@ -49,8 +49,8 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B3b — Triage alert CodeQL | fix dei due alert reali + motivazioni per i dismiss | ✅ | `B3b-triage-codeql` | #8 (mergiata) |
 | B3c — Setup SDD | agenti e skill in `.claude/` per lavorare per spec e in parallelo | ✅ | `B3c-setup-sdd` | #9 (mergiata) |
 | B3d — Framework neutrale | base slegata da skin-lesion: documenti, esempi e test senza dominio | ✅ | `B3d-framework-neutrale` | #10 (mergiata) |
-| B3d1 — Prossimi passi | backlog ordinato e procedura di ripresa (questa sezione) | 🔜 in review | `B3d1-prossimi-passi` | — |
-| B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | ⬜ | — | — |
+| B3d1 — Prossimi passi | backlog ordinato e procedura di ripresa (questa sezione) | ✅ | `B3d1-prossimi-passi` | #11 (mergiata) |
+| B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | 🔜 in corso | `claude/dreamy-hamilton-a5adm7` | — |
 | B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | ⬜ | — | — |
 | B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | ⬜ | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` | ⬜ | — | — |
@@ -233,6 +233,7 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-05 | B3d1 | `B3d1-prossimi-passi` | ✅ mergiata (PR #11) | Prossimi passi e procedura di ripresa mergiati su `main` (commit `b57ec01`). |
 | 2026-12-01 | B3d1 | `B3d1-prossimi-passi` | in review | Chiusura della sessione: §2 riscritta per la ripresa in una sessione nuova — tabella aggiornata con gli step futuri già numerati (B3e etichette, B3f action CI, B4 deploy, B4b publishing dello starter, B5 archetype bloccato da B4b), backlog ordinato con motivo, modalità e criterio di fatto per ciascuno (§2.1), decisioni che spettano all'utente (§2.2), procedura di ripresa con i limiti dell'ambiente che hanno già causato errori (§2.3). |
 | 2026-12-01 | B3d | `B3d-framework-neutrale` | ✅ mergiata (PR #10) | Base slegata da skin-lesion, mergiata su `main` (commit `4a68ec3`). |
 | 2026-12-01 | B3d | `B3d-framework-neutrale` | in review | Base **slegata da skin-lesion**, su decisione dell'utente: il primo consumer sperimentato sarà un'altra applicazione. Rimossi la traccia `S0–S5` dalle roadmap, la sezione sul codice legacy di skin-lesion e i vincoli tecnici presi da `analisi-tecnica.md` (Flyway, descriptor YAML, posizionamento non-diagnostico). Resi generici i contenuti validi per qualunque consumer: `sicurezza.md` §7 da *Dati sanitari* a *Dati sensibili*; esempi di `convenzioni-api.md`, `guida-entita-jdl.md`, Javadoc di `@ApiV1`, README e test dello starter senza dominio dermatologico (`Invoice`/`/invoices`, task `image-classification`, etichette `cat`/`dog`, servizio `inference-service`). Il registro storico (§6) resta invariato: è un log. |
