@@ -74,10 +74,32 @@ applicabile.
 | Dipendenze | Profilo Maven `security` (OWASP dependency-check) + script `npm audit` + workflow CI | `pom.xml`, `package.json`, `.github/workflows/security.yml` |
 | Brute-force login *(B2b)* | Rate limit dei tentativi di autenticazione falliti per client: oltre soglia `429` con `Retry-After` | `security/LoginRateLimiter.java`, `web/filter/LoginRateLimitFilter.java` (§4.1) |
 
-> **Nota di verifica onesta:** la presenza effettiva degli header (CSP/HSTS) e il corretto
-> funzionamento della SPA con la CSP prod più stretta vanno confermati con uno **smoke test su
-> istanza avviata** (dev/prod reale) — non riproducibile offline su questa macchina (serve DB +
-> build prod + browser). Le modifiche compilano e il YAML è valido.
+> **Nota di verifica (aggiornata il 2026-12-05, step B4):** gli hardening sono verificati
+> **solo in CI e in locale**, non ancora su un'istanza pubblica (i due target di
+> [`deploy.md`](deploy.md) sono "verificati solo in CI"; la verifica reale è lo step **B4a**).
+>
+> *Verificato, e dove:*
+>
+> - **Job `image` sulle PR** (`.github/workflows/image.yml`): immagine `-Pprod`, compose di
+>   produzione con Caddy in **TLS interno** su `localhost`, poi `src/main/docker/prod/smoke-test.sh`:
+>   CSP **identica** a quella di `application-prod.yml` (letta dal file, non duplicata), HSTS,
+>   redirect HTTP → HTTPS, `/management/health` UP senza dettagli, `/management/prometheus` e
+>   documentazione API non accessibili senza token, `429` con `Retry-After` e
+>   `application/problem+json` dopo la soglia, `X-Forwarded-For` inventati che **non** aggirano il
+>   limite, `index.html` senza script inline né CSS in attesa di uno script. Nello stesso job:
+>   fail-fast senza segreto JWT, e lo scenario cloud (app da sola verso Postgres con TLS).
+> - **IT `ForwardedHeadersIT`** (in `ci.yml`, gira anche in locale): con `forward-headers-strategy`
+>   `native` il 429 scatta per l'IP inoltrato e non per il proxy, HSTS è emesso con
+>   `X-Forwarded-Proto: https`, gli header inoltrati da un peer non fidato sono ignorati.
+> - **Prova dell'utente nel browser**, in locale con il compose di produzione: ha trovato il **CSS
+>   principale bloccato dalla CSP** (l'inlining del CSS critico di Angular lo carica con
+>   `media="print"` e lo attiva con uno script inline, vietato da `script-src 'self'`) e lo script
+>   inline di JHipster sul caricamento lento bloccato. Corretto in B4: `inlineCritical: false` in
+>   `angular.json`, script spostato in `content/js/loading-error.js`; lo smoke test ora lo controlla.
+>
+> *Non verificato* (fino a B4a): certificato reale di **Let's Encrypt** (in CI la CA è quella
+> interna di Caddy), comportamento della SPA in un **browser su istanza pubblica**, rate limit
+> provato da **due reti reali**, client **IPv6** (vedi §4.1, limite 2).
 
 ---
 
@@ -118,10 +140,21 @@ necessità. Implementato **senza nuove dipendenze** (nessun bucket4j/Redis): il 
 1. **Stato in memoria, per-istanza**: il conteggio si perde al restart e, con più istanze dietro
    load balancer, la soglia effettiva si moltiplica per il numero di istanze. In quello scenario
    serve un rate limit anche sul reverse proxy (o uno store condiviso).
-2. **Dietro reverse proxy serve `server.forward-headers-strategy`** (es. `native`, già impostato nel
-   profilo `dev`): senza, l'indirizzo visto è quello del proxy e la soglia si applica all'intero
-   traffico — un autogol da DoS. Il proxy deve inoltre **sovrascrivere** `X-Forwarded-For`,
-   altrimenti un client può falsificarlo e aggirare il limite.
+2. **Dietro reverse proxy serve `server.forward-headers-strategy`**: senza, l'indirizzo visto è
+   quello del proxy e la soglia si applica all'intero traffico — un autogol da DoS. Il proxy deve
+   inoltre **sovrascrivere** `X-Forwarded-For`, altrimenti un client può falsificarlo e aggirare il
+   limite. **Risolto in configurazione in B4:** `server.forward-headers-strategy: native` in
+   `application-prod.yml` (proxy fidati = default di Tomcat, reti private e loopback, sovrascrivibili
+   con `SERVER_TOMCAT_REMOTEIP_*`), e Caddy del target server **senza `trusted_proxies`**, quindi
+   imposta `X-Forwarded-For` all'IP reale della connessione ignorando quello del client. Verificato
+   da `ForwardedHeadersIT` e dallo smoke test in CI (nota di §4). Limiti dichiarati:
+   - **IPv6 sul target server**: con un record AAAA e Docker senza IPv6, Caddy vede l'IP del gateway
+     Docker per tutti i client IPv6 e la chiave diventa unica ([`deploy.md`](deploy.md) §2.3: solo
+     record A, oppure IPv6 abilitato in Docker). Da verificare su istanza reale in B4a.
+   - **Target cloud**: indirizzo del peer e forma di `X-Forwarded-For` dietro il front end di Google
+     non sono ancora misurati (B4a; eventuale `SERVER_TOMCAT_REMOTEIP_*`). Con più istanze o dopo uno
+     scale-to-zero il conteggio si moltiplica o si perde (limite 1): il deploy usa
+     `--max-instances=1` ([`deploy.md`](deploy.md) §3).
 3. **NAT/IPv6**: client dietro lo stesso IP pubblico condividono la soglia; chi dispone di molti
    indirizzi può ruotarli. È una mitigazione, non una difesa completa: per attacchi distribuiti
    servono contromisure a monte (WAF, fail2ban, protezione dell'edge).
@@ -223,9 +256,21 @@ messaggio invece di essere lasciate con un dismiss.
   consumer che tratta dati sensibili (§7) va deciso se ridurli comunque: toccare quei call site significa divergere
   dal codice generato da JHipster, con attrito a ogni rigenerazione. Emerso dal triage §5.2.
 - **Rotazione/scadenza token**: valutare refresh token e TTL più corto per i client sensibili.
-- **TLS end-to-end**: garantire HTTPS al reverse proxy (HSTS ha effetto solo su HTTPS).
-- **Secret management**: in prod usare variabili d'ambiente / vault, mai `application-secret*.yml`
-  committati con valori reali.
+- **TLS end-to-end** *(configurato in B4, verificato solo in CI; reale in B4a)*. Target server:
+  HTTPS terminato da Caddy con certificato ACME (staging per le prove, produzione per l'uso) e
+  redirect da HTTP; Caddy → app e app → Postgres viaggiano in chiaro sulla rete interna del compose,
+  non esposta. Target cloud: TLS del front end di Google; app → Neon con TLS (`sslmode=require`
+  provato in CI con `pg_stat_ssl`; `verify-full` da provare in B4a). HSTS (1 anno, senza preload)
+  arriva solo se l'app vede HTTPS, cioè con `forward-headers-strategy: native`. Aperto fino a B4a:
+  certificato reale di Let's Encrypt, HSTS e CSP osservati su istanza pubblica.
+- **Secret management** *(configurato in B4)*: in prod solo variabili d'ambiente — `.env` sulla VM
+  (fuori da git, `chmod 600`, modello `.env.example` con soli segnaposto) e Secret Manager su Cloud
+  Run ([`deploy.md`](deploy.md) §1 e §3). Il segreto JWT non ha default: senza valore l'app non
+  parte (provato in CI). Mai `application-secret*.yml` con valori reali, né il profilo
+  `secret-samples` in prod. Aperto fino a B4a: Secret Manager provato su un servizio reale.
+- **Forward headers** *(chiuso in configurazione in B4, verificato in CI)*: vedi §4.1, limite 2.
+  Aperto fino a B4a: chiave del rate limit osservata da due reti reali, IPv6 sul server, proxy fidati
+  su Cloud Run.
 
 ---
 

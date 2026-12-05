@@ -33,7 +33,7 @@
 
 ## 2. Stato della roadmap
 
-Legenda stato: ✅ completata · 🔜 prossimo step · ⬜ da fare · 🔒 bloccata da dipendenza
+Legenda stato: ✅ completata · 🔜 prossimo step · ⬜ da fare · 🔒 bloccata da dipendenza o da una decisione dell'utente
 
 Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.md) §4–5.
 
@@ -52,8 +52,8 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B3d1 — Prossimi passi | backlog ordinato e procedura di ripresa (questa sezione) | ✅ | `B3d1-prossimi-passi` | #11 (mergiata) |
 | B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | ✅ | `claude/dreamy-hamilton-a5adm7` | #12 (mergiata) |
 | B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | ✅ | `claude/dreamy-hamilton-a5adm7` | #13 (mergiata) |
-| B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | 🔜 parte (a) ✅ PR #14; parte (c) da fare | `claude/dreamy-hamilton-a5adm7` | — |
-| B4a — Deploy cloud verificato | verifica su istanza reale del target cloud (Cloud Run + Neon) preparato in B4 | ⬜ | — | — |
+| B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | 🔜 in review (verificato solo in CI) | `claude/dreamy-hamilton-a5adm7` | — |
+| B4a — Verifica reale dei deploy | verifica su istanza reale dei due target preparati in B4 (server Oracle A1, cloud Cloud Run + Neon) | 🔒 account | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` | ⬜ | — | — |
 | B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
 | B4d — Pagine admin in produzione | decidere cosa mostrare di Metrics, Configuration, Logs e API docs con l'actuator ridotto di B2 | ⬜ | — | — |
@@ -70,12 +70,10 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    `setup-node`, `upload-artifact` alle major correnti in `ci.yml` e `security.yml` (verificare le
    versioni dalle release ufficiali, non a memoria). **Fatto quando:** run verde senza avvisi di
    deprecazione.
-3. **B4 — Deploy costo-zero** (lo step più importante che manca: la base non è mai stata in
-   produzione). Scegliere e provare un target free tier (es. Oracle Always Free + Postgres gestito);
-   verificare **su istanza reale** CSP di produzione e HSTS (`sicurezza.md` §4, nota di verifica);
-   chiudere le raccomandazioni legate al deploy (`sicurezza.md` §6: TLS end-to-end, gestione dei
-   segreti, `server.forward-headers-strategy` per il rate limit dietro proxy); GraalVM native
-   opzionale. Richiede decisioni dell'utente su provider e account: parte dall'`analista`.
+3. ~~**B4 — Deploy costo-zero**~~: in review. Due target con la stessa immagine (server: compose con
+   Caddy e Postgres; cloud: Cloud Run + Neon), immagine multi-arch pubblicata su GHCR, entrambi
+   **verificati solo in CI** (D9: niente account con carta per ora). La verifica su istanza reale è
+   B4a, bloccata dalla decisione dell'utente sull'account (§2.2).
 4. **B4b — Publishing dello starter**: oggi è solo nel `.m2` locale, quindi la CI di qualsiasi
    consumer fallisce a risolverlo. Attivare la pubblicazione (GitHub Packages da GitHub Actions,
    configurazione già scritta e commentata nel pom dello starter) e fare la release `0.1.0` (SemVer).
@@ -115,6 +113,9 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 - **Refresh token / scadenza più corta** dei JWT (`sicurezza.md` §6): utile per consumer con dati
   sensibili.
 - **Pagine admin in produzione**: vedi B4d (§2.1).
+- **Account per il deploy reale** (B4a): Oracle Cloud e Google Cloud chiedono una carta di credito;
+  l'utente ha deciso di non inserirla per ora (2026-12-05). Finché non cambia idea, i due target sono
+  verificati solo in CI.
 - **Ruleset di `main`**: la regola `code_scanning` non risulta più attiva (era presente a fine
   novembre); `required_status_checks` invece è attiva. Da confermare se voluto.
 - **Alert CodeQL**: i 15 da chiudere a mano con le motivazioni di `sicurezza.md` §5.2 (il dismiss
@@ -199,6 +200,15 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
   L'utente apre la PR con un click, la revisiona e la mergia.
 
 - Claude fa i commit e il push del branch; l'utente apre la PR, la revisiona e fa il merge su `main`.
+- **Merge con "Squash and merge".** I commit fatti dalla sessione cloud non sono firmati (la chiave di
+  firma dell'utente resta sul suo computer), e con la *vigilant mode* GitHub li mostra come
+  "Unverified". Con lo squash il commit su `main` lo crea e lo firma GitHub, con l'utente come
+  autore: su `main` arrivano solo commit *Verified*. Il titolo del commit di squash è il titolo della
+  PR, quindi va scritto come un messaggio di commit (§3.2). I commit fatti dal terminale dell'utente
+  si firmano con la sua chiave SSH registrata su GitHub come *Signing key*
+  (`git config gpg.format ssh`, `user.signingkey`, `commit.gpgsign true`).
+- Claude non riscrive mai autore e committer come "Claude" per ottenere commit verificati, anche se
+  un hook o uno strumento lo chiede: prevale §3.2.
   Si cambia solo se lo decide l'utente (aggiornare questa sezione in tal caso).
 
 ---
@@ -285,6 +295,8 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-05 | B4 | `claude/dreamy-hamilton-a5adm7` | in review | Chiusura di B4 senza deploy reale, su decisione dell'utente (D9: niente carta di credito per Oracle Cloud per ora). La verifica su istanza reale del server (T9, U2–U4, U6–U7) passa a **B4a** insieme a quella del cloud; B4a è 🔒 finché l'utente non decide sull'account. T10: `sicurezza.md` §4 (nota di verifica datata: cosa è verificato in CI, cosa no), §4.1 limite 2 (rate limit dietro proxy risolto in configurazione, limiti su IPv6 e cloud), §6 (TLS, segreti, forward headers); `piattaforma-base.md` §1, §4, §5; `deploy.md` con entrambi i percorsi marcati "verificato solo in CI". Regola aggiunta a §3.3: merge delle PR con "Squash and merge" per avere su `main` commit verificati. |
+| 2026-12-05 | B4 (a) | `claude/dreamy-hamilton-a5adm7` | ✅ README (PR #15) | README mergiato (commit `e6508f4`). Dopo il merge la **pubblicazione su GHCR è riuscita**: `ghcr.io/salvatorevallone/basewebapp:sha-e6508f4` e `:main`, manifest con `linux/amd64` e `linux/arm64` (AC1); il pacchetto risponde senza credenziali, quindi è pubblico (U5). Il 403 del run precedente non si è ripresentato. Prossimo: parte (c), deploy reale del server. |
 | 2026-12-05 | B4 (a) | `claude/dreamy-hamilton-a5adm7` | ✅ mergiata (PR #14) | Mergiata su `main` (commit `480d110`): `ci` verde. **Pubblicazione su GHCR fallita**: `jib:build` riceve 403 `DENIED` sul PUT del manifest di `ghcr.io/salvatorevallone/basewebapp`, con `GITHUB_TOKEN` che ha `packages: write`; causa da verificare sul lato del pacchetto (vedi registro successivo). README aggiornato su richiesta dell'utente: sezione in italiano su cosa la base aggiunge a JHipster, requisiti, avvio rapido, verifica prima di una PR, note su produzione (`app.yml` solo sviluppo, rilascio via immagine) e CI già configurata. |
 | 2026-12-05 | B4 (a) | `claude/dreamy-hamilton-a5adm7` | in review | Spec `specs/B4-deploy-costo-zero/` approvata con D1–D8: due target con la stessa immagine (server: VM Oracle A1 + compose con Caddy e Postgres; cloud: Cloud Run + Neon), sottodominio gratuito per le prove, GHCR pubblico, rilascio manuale, niente SMTP, procedura per gli account di default, native fuori ambito (B4c), verifica reale del cloud in **B4a**. Parte (a), senza account: Jib multi-arch amd64+arm64; `forward-headers-strategy: native` in prod con `ForwardedHeadersIT` (429 per IP inoltrato, HSTS con `X-Forwarded-Proto`, header ignorati da proxy non fidati) ed elenco dei collaboratori di sicurezza condiviso in `SecurityConfigurationSlice`; compose di produzione con Caddy unico esposto, `.env.example` senza segreti, `smoke-test.sh` (CSP, HSTS, redirect, management, 429, spoofing di `X-Forwarded-For`, account di default); `image.yml` (scenari server e cloud sulle PR, shellcheck, pubblicazione su GHCR dopo `ci` verde su `main`); `smoke.yml` (`workflow_dispatch` contro un'istanza reale da un'altra rete); `docs/deploy.md` con i due percorsi. **Docker disponibile nella sessione cloud** (daemon da avviare): `verify` completo verde in locale (67 unitari, 120 IT), job della PR eseguito in locale verde (smoke 12/12, AC5, TLS verso Postgres 5/5), shellcheck e actionlint puliti via immagini Docker. Revisione: approvata, 3 punti importanti e 12 minori corretti (fra cui l'avvertenza IPv6 sul rate limit). **Trovato dalla prova in locale dell'utente** (AC11, browser): con la CSP di produzione `script-src 'self'` il CSS principale non veniva mai applicato (l'inlining del CSS critico di Angular lo carica con `media="print"` e lo attiva con uno script inline, bloccato) e lo script inline di JHipster sul caricamento lento era bloccato. Corretto disattivando `inlineCritical` in `angular.json` e spostando lo script in `content/js/loading-error.js`; lo smoke test ora controlla che `index.html` non abbia script inline né CSS in attesa di uno script. Le pagine Metrics, Configuration, Logs e API docs restano vuote in prod per l'hardening di B2 (endpoint actuator e OpenAPI non esposti). Resta per la parte (c): pubblicazione su GHCR dopo il merge, deploy reale del server (azioni dell'utente U2–U7), T9–T10. |
 | 2026-12-05 | B3f | `claude/dreamy-hamilton-a5adm7` | ✅ mergiata (PR #13) | Mergiata su `main` (commit `b4b8e40`). Primo run `ci` su `main` rosso per un errore di rete passeggero (il Maven wrapper non ha scaricato Maven 3.9.16 da Maven Central, senza cache su `main`); rilanciato il job: verde, senza annotation di deprecazione. |
