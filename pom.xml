@@ -42,7 +42,6 @@
         <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.15</jacoco-maven-plugin.version>
         <jhipster-framework.version>9.4.0</jhipster-framework.version>
-        <jib-maven-plugin.architecture>amd64</jib-maven-plugin.architecture>
         <jib-maven-plugin.image>eclipse-temurin:25-jre-noble</jib-maven-plugin.image>
         <jib-maven-plugin.version>3.5.2</jib-maven-plugin.version>
         <lifecycle-mapping.version>1.0.0</lifecycle-mapping.version>
@@ -616,14 +615,25 @@
                     <configuration>
                         <from>
                             <image>${jib-maven-plugin.image}</image>
+                            <!--
+                                B4: immagine multi-arch, amd64 (Cloud Run) e arm64 (Oracle Ampere A1). Il manifest
+                                multi-platform si produce solo con jib:build (push su registry). Con jib:dockerBuild
+                                Jib (>= 3.4.3) costruisce solo la piattaforma del daemon Docker locale. Per forzarne
+                                una: -Djib.from.platforms=linux/arm64 (la proprietà prevale su questa lista).
+                            -->
                             <platforms>
                                 <platform>
-                                    <architecture>${jib-maven-plugin.architecture}</architecture>
+                                    <architecture>amd64</architecture>
+                                    <os>linux</os>
+                                </platform>
+                                <platform>
+                                    <architecture>arm64</architecture>
                                     <os>linux</os>
                                 </platform>
                             </platforms>
                         </from>
                         <to>
+                            <!-- Default locale; in CI si sovrascrive con -Djib.to.image=ghcr.io/<owner>/basewebapp:<tag> -->
                             <image>basewebapp:latest</image>
                         </to>
                         <container>

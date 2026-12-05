@@ -8,6 +8,29 @@
 # ===================================================================
 
 # ===================================================================
+# Deploy (B4): la stessa immagine serve tutti i target e si configura solo da variabili
+# d'ambiente, con il solo profilo `prod`. Nessun valore reale in questo file. Guida e tabella
+# completa delle variabili per target: docs/deploy.md.
+#
+# Variabili d'ambiente principali (relaxed binding di Spring Boot):
+# - Datasource: SPRING_DATASOURCE_URL (con i parametri TLS se il DB è remoto, es.
+#   jdbc:postgresql://<host>/<db>?sslmode=require), SPRING_DATASOURCE_USERNAME,
+#   SPRING_DATASOURCE_PASSWORD. L'entrypoint dell'immagine accetta anche le varianti *_FILE.
+# - Pool Hikari: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE (default di Hikari: 10; da ridurre
+#   sui DB gestiti con poche connessioni).
+# - JWT: JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET (obbligatoria, segreto; es.
+#   `openssl rand -base64 64`).
+# - CORS: CORS_ALLOWED_ORIGINS, CORS_ALLOWED_ORIGIN_PATTERNS (vuote = CORS disattivato).
+# - Rate limit del login: LOGIN_RATE_LIMIT_ENABLED, LOGIN_RATE_LIMIT_MAX_ATTEMPTS,
+#   LOGIN_RATE_LIMIT_WINDOW, LOGIN_RATE_LIMIT_MAX_TRACKED_CLIENTS.
+# - Proxy fidati: SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES (elenco CIDR o espressione regolare),
+#   SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES (espressione regolare); vedi
+#   `server.forward-headers-strategy` più sotto.
+# Mail: nessun server SMTP configurato (D5 di B4); le funzioni che inviano email non sono
+# operative finché un consumer non lo configura.
+# ===================================================================
+
+# ===================================================================
 # Standard Spring Boot properties.
 # Full reference is available at:
 # https://docs.spring.io/spring-boot/appendix/application-properties/index.html
@@ -73,6 +96,17 @@ spring:
 # ===================================================================
 server:
   port: 8080
+  # Dietro reverse proxy (Caddy sulla VM, front end di Google su Cloud Run): Tomcat (RemoteIpValve)
+  # applica X-Forwarded-For e X-Forwarded-Proto solo se la richiesta arriva da un proxy fidato.
+  # Servono al rate limit del login (IP del client reale) e all'HSTS (richiesta vista come HTTPS).
+  # `native`, non `framework`: `framework` applicherebbe gli header di chiunque.
+  # Proxy fidati: default di Spring Boot/Tomcat (loopback, link-local e reti private: 10/8,
+  # 172.16/12, 192.168/16, 100.64/10, ...), lasciato invariato. Per un proxy su IP non privati
+  # impostare SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES (elenco CIDR separato da virgole, es.
+  # 203.0.113.0/24, oppure un'espressione regolare; sostituisce il default) o
+  # SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES (solo espressione regolare, es. 203\.0\.113\.\d+).
+  # Il proxy deve *sovrascrivere* X-Forwarded-For.
+  forward-headers-strategy: native
   shutdown: graceful # see https://docs.spring.io/spring-boot/reference/web/graceful-shutdown.html#web.graceful-shutdown
   compression:
     enabled: true
@@ -137,11 +171,11 @@ application:
     # Rate limit dei tentativi di autenticazione (hardening B2b, vedi docs/sicurezza.md §6).
     # Tarabile senza rebuild via variabili d'ambiente.
     #
-    # ATTENZIONE dietro reverse proxy: la chiave del rate limit è l'indirizzo remoto visto
-    # dall'applicazione. Se il backend sta dietro un proxy/ingress, impostare anche
-    # `server.forward-headers-strategy: native` (e assicurarsi che il proxy *sovrascriva*
-    # X-Forwarded-For), altrimenti tutti i client condividono l'IP del proxy e la soglia si
-    # applica all'intero traffico.
+    # Dietro reverse proxy: la chiave del rate limit è l'indirizzo remoto visto dall'applicazione,
+    # ricavato da X-Forwarded-For grazie a `server.forward-headers-strategy: native` (sopra) solo
+    # se il proxy è tra quelli fidati. Se il proxy non è fidato, tutti i client condividono il suo
+    # IP e la soglia si applica all'intero traffico. Il proxy deve *sovrascrivere* X-Forwarded-For,
+    # altrimenti un client può inventarlo e aggirare il limite.
     login-rate-limit:
       enabled: ${LOGIN_RATE_LIMIT_ENABLED:true}
       max-attempts: ${LOGIN_RATE_LIMIT_MAX_ATTEMPTS:5}

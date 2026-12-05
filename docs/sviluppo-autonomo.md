@@ -51,17 +51,20 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B3d — Framework neutrale | base slegata da skin-lesion: documenti, esempi e test senza dominio | ✅ | `B3d-framework-neutrale` | #10 (mergiata) |
 | B3d1 — Prossimi passi | backlog ordinato e procedura di ripresa (questa sezione) | ✅ | `B3d1-prossimi-passi` | #11 (mergiata) |
 | B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | ✅ | `claude/dreamy-hamilton-a5adm7` | #12 (mergiata) |
-| B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | 🔜 in review | `claude/dreamy-hamilton-a5adm7` | — |
-| B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | ⬜ | — | — |
+| B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | ✅ | `claude/dreamy-hamilton-a5adm7` | #13 (mergiata) |
+| B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | 🔜 parte (a) in review | `claude/dreamy-hamilton-a5adm7` | — |
+| B4a — Deploy cloud verificato | verifica su istanza reale del target cloud (Cloud Run + Neon) preparato in B4 | ⬜ | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` | ⬜ | — | — |
 | B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
+| B4d — Pagine admin in produzione | decidere cosa mostrare di Metrics, Configuration, Logs e API docs con l'actuator ridotto di B2 | ⬜ | — | — |
+| B4e — Difetti minori del frontend generato | errori in console e versione "vunknown" trovati nella prova di B4 | ⬜ | — | — |
 | B5 — Archetype/create-app | ricetta ripetibile per avviare un consumer | 🔒 B4b | — | — |
 
 ### 2.1 Prossimi passi, in ordine
 
 1. ~~**B3e — Etichette i18n**~~: ✅ PR #12 (spec `specs/B3e-etichette/`). Primo ciclo completo
    degli agenti: analista → etichette e coder in parallelo → revisore.
-2. ~~**B3f — Action CI aggiornate**~~: in review; resta da vedere il run verde sulla PR.
+2. ~~**B3f — Action CI aggiornate**~~: ✅ PR #13.
    Testo originale: (fix piccolo del `coder`). Le annotation dei run segnalano action su
    Node 20 deprecato e `actions/setup-java@v4` non più aggiornato. Portare `checkout`, `setup-java`,
    `setup-node`, `upload-artifact` alle major correnti in `ci.yml` e `security.yml` (verificare le
@@ -84,7 +87,22 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    `form.button`/`form.language` in `it/settings.json` (invertito rispetto a `en`) e i punti minori
    lasciati dalla revisione di B3e sullo script (eccezioni dichiarate ma mai applicate, file di
    eccezioni cercato accanto allo script e non nel progetto analizzato).
-6. **B5 — Archetype/create-app**: ricetta per avviare un consumer (JDL iniziale, dipendenza dallo
+6. **B4d — Pagine admin in produzione** (decisione dell'utente in B4, step a parte). Con
+   l'esposizione minima dell'actuator di B2 (`health,info,prometheus,metrics`) e OpenAPI disattivato in
+   prod, le pagine *Metrics*, *Configuration*, *Logs* e *API* dell'amministrazione restano vuote (404 su
+   `jhimetrics`, `threaddump`, `env`, `configprops`, `loggers`, `/v3/api-docs`). Opzioni da decidere:
+   lasciarle così, nasconderle in prod, oppure riesporre solo alcuni endpoint ai soli `ROLE_ADMIN`
+   (es. `loggers`) valutando il rischio con `sicurezza.md` §4. Parte dall'`analista`.
+7. **B4e — Difetti minori del frontend generato** (fix piccoli del `coder`, emersi dalla prova nel
+   browser di B4 con la CSP di produzione):
+   - `NG0951` in console sulla pagina di richiesta reset password (`viewChild.required` di `email` in
+     `password-reset-init.ts`, codice JHipster);
+   - link del menu con `href="javascript:…"` segnalati dalla CSP (nessun effetto, solo rumore in console);
+   - versione mostrata come "vunknown" nella barra di navigazione dell'immagine di produzione;
+   - `swagger-ui/index.html` con script inline (irrilevante finché OpenAPI resta spento in prod: da
+     rivedere insieme a B4d).
+   **Fatto quando:** nessun errore in console navigando l'app con la CSP di produzione e versione corretta.
+8. **B5 — Archetype/create-app**: ricetta per avviare un consumer (JDL iniziale, dipendenza dallo
    starter, copia della `.claude` con l'indice adattato). Da fare subito prima di avviare l'app di
    esperimento, **quando l'utente dà il via**: è lui a decidere quando e come iniziarla.
 
@@ -96,6 +114,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
   significa divergere da JHipster.
 - **Refresh token / scadenza più corta** dei JWT (`sicurezza.md` §6): utile per consumer con dati
   sensibili.
+- **Pagine admin in produzione**: vedi B4d (§2.1).
 - **Ruleset di `main`**: la regola `code_scanning` non risulta più attiva (era presente a fine
   novembre); `required_status_checks` invece è attiva. Da confermare se voluto.
 - **Alert CodeQL**: i 15 da chiudere a mano con le motivazioni di `sicurezza.md` §5.2 (il dismiss
@@ -112,7 +131,6 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 
 **Ambiente di sviluppo noto** (limiti che hanno già causato errori). Valgono ovunque:
 
-- Docker assente: gli IT con Testcontainers si verificano solo in CI (skill `verifica`).
 - `main` è protetto: PR obbligatoria e check della CI obbligatori.
 - L'esito della CI si legge dall'API pubblica (job, step e annotation); log dei job, artifact e alert
   di code scanning richiedono login: vanno chiesti all'utente.
@@ -126,8 +144,12 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 
 - Node non è nel PATH: `export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use --lts`.
 - Né `gh` né token GitHub.
+- Docker assente: gli IT con Testcontainers si verificano solo in CI (skill `verifica`).
 
 *Sessione cloud di Claude Code* (dallo step B3e):
+
+- Docker: il client c'è, il daemon va avviato (`dockerd` in background); dopo, IT con Testcontainers,
+  compose e smoke test si verificano in locale (skill `verifica`).
 
 - Node 22 già nel PATH (`/opt/node22/bin`), nvm assente; `node_modules` non c'è: installarlo con
   `npm ci --ignore-scripts` prima di `lint` e `prettier:check`.
@@ -263,6 +285,8 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-05 | B4 (a) | `claude/dreamy-hamilton-a5adm7` | in review | Spec `specs/B4-deploy-costo-zero/` approvata con D1–D8: due target con la stessa immagine (server: VM Oracle A1 + compose con Caddy e Postgres; cloud: Cloud Run + Neon), sottodominio gratuito per le prove, GHCR pubblico, rilascio manuale, niente SMTP, procedura per gli account di default, native fuori ambito (B4c), verifica reale del cloud in **B4a**. Parte (a), senza account: Jib multi-arch amd64+arm64; `forward-headers-strategy: native` in prod con `ForwardedHeadersIT` (429 per IP inoltrato, HSTS con `X-Forwarded-Proto`, header ignorati da proxy non fidati) ed elenco dei collaboratori di sicurezza condiviso in `SecurityConfigurationSlice`; compose di produzione con Caddy unico esposto, `.env.example` senza segreti, `smoke-test.sh` (CSP, HSTS, redirect, management, 429, spoofing di `X-Forwarded-For`, account di default); `image.yml` (scenari server e cloud sulle PR, shellcheck, pubblicazione su GHCR dopo `ci` verde su `main`); `smoke.yml` (`workflow_dispatch` contro un'istanza reale da un'altra rete); `docs/deploy.md` con i due percorsi. **Docker disponibile nella sessione cloud** (daemon da avviare): `verify` completo verde in locale (67 unitari, 120 IT), job della PR eseguito in locale verde (smoke 12/12, AC5, TLS verso Postgres 5/5), shellcheck e actionlint puliti via immagini Docker. Revisione: approvata, 3 punti importanti e 12 minori corretti (fra cui l'avvertenza IPv6 sul rate limit). **Trovato dalla prova in locale dell'utente** (AC11, browser): con la CSP di produzione `script-src 'self'` il CSS principale non veniva mai applicato (l'inlining del CSS critico di Angular lo carica con `media="print"` e lo attiva con uno script inline, bloccato) e lo script inline di JHipster sul caricamento lento era bloccato. Corretto disattivando `inlineCritical` in `angular.json` e spostando lo script in `content/js/loading-error.js`; lo smoke test ora controlla che `index.html` non abbia script inline né CSS in attesa di uno script. Le pagine Metrics, Configuration, Logs e API docs restano vuote in prod per l'hardening di B2 (endpoint actuator e OpenAPI non esposti). Resta per la parte (c): pubblicazione su GHCR dopo il merge, deploy reale del server (azioni dell'utente U2–U7), T9–T10. |
+| 2026-12-05 | B3f | `claude/dreamy-hamilton-a5adm7` | ✅ mergiata (PR #13) | Mergiata su `main` (commit `b4b8e40`). Primo run `ci` su `main` rosso per un errore di rete passeggero (il Maven wrapper non ha scaricato Maven 3.9.16 da Maven Central, senza cache su `main`); rilanciato il job: verde, senza annotation di deprecazione. |
 | 2026-12-05 | B3f | `claude/dreamy-hamilton-a5adm7` | in review | Action portate alle major correnti, verificate sui tag dei repository ufficiali (`git ls-remote`) e non a memoria: `checkout` v4→v7 (7.0.1), `setup-java` v4→v6 (6.3.0), `setup-node` v4→v7 (7.2.0), `upload-artifact` v4→v7 (7.0.2), tutte su runtime Node 24; `codeql-action` già a v4 (ultima 4.39.5). Note di rilascio controllate contro gli input usati: nessuna rottura (`checkout` v7 blocca solo `pull_request_target`/`workflow_run`, non usati; `setup-node` v6 attiva la cache automatica solo con `packageManager` in `package.json`, assente; `upload-artifact` mantiene `name`/`path`/`if-no-files-found` e `archive: true` di default). YAML valido e Prettier verde; l'assenza di avvisi di deprecazione si vede solo sul run della PR. |
 | 2026-12-05 | B3e | `claude/dreamy-hamilton-a5adm7` | ✅ mergiata (PR #12) | Etichette i18n, eccezioni motivate e guardrail su commit e PR mergiati su `main` (commit `213afce`). |
 | 2026-12-05 | B3e | `claude/dreamy-hamilton-a5adm7` | in review | Primo ciclo SDD completo: spec `specs/B3e-etichette/` dell'`analista`, approvata dall'utente con le decisioni D1–D4; `etichette` e `coder` in parallelo; `revisore` (approvato, solo punti minori). **Testi:** 3 chiavi mancanti in `it/user-management.json`, 15 testi italiani tradotti, `ratelimited` e 4 testi JHipster dall'imperativo alla forma impersonale, refusi "qusta" e "Sono stato aggiornati", 5 correzioni in `messages_it.properties` (imperativi nelle email, "E'", spazio iniziale, "attivato" vs *created*, firma). **Script:** file `eccezioni-i18n.json` di eccezioni motivate (le 2 percentuali della cache restano in inglese), con segnalazione di eccezioni non più valide o senza motivo; exit code invariato. Controllo i18n exit 0, `lint` e `prettier:check` verdi. Branch con nome imposto dall'ambiente cloud, non `B3e-…`. Nuovo step **B3e2** per i ~70 testi brevi. Guardrail scritti su richiesta dell'utente: autore e committer sempre l'utente (§3.2: i commit dello step erano partiti con autore "Claude", predefinito del cloud, e sono stati corretti prima del push), PR aperta sempre dall'utente anche con `gh` disponibile (§3.3), convenzione dei branch allineata alla pratica (§3.1), ambiente locale e cloud distinti (§2.3). |

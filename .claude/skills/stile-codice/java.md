@@ -28,8 +28,9 @@
   quello usato da Spring va annotato `@Autowired` (lezione di B2b: senza, l'app non parte).
 - I filtri della security chain si istanziano in `SecurityConfiguration` e **non** si dichiarano
   `@Component`/`@Bean`: verrebbero registrati due volte come filtri servlet.
-- Ogni nuovo collaboratore di `SecurityConfiguration` va aggiunto anche al contesto a fette
-  `@AuthenticationIntegrationTest` (lezione di B2c1: 9 IT rotti).
+- Ogni nuovo collaboratore di `SecurityConfiguration` va aggiunto anche all'elenco dei contesti a
+  fette, `SecurityConfigurationSlice` (test, `com.basewebapp.config`), che è condiviso da
+  `@AuthenticationIntegrationTest` e da `ForwardedHeadersIT` (lezione di B2c1: 9 IT rotti).
 - Ogni endpoint nuovo ha un controllo d'accesso esplicito (matcher in `SecurityConfiguration` o
   `@PreAuthorize`); il default è autenticato.
 - Niente query native o concatenate: Spring Data o parametri `:param`.

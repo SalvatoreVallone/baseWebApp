@@ -1,0 +1,333 @@
+name: image
+
+# Immagine dell'applicazione e prove di deploy (step B4). Vedi docs/deploy.md.
+# - Pull request: build dell'immagine (Jib, -Pprod) senza push né segreti, poi due scenari sul runner:
+#   * server: compose di produzione (Caddy in TLS interno su localhost + app + Postgres) e smoke test;
+#   * cloud: container `app` da solo con le sole variabili del target cloud, Postgres con TLS.
+# - main: pubblicazione multi-arch (amd64 + arm64) su GHCR, solo dopo che `ci` è verde sullo stesso
+#   commit (workflow_run). Il rilascio sulle istanze resta manuale (D4).
+on:
+  pull_request:
+    branches: [main]
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+
+env:
+  # Immagine locale delle prove sulle PR (mai pubblicata).
+  CI_IMAGE: basewebapp:ci
+
+jobs:
+  pr-scenarios:
+    name: Immagine e scenari di deploy (server, cloud)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: shellcheck degli script di deploy
+        # shellcheck è preinstallato su ubuntu-latest. Va esteso a ogni nuovo script di deploy.
+        run: shellcheck src/main/docker/prod/smoke-test.sh
+
+      - name: Build dell'immagine (-Pprod, senza push)
+        # Il profilo prod installa Node e builda il frontend di produzione; esclude i profili Maven
+        # dev e docker-compose (devtools, spring-boot-docker-compose). Con jib:dockerBuild si
+        # costruisce una sola piattaforma: quella del runner, fissata in modo esplicito.
+        run: >
+          ./mvnw -ntp -Pprod -DskipTests package jib:dockerBuild
+          -Djib.to.image=${{ env.CI_IMAGE }}
+          -Djib.from.platforms=linux/amd64
+
+      - name: Librerie dell'immagine (AC2)
+        run: |
+          docker run --rm --entrypoint ls "$CI_IMAGE" /app/libs > libs.txt
+          echo "Librerie in /app/libs: $(wc -l < libs.txt)"
+          if grep -E 'spring-boot-(devtools|docker-compose)' libs.txt; then
+            echo "::error::L'immagine contiene devtools o spring-boot-docker-compose"
+            exit 1
+          fi
+
+      - name: Segreti di prova generati al volo
+        # Valori casuali usati solo in questo job: mascherati nei log, mai salvati come artefatti.
+        working-directory: src/main/docker/prod
+        run: |
+          jwt="$(openssl rand -base64 64 | tr -d '\n')"
+          db_password="$(openssl rand -hex 32)"
+          echo "::add-mask::$jwt"
+          echo "::add-mask::$db_password"
+          umask 077
+          {
+            echo "APP_IMAGE=$CI_IMAGE"
+            echo "SITE_ADDRESS=localhost"
+            echo "ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory"
+            echo "ACME_EMAIL=ci@example.org"
+            echo "POSTGRES_PASSWORD=$db_password"
+            echo "JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET=$jwt"
+          } > .env
+          grep -v '^JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET=' .env > nojwt.env
+
+      - name: Configurazione del compose (AC6, AC7)
+        working-directory: src/main/docker/prod
+        run: |
+          docker compose config --format json > config.json
+          with_ports="$(jq -r '.services | to_entries[] | select((.value.ports // []) | length > 0) | .key' config.json)"
+          echo "Servizi con porte pubblicate: $with_ports"
+          [ "$with_ports" = caddy ] || { echo "::error::Solo caddy deve pubblicare porte"; exit 1; }
+          published="$(jq -r '[.services.caddy.ports[].published] | sort | join(",")' config.json)"
+          [ "$published" = "443,80" ] || { echo "::error::caddy deve pubblicare solo 80 e 443 ($published)"; exit 1; }
+          profiles="$(jq -r '.services.app.environment.SPRING_PROFILES_ACTIVE' config.json)"
+          [ "$profiles" = prod ] || { echo "::error::Profili Spring attesi: prod ($profiles)"; exit 1; }
+          rm config.json
+          # Senza segreto JWT, compose si rifiuta di partire e nomina la variabile.
+          if docker compose --env-file nojwt.env config > /dev/null 2> nojwt.err; then
+            echo "::error::compose accetta una configurazione senza segreto JWT"; exit 1
+          fi
+          grep -q JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET nojwt.err
+
+      - name: 'Scenario server: avvio del compose'
+        # Prima Postgres, poi l'app da sola (per misurarne l'avvio senza il ritardo dell'healthcheck),
+        # infine Caddy, che dipende dall'app healthy.
+        working-directory: src/main/docker/prod
+        run: |
+          docker compose up -d --wait postgresql
+          docker compose up -d --no-deps app
+          app="$(docker compose ps -q app)"
+          started="$(date -d "$(docker inspect -f '{{.State.StartedAt}}' "$app")" +%s.%N)"
+          health_up() {
+            docker compose exec -T app bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 &&
+              printf "GET /management/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 &&
+              grep -q "\"status\":\"UP\"" <&3' 2> /dev/null
+          }
+          for _ in $(seq 1 300); do health_up && break; sleep 0.5; done
+          health_up || { echo "::error::L'app non è UP"; docker compose logs --tail 200 app; exit 1; }
+          seconds="$(awk -v now="$(date +%s.%N)" -v start="$started" 'BEGIN { printf "%.1f", now - start }')"
+          docker compose up -d --wait
+          curl -sfk https://localhost/management/health | grep -q '"status":"UP"' || {
+            echo "::error::L'app non risponde dietro Caddy"; docker compose ps; docker compose logs --tail 100 caddy; exit 1
+          }
+          {
+            echo "## Scenario server (compose di produzione)"
+            echo
+            echo "- Tempo dall'avvio del container app a /management/health UP: **$seconds s**"
+            echo "- Memoria dopo l'avvio:"
+            echo
+            echo '```'
+            docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.CPUPerc}}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 'Scenario server: smoke test (AC4)'
+        run: bash src/main/docker/prod/smoke-test.sh https://localhost --insecure
+
+      - name: 'Scenario server: memoria dopo lo smoke test (AC9)'
+        working-directory: src/main/docker/prod
+        run: |
+          {
+            echo "- Memoria dopo lo smoke test:"
+            echo
+            echo '```'
+            docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.CPUPerc}}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 'Scenario server: fail-fast senza segreto JWT (AC5)'
+        # Il compose blocca già la configurazione (passo precedente); qui si verifica che anche
+        # l'applicazione, avviata senza la variabile, termini con errore e nomini la proprietà
+        # senza stampare valori segreti.
+        working-directory: src/main/docker/prod
+        run: |
+          set -a; . ./.env; set +a
+          network="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$(docker compose ps -q app)")"
+          set +e
+          timeout 300 docker run --name app-nojwt --network "$network" \
+            -e SPRING_PROFILES_ACTIVE=prod \
+            -e SPRING_DATASOURCE_URL=jdbc:postgresql://postgresql:5432/baseWebApp \
+            -e SPRING_DATASOURCE_USERNAME=baseWebApp \
+            -e SPRING_DATASOURCE_PASSWORD="$POSTGRES_PASSWORD" \
+            "$CI_IMAGE" > nojwt.log 2>&1
+          code=$?
+          set -e
+          docker rm -f app-nojwt > /dev/null 2>&1 || true
+          echo "Exit code: $code"
+          [ "$code" -ne 0 ] && [ "$code" -ne 124 ] || { echo "::error::L'app senza segreto JWT non è terminata con errore"; exit 1; }
+          grep -q 'jhipster.security.authentication.jwt.base64-secret' nojwt.log || {
+            echo "::error::Il log non nomina la proprietà mancante"; tail -50 nojwt.log; exit 1
+          }
+          if grep -qF "$POSTGRES_PASSWORD" nojwt.log; then
+            echo "::error::Il log contiene la password del database"; exit 1
+          fi
+          grep -m 3 'jhipster.security.authentication.jwt.base64-secret' nojwt.log | cut -c1-300
+          rm nojwt.log
+
+      - name: 'Scenario server: log in caso di errore'
+        if: failure()
+        working-directory: src/main/docker/prod
+        run: docker compose logs --tail 300
+
+      - name: 'Scenario server: arresto'
+        if: always()
+        working-directory: src/main/docker/prod
+        run: |
+          docker compose down -v || true
+          rm -f .env nojwt.env nojwt.err
+
+      - name: 'Scenario cloud: Postgres con TLS'
+        # Certificato autofirmato valido un giorno, generato qui. L'immagine Postgres richiede che la
+        # chiave appartenga all'utente postgres: la si copia con i permessi giusti all'avvio.
+        run: |
+          mkdir -p pg-tls
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=postgresql-ci \
+            -keyout pg-tls/server.key -out pg-tls/server.crt 2> /dev/null
+          chmod 600 pg-tls/server.key
+          db_password="$(openssl rand -hex 32)"
+          jwt="$(openssl rand -base64 64 | tr -d '\n')"
+          echo "::add-mask::$db_password"
+          echo "::add-mask::$jwt"
+          echo "CLOUD_DB_PASSWORD=$db_password" >> "$GITHUB_ENV"
+          echo "CLOUD_JWT=$jwt" >> "$GITHUB_ENV"
+          docker network create cloud-ci
+          docker run -d --name pg-tls --network cloud-ci \
+            -e POSTGRES_USER=baseWebApp -e POSTGRES_DB=baseWebApp -e POSTGRES_PASSWORD="$db_password" \
+            -v "$PWD/pg-tls:/tls-src:ro" --entrypoint bash postgres:18.6 -c '
+              install -d -o postgres -g postgres -m 700 /tls &&
+              install -o postgres -g postgres -m 600 /tls-src/server.key /tls/server.key &&
+              install -o postgres -g postgres -m 644 /tls-src/server.crt /tls/server.crt &&
+              exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tls/server.crt -c ssl_key_file=/tls/server.key'
+          for _ in $(seq 1 60); do
+            docker exec pg-tls pg_isready -U baseWebApp -d baseWebApp -h 127.0.0.1 > /dev/null 2>&1 && break
+            sleep 1
+          done
+          docker exec pg-tls psql -U baseWebApp -d baseWebApp -tAc 'show ssl' | grep -qx on
+
+      - name: 'Scenario cloud: app con le sole variabili del target cloud (AC17)'
+        # Stesse variabili del percorso cloud di docs/deploy.md (Cloud Run inietta anche PORT=8080).
+        env:
+          SPRING_PROFILES_ACTIVE: prod
+          SPRING_DATASOURCE_URL: jdbc:postgresql://pg-tls:5432/baseWebApp?sslmode=require
+          SPRING_DATASOURCE_USERNAME: baseWebApp
+          SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
+          JAVA_OPTS: -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError
+        run: |
+          SPRING_DATASOURCE_PASSWORD="$CLOUD_DB_PASSWORD" \
+          JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET="$CLOUD_JWT" \
+          docker run -d --name app-cloud --network cloud-ci --memory 1g -p 127.0.0.1:8081:8080 \
+            -e PORT=8080 -e SPRING_PROFILES_ACTIVE -e SPRING_DATASOURCE_URL -e SPRING_DATASOURCE_USERNAME \
+            -e SPRING_DATASOURCE_PASSWORD -e SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE \
+            -e JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET -e JAVA_OPTS \
+            "$CI_IMAGE"
+          started="$(date -d "$(docker inspect -f '{{.State.StartedAt}}' app-cloud)" +%s.%N)"
+          for _ in $(seq 1 180); do
+            if curl -sf http://127.0.0.1:8081/management/health | grep -q '"status":"UP"'; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8081/management/health | grep -q '"status":"UP"' || {
+            echo "::error::L'app (scenario cloud) non è UP"; docker logs --tail 200 app-cloud; exit 1
+          }
+          seconds="$(awk -v now="$(date +%s.%N)" -v start="$started" 'BEGIN { printf "%.1f", now - start }')"
+          # Connessioni dell'app (TCP, non la sessione psql locale): tutte cifrate.
+          read -r total encrypted < <(docker exec pg-tls psql -U baseWebApp -d baseWebApp -tA -F ' ' -c "
+            select count(*), count(*) filter (where s.ssl)
+            from pg_stat_activity a join pg_stat_ssl s using (pid)
+            where a.usename = 'baseWebApp' and a.client_addr is not null and a.pid <> pg_backend_pid()")
+          echo "Connessioni dell'app: $total, cifrate: $encrypted"
+          [ "$total" -gt 0 ] && [ "$total" = "$encrypted" ] || { echo "::error::Connessioni dell'app non cifrate"; exit 1; }
+          {
+            echo "## Scenario cloud (container app da solo, Postgres con TLS)"
+            echo
+            echo "- Tempo dall'avvio del container a /management/health UP: **$seconds s**"
+            echo "- Connessioni dell'app al database: $total, con TLS (pg_stat_ssl): $encrypted"
+            echo "- Memoria dopo l'avvio:"
+            echo
+            echo '```'
+            docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.CPUPerc}}' app-cloud
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 'Scenario cloud: log in caso di errore'
+        if: failure()
+        run: docker logs --tail 300 app-cloud || true
+
+      - name: 'Scenario cloud: arresto'
+        if: always()
+        run: |
+          docker rm -f app-cloud pg-tls > /dev/null 2>&1 || true
+          docker network rm cloud-ci > /dev/null 2>&1 || true
+          rm -rf pg-tls
+
+  publish:
+    name: Pubblicazione su GHCR (multi-arch)
+    # Solo dopo un run di `ci` verde su un push a main di questo repository (non da fork né da PR).
+    if: >
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Nome e tag dell'immagine
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          echo "IMAGE=ghcr.io/${OWNER,,}/basewebapp" >> "$GITHUB_ENV"
+          echo "SHA_TAG=sha-${HEAD_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Login a GHCR
+        # Jib legge le credenziali dalla configurazione di Docker: il token non passa sulla riga di comando.
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+
+      - name: Build e push multi-arch (jib:build)
+        # Label OCI `source`: collega il pacchetto GHCR a questo repository.
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: >
+          ./mvnw -ntp -Pprod -DskipTests package jib:build
+          -Djib.to.image="$IMAGE:$SHA_TAG"
+          -Djib.to.tags=main
+          -Djib.container.labels="org.opencontainers.image.source=https://github.com/$REPOSITORY"
+
+      - name: Verifica del manifest (amd64 + arm64)
+        run: |
+          platforms="$(docker manifest inspect "$IMAGE:$SHA_TAG" | jq -r '.manifests[].platform | "\(.os)/\(.architecture)"' | sort | tr '\n' ' ')"
+          echo "Piattaforme: $platforms"
+          [[ "$platforms" == *linux/amd64* && "$platforms" == *linux/arm64* ]] || { echo "::error::Manifest senza amd64 e arm64"; exit 1; }
+          {
+            echo "## Immagine pubblicata"
+            echo
+            echo "- \`$IMAGE:$SHA_TAG\` (anche \`:main\`)"
+            echo "- Piattaforme: $platforms"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Logout da GHCR
+        if: always()
+        run: docker logout ghcr.io
