@@ -1,0 +1,82 @@
+# Compose di PRODUZIONE del target server (B4): Caddy (TLS e redirect) + app + Postgres su una VM.
+# Guida completa: docs/deploy.md. Diverso da ../app.yml, che resta solo per lo sviluppo.
+#
+# Uso, dalla cartella di questo file, con un `.env` creato da `.env.example` (permessi 600):
+#   docker compose pull && docker compose up -d
+#
+# Regole di questo file:
+# - solo `caddy` pubblica porte (80, 443); `app` e `postgresql` restano sulla rete interna;
+# - nessun valore segreto qui: arrivano tutti da `.env`, e quelli obbligatori fermano compose se mancano;
+# - profilo Spring solo `prod` (niente `secret-samples` né `api-docs`).
+name: basewebapp-prod
+services:
+  caddy:
+    image: caddy:2.11.9
+    restart: unless-stopped
+    ports:
+      - 80:80
+      - 443:443
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?impostare SITE_ADDRESS in .env (es. app.example.org)}
+      ACME_CA: ${ACME_CA:?impostare ACME_CA in .env (CA di staging o di produzione di Let's Encrypt)}
+      ACME_EMAIL: ${ACME_EMAIL:?impostare ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificati e account ACME: persistenti, altrimenti ogni riavvio richiede un certificato nuovo.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+
+  app:
+    # Tag `sha-<7>` fissato: il rilascio e il rollback cambiano solo questo valore (docs/deploy.md).
+    image: ${APP_IMAGE:?impostare APP_IMAGE in .env (es. ghcr.io/<owner>/basewebapp:sha-<7 caratteri>)}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgresql:5432/baseWebApp
+      SPRING_DATASOURCE_USERNAME: baseWebApp
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?impostare POSTGRES_PASSWORD in .env}
+      JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET: ${JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET:?impostare JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET in .env}
+      # Base degli URL nelle email: nessun SMTP in prod (D5), resta comunque coerente col dominio.
+      JHIPSTER_MAIL_BASE_URL: https://${SITE_ADDRESS}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      CORS_ALLOWED_ORIGIN_PATTERNS: ${CORS_ALLOWED_ORIGIN_PATTERNS:-}
+      # Heap in proporzione al limite del container (mem_limit); motivazione e misure in docs/deploy.md.
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError}
+    mem_limit: ${APP_MEM_LIMIT:-1g}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf \"GET /management/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n\" >&3; grep -q
+          \"\\\"status\\\":\\\"UP\\\"\" <&3'"
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 40
+    depends_on:
+      postgresql:
+        condition: service_healthy
+
+  postgresql:
+    image: postgres:18.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: baseWebApp
+      POSTGRES_DB: baseWebApp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?impostare POSTGRES_PASSWORD in .env}
+    volumes:
+      # Da Postgres 18 l'immagine usa PGDATA=/var/lib/postgresql/18/docker e dichiara il volume su
+      # /var/lib/postgresql: si monta lì, non sulla vecchia /var/lib/postgresql/data.
+      - postgresql-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgresql-data:

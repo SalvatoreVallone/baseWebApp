@@ -1,0 +1,25 @@
+# Reverse proxy del target server (B4). Guida: docs/deploy.md.
+# I valori arrivano dalle variabili d'ambiente del servizio `caddy` (compose.yml, da `.env`).
+{
+	# CA ACME: staging di Let's Encrypt durante le prove (non consuma i limiti di emissione),
+	# produzione solo per la verifica finale e l'uso reale. Per nomi non pubblici (es. `localhost`
+	# in CI) Caddy usa comunque la sua CA interna.
+	acme_ca {$ACME_CA}
+	email {$ACME_EMAIL}
+	# Nel container non c'è un trust store da aggiornare (rilevante solo con la CA interna).
+	skip_install_trust
+	servers {
+		# Solo TCP: la porta 443/udp (HTTP/3) non è pubblicata dal compose.
+		protocols h1 h2
+	}
+}
+
+# Redirect HTTP -> HTTPS automatico (porta 80) per l'indirizzo del sito.
+{$SITE_ADDRESS} {
+	# X-Forwarded-For: senza `trusted_proxies` configurato, Caddy ignora il valore ricevuto dal
+	# client e lo imposta all'IP reale della connessione (comportamento di default di
+	# reverse_proxy). `trusted_proxies` NON va aggiunto: renderebbe falsificabile la chiave del
+	# rate limit del login. Lo verifica smoke-test.sh (X-Forwarded-For inventati).
+	# X-Forwarded-Proto: https, da cui Tomcat ricava la richiesta sicura e quindi l'header HSTS.
+	reverse_proxy app:8080
+}

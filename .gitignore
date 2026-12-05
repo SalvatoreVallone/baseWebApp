@@ -153,3 +153,10 @@ Desktop.ini
 ######################
 coverage/
 .nyc_output/
+
+######################
+# Segreti di deploy (B4)
+######################
+# File .env con i segreti reali (es. src/main/docker/prod/.env): mai nel repository.
+# Il modello versionato è .env.example.
+.env
