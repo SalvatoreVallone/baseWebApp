@@ -56,6 +56,8 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B4a — Deploy cloud verificato | verifica su istanza reale del target cloud (Cloud Run + Neon) preparato in B4 | ⬜ | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` | ⬜ | — | — |
 | B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
+| B4d — Pagine admin in produzione | decidere cosa mostrare di Metrics, Configuration, Logs e API docs con l'actuator ridotto di B2 | ⬜ | — | — |
+| B4e — Difetti minori del frontend generato | errori in console e versione "vunknown" trovati nella prova di B4 | ⬜ | — | — |
 | B5 — Archetype/create-app | ricetta ripetibile per avviare un consumer | 🔒 B4b | — | — |
 
 ### 2.1 Prossimi passi, in ordine
@@ -85,7 +87,22 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    `form.button`/`form.language` in `it/settings.json` (invertito rispetto a `en`) e i punti minori
    lasciati dalla revisione di B3e sullo script (eccezioni dichiarate ma mai applicate, file di
    eccezioni cercato accanto allo script e non nel progetto analizzato).
-6. **B5 — Archetype/create-app**: ricetta per avviare un consumer (JDL iniziale, dipendenza dallo
+6. **B4d — Pagine admin in produzione** (decisione dell'utente in B4, step a parte). Con
+   l'esposizione minima dell'actuator di B2 (`health,info,prometheus,metrics`) e OpenAPI disattivato in
+   prod, le pagine *Metrics*, *Configuration*, *Logs* e *API* dell'amministrazione restano vuote (404 su
+   `jhimetrics`, `threaddump`, `env`, `configprops`, `loggers`, `/v3/api-docs`). Opzioni da decidere:
+   lasciarle così, nasconderle in prod, oppure riesporre solo alcuni endpoint ai soli `ROLE_ADMIN`
+   (es. `loggers`) valutando il rischio con `sicurezza.md` §4. Parte dall'`analista`.
+7. **B4e — Difetti minori del frontend generato** (fix piccoli del `coder`, emersi dalla prova nel
+   browser di B4 con la CSP di produzione):
+   - `NG0951` in console sulla pagina di richiesta reset password (`viewChild.required` di `email` in
+     `password-reset-init.ts`, codice JHipster);
+   - link del menu con `href="javascript:…"` segnalati dalla CSP (nessun effetto, solo rumore in console);
+   - versione mostrata come "vunknown" nella barra di navigazione dell'immagine di produzione;
+   - `swagger-ui/index.html` con script inline (irrilevante finché OpenAPI resta spento in prod: da
+     rivedere insieme a B4d).
+   **Fatto quando:** nessun errore in console navigando l'app con la CSP di produzione e versione corretta.
+8. **B5 — Archetype/create-app**: ricetta per avviare un consumer (JDL iniziale, dipendenza dallo
    starter, copia della `.claude` con l'indice adattato). Da fare subito prima di avviare l'app di
    esperimento, **quando l'utente dà il via**: è lui a decidere quando e come iniziarla.
 
@@ -97,6 +114,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
   significa divergere da JHipster.
 - **Refresh token / scadenza più corta** dei JWT (`sicurezza.md` §6): utile per consumer con dati
   sensibili.
+- **Pagine admin in produzione**: vedi B4d (§2.1).
 - **Ruleset di `main`**: la regola `code_scanning` non risulta più attiva (era presente a fine
   novembre); `required_status_checks` invece è attiva. Da confermare se voluto.
 - **Alert CodeQL**: i 15 da chiudere a mano con le motivazioni di `sicurezza.md` §5.2 (il dismiss
