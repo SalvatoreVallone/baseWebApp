@@ -6,8 +6,8 @@
         "button": "Reimposta Password"
       },
       "messages": {
-        "info": "Inserisci l'indirizzo email utilizzato per la registrazione",
-        "success": "Controlla la tua email per i dettagli su come reimpostare la password."
+        "info": "Si prega di inserire l'indirizzo email utilizzato per la registrazione",
+        "success": "Si prega di controllare la tua email per i dettagli su come reimpostare la password."
       }
     },
     "finish": {
