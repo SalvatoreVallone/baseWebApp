@@ -6,8 +6,12 @@
 >
 > - **target server**: VM con Docker Compose (Caddy + app + Postgres), riferimento Oracle Cloud
 >   Always Free, VM Ampere A1 (§2);
-> - **target cloud**: Google Cloud Run + Neon (§3). **Verificato solo in CI**: la verifica su
->   istanza reale è lo step B4a.
+> - **target cloud**: Google Cloud Run + Neon (§3).
+>
+> **Entrambi i target sono verificati solo in CI** (job `image` di `.github/workflows/image.yml`,
+> scenari server e cloud), non ancora su un'istanza reale: la verifica reale è lo step **B4a**,
+> bloccato finché l'utente non decide sugli account (D8, D9). Cosa è verificato e cosa no:
+> [`sicurezza.md`](sicurezza.md) §4.
 >
 > Le cifre dei free tier cambiano spesso: ogni valore riporta la data in cui è stato letto, e va
 > riverificato sulla pagina del provider prima di usarlo.
@@ -187,6 +191,11 @@ misure sul runner di CI (più lento: i tempi crescono). Da questi numeri:
 
 ## 2. Percorso server — VM con Docker Compose (Oracle Always Free, Ampere A1)
 
+> **Verificato solo in CI** (scenario server di `image.yml`: compose di produzione con Caddy in TLS
+> interno su `localhost`, smoke test) e in locale con lo stesso compose, compresa una prova nel
+> browser. La verifica su istanza reale (VM, firewall, certificato di Let's Encrypt, smoke test da
+> due reti, IPv6) e i valori marcati "da verificare" sono lo step **B4a** (D9).
+
 File in `src/main/docker/prod/`: `compose.yml`, `Caddyfile`, `.env.example`, `smoke-test.sh`.
 
 ### 2.1 Free tier (letto il 2026-12-05)
@@ -236,8 +245,8 @@ unica (un client blocca tutti). Due soluzioni:
 - oppure IPv6 abilitato in Docker (`"ipv6": true` e `"ip6tables": true` in
   `/etc/docker/daemon.json`, con una rete del compose IPv6), così Caddy vede l'IP reale.
 
-La verifica sta in T9: nel log dell'app il 429 riporta la chiave del client, che deve essere l'IP
-pubblico di chi ha fatto i tentativi e non un indirizzo 172.x.
+La verifica sta in B4a (task T9 della spec B4): nel log dell'app il 429 riporta la chiave del
+client, che deve essere l'IP pubblico di chi ha fatto i tentativi e non un indirizzo 172.x.
 
 ### 2.4 `.env` e certificati
 

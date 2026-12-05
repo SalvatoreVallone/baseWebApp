@@ -15,8 +15,8 @@
 | Codice custom condiviso | Solo i pezzi non generati: **starter AI/ML** (Maven), eventuale **Angular library** per widget custom. Estratti come artefatti versionati (GitHub Packages), SemVer. |
 | i18n | **Statico di JHipster** (file JSON gestiti dagli sviluppatori). **Abbandonato** il catalogo i18n editabile a runtime (ex Fase 0b). |
 | Portata mobile | Solo **contratto API mobile-ready** (OpenAPI, `/api/v1`, JWT, CORS); niente client nativi nella base. JHipster fornisce OpenAPI/JWT nativamente. |
-| Publishing artefatti | **GitHub Packages** (Maven/npm) + **GHCR** (Docker), SemVer. *Da confermare al primo uso.* |
-| Deploy costo-zero | JVM → valutare **GraalVM native** per il footprint; ML **fuori dal percorso always-on**. Host Compose gratis: Oracle Always Free / Postgres gestito free. *Da verificare al deploy.* |
+| Publishing artefatti | **GitHub Packages** (Maven/npm) + **GHCR** (Docker), SemVer. Immagine dell'app su GHCR dal B4: pacchetto **pubblico** come default, **modificabile** (se privato: token `read:packages` sulla VM, origine da rivedere su Cloud Run; `deploy.md` §1). Maven su GitHub Packages: B4b. |
+| Deploy costo-zero | Una sola immagine JVM multi-arch, solo variabili d'ambiente, per **due target** (B4, `deploy.md`): **server** = VM Oracle Always Free Ampere A1 con Docker Compose (Caddy + app + Postgres); **cloud** = Google Cloud Run + Neon. Entrambi **verificati solo in CI**: la verifica reale è lo step B4a, bloccato finché l'utente non decide sugli account (chiedono la carta). GraalVM native fuori ambito (eventuale B4c); ML **fuori dal percorso always-on**. |
 
 ---
 
@@ -69,7 +69,8 @@ Legenda: ✅ fatta · 🔜 prossimo · ⬜ da fare. Ogni step = un branch + una 
 | **B3d1 — Prossimi passi** | Ripresa in una nuova sessione | 🔜 in review | Backlog ordinato, decisioni aperte e procedura di ripresa in `sviluppo-autonomo.md` §2 |
 | **B3e — Etichette i18n** | Traduzioni complete | ⬜ | 3 chiavi mancanti in `it`, 17 testi non tradotti, tono del messaggio di rate limit; primo ciclo completo degli agenti (analista → etichette → revisore) |
 | **B3f — Action CI aggiornate** | CI senza avvisi di deprecazione | ⬜ | `checkout`, `setup-java`, `setup-node`, `upload-artifact` alle major correnti; fix piccolo del coder |
-| **B4 — Blueprint deploy costo-zero** | Produzione a costo zero | ⬜ | Primo deploy reale su free tier (es. Oracle Always Free + Postgres gestito); CSP di produzione e HSTS verificati su istanza avviata; TLS end-to-end, gestione dei segreti, `forward-headers-strategy` per il rate limit dietro proxy (`sicurezza.md` §6); GraalVM native opzionale; ML isolato/scale-to-zero |
+| **B4 — Blueprint deploy costo-zero** | Produzione a costo zero, preparata e verificata in CI | 🔜 in review | Una sola immagine (Jib, multi-arch amd64+arm64) pubblicata su GHCR dopo `ci` verde su `main`; due target documentati in `docs/deploy.md`: **server** (VM Oracle Always Free Ampere A1, compose con Caddy + app + Postgres) e **cloud** (Cloud Run + Neon). `forward-headers-strategy: native` in prod per HSTS e rate limit dietro proxy, segreti solo da variabili d'ambiente, smoke test riusabile, job `image` sulle PR con gli scenari server e cloud. CSP di produzione corretta per il CSS di Angular dopo la prova dell'utente nel browser in locale. **Entrambi i target verificati solo in CI**: niente deploy su istanza reale (decisione dell'utente, niente account per ora), che passa a B4a. Vedi `sicurezza.md` §4, §4.1 e §6 |
+| **B4a — Verifica reale dei deploy** | I due target provati su istanza pubblica | 🔒 account | Deploy reale del target server e del target cloud, smoke test da due reti, prova nel browser, certificato reale di Let's Encrypt, IPv6, proxy fidati di Cloud Run; poi `deploy.md` e `sicurezza.md` aggiornati con l'esito. Bloccato dalla decisione dell'utente sugli account (Oracle Cloud e Google Cloud chiedono una carta di credito) |
 | **B4b — Publishing dello starter** | Starter usabile fuori da questa macchina | ⬜ | Pubblicazione su GitHub Packages da GitHub Actions (configurazione già nel pom, commentata) e release `0.1.0`: senza, la CI di un consumer non risolve la dipendenza |
 | **B5 — Archetype/create-app** | Avvio nuovo progetto | 🔒 B4b | Ricetta ripetibile per un nuovo consumer: JDL base + dipendenza starter AI/ML + convenzioni; eventuale Angular lib se necessaria |
 
@@ -120,7 +121,8 @@ Se lo sviluppo di un consumer richiede di cambiare la base, quella parte diventa
 questo repo, generico e riusabile; il resto resta nel consumer.
 
 > **Ordine:** B3e → B3f → B4 → B4b → B5; B5 subito prima di avviare il primo consumer, quando
-> l'utente dà il via. Dettaglio e motivi: `sviluppo-autonomo.md` §2.1.
+> l'utente dà il via. B4a (verifica reale dei deploy) si inserisce quando l'utente decide sugli
+> account del cloud: fino ad allora i due target restano verificati solo in CI. Dettaglio e motivi: `sviluppo-autonomo.md` §2.1.
 >
 > **Decisioni prese per B3** (2026-10-20, attuate in B3): lo starter vive in una **sottocartella di
 > questo repo** (`starters/ai-ml-integration-starter/`, pom indipendente, nessun impatto sul pom
