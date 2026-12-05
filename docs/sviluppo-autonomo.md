@@ -153,7 +153,8 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 - Messaggi in italiano, imperativi e specifici, coerenti con lo storico del repo.
 - Commit piccoli e coerenti (uno per unità logica), non un unico commit-monstre a fine step.
 - **Solo il nome dell'utente nei commit.** Autore e committer sono sempre l'utente:
-  `salvatorevallone07 <salvatore.vallone@studenti.unipd.it>`. Prima del primo commit di una
+  `Salvatore Vallone <100309225+SalvatoreVallone@users.noreply.github.com>` (indirizzo noreply di
+  GitHub, scelto dall'utente). Prima del primo commit di una
   sessione Claude controlla `git config user.name` e `user.email` e, se non corrispondono (negli
   ambienti cloud il predefinito è "Claude"), li imposta nel repository con `git config`. Se scopre
   commit non ancora pubblicati con un altro autore, li corregge prima del push
