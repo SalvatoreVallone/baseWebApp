@@ -25,6 +25,13 @@ node .claude/skills/etichette-i18n/controlla-i18n.mjs --inutilizzate   # in più
 Exit code 1 se manca qualcosa. L'avviso "valori identici a 'en'" segnala testi probabilmente non
 tradotti (frasi di almeno 3 parole uguali in due lingue): non blocca, va valutato.
 
+Le voci lasciate identiche di proposito (termini tecnici) vanno in
+[`eccezioni-i18n.json`](eccezioni-i18n.json), nella forma `{ "<lingua>": { "<chiave>": "<motivo>" } }`,
+con un motivo scritto. Lo script le esclude dall'avviso e dichiara quante ne ha applicate. Rifiuta,
+con un errore, le voci senza motivo (che quindi restano nell'avviso), e segnala in un avviso le
+eccezioni non più valide: chiave sparita o valore non più identico a `en`, da rimuovere dal file.
+Nessuno dei due casi cambia l'exit code.
+
 ## Come si aggiunge una chiave
 
 1. Nel file della **feature** giusta, nella stessa posizione in **tutte** le lingue.
@@ -40,7 +47,5 @@ tradotti (frasi di almeno 3 parole uguali in due lingue): non blocca, va valutat
 - Possessivi in seconda persona: "il **tuo** account", "la **tua** password".
 - Istruzioni in forma **impersonale**: "Si prega di controllare le credenziali e riprovare."
   **Niente imperativo** ("Controlla", "Attendi").
-  Eccezione da correggere: `login.messages.error.ratelimited` ("Attendi qualche minuto e riprova"),
-  introdotta in B2b.
 - Avvisi brevi con titolo in grassetto, come i messaggi esistenti: `<strong>Accesso non riuscito!</strong> ...`.
 - Terminologia: riusare le parole già presenti (cercarle nel file della feature) invece di sinonimi.

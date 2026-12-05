@@ -49,23 +49,18 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B3b — Triage alert CodeQL | fix dei due alert reali + motivazioni per i dismiss | ✅ | `B3b-triage-codeql` | #8 (mergiata) |
 | B3c — Setup SDD | agenti e skill in `.claude/` per lavorare per spec e in parallelo | ✅ | `B3c-setup-sdd` | #9 (mergiata) |
 | B3d — Framework neutrale | base slegata da skin-lesion: documenti, esempi e test senza dominio | ✅ | `B3d-framework-neutrale` | #10 (mergiata) |
-| B3d1 — Prossimi passi | backlog ordinato e procedura di ripresa (questa sezione) | 🔜 in review | `B3d1-prossimi-passi` | — |
-| B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | ⬜ | — | — |
+| B3d1 — Prossimi passi | backlog ordinato e procedura di ripresa (questa sezione) | ✅ | `B3d1-prossimi-passi` | #11 (mergiata) |
+| B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | 🔜 in review | `claude/dreamy-hamilton-a5adm7` | — |
 | B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | ⬜ | — | — |
 | B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | ⬜ | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` | ⬜ | — | — |
+| B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
 | B5 — Archetype/create-app | ricetta ripetibile per avviare un consumer | 🔒 B4b | — | — |
 
 ### 2.1 Prossimi passi, in ordine
 
-1. **B3e — Etichette i18n** (piccolo; primo ciclo completo degli agenti). Il controllo
-   `node .claude/skills/etichette-i18n/controlla-i18n.mjs` riporta: 3 chiavi presenti in `en` e
-   assenti in `it` (`userManagement.home.notFound`, `userManagement.id`, `userManagement.imageUrl`
-   in `it/user-management.json`; la prima è usata nella lista utenti), 17 testi italiani rimasti in
-   inglese, e `login.messages.error.ratelimited` all'imperativo invece che nella forma impersonale
-   (regola nella skill `etichette-i18n`). **Come:** `analista` → spec breve in `specs/B3e-etichette/`
-   → approvazione dell'utente → `etichette` → `revisore`. **Fatto quando:** il controllo esce con 0
-   chiavi mancanti e i testi non tradotti rimasti sono motivati (es. termini tecnici).
+1. ~~**B3e — Etichette i18n**~~: in review (spec `specs/B3e-etichette/`). Primo ciclo completo
+   degli agenti: analista → etichette e coder in parallelo → revisore.
 2. **B3f — Action CI aggiornate** (fix piccolo del `coder`). Le annotation dei run segnalano action su
    Node 20 deprecato e `actions/setup-java@v4` non più aggiornato. Portare `checkout`, `setup-java`,
    `setup-node`, `upload-artifact` alle major correnti in `ci.yml` e `security.yml` (verificare le
@@ -81,7 +76,14 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    consumer fallisce a risolverlo. Attivare la pubblicazione (GitHub Packages da GitHub Actions,
    configurazione già scritta e commentata nel pom dello starter) e fare la release `0.1.0` (SemVer).
    **Prerequisito** dell'app di esperimento.
-5. **B5 — Archetype/create-app**: ricetta per avviare un consumer (JDL iniziale, dipendenza dallo
+5. **B3e2 — Testi brevi non tradotti** (bassa priorità, dopo B4; decisione dell'utente in B3e).
+   Circa 70 valori `it` sotto le 3 parole identici a `en`, che il controllo non segnala per scelta:
+   alcuni legittimi ("ID", "p95"), altri no ("Refresh list", "Bad request.", "Invalid ID").
+   Tradurli o elencarli in `eccezioni-i18n.json` con il motivo. Includere l'ordine di
+   `form.button`/`form.language` in `it/settings.json` (invertito rispetto a `en`) e i punti minori
+   lasciati dalla revisione di B3e sullo script (eccezioni dichiarate ma mai applicate, file di
+   eccezioni cercato accanto allo script e non nel progetto analizzato).
+6. **B5 — Archetype/create-app**: ricetta per avviare un consumer (JDL iniziale, dipendenza dallo
    starter, copia della `.claude` con l'indice adattato). Da fare subito prima di avviare l'app di
    esperimento, **quando l'utente dà il via**: è lui a decidere quando e come iniziarla.
 
@@ -107,17 +109,33 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    richiedono scelte, `coder` in modalità fix per quelli piccoli, `revisore` prima della PR.
 4. Prendere il primo step ⬜ di §2.1 e seguire la procedura di §5.
 
-**Ambiente di sviluppo noto** (limiti che hanno già causato errori):
+**Ambiente di sviluppo noto** (limiti che hanno già causato errori). Valgono ovunque:
 
-- Node non è nel PATH: `export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use --lts`.
 - Docker assente: gli IT con Testcontainers si verificano solo in CI (skill `verifica`).
-- Né `gh` né token GitHub: si fa push del branch e si fornisce l'URL compare (§3.3).
 - `main` è protetto: PR obbligatoria e check della CI obbligatori.
 - L'esito della CI si legge dall'API pubblica (job, step e annotation); log dei job, artifact e alert
   di code scanning richiedono login: vanno chiesti all'utente.
 - Per il lint si usa `npm run lint` (`eslint .` su tutto il repo), non `npx eslint <cartella>`; per
   il backend `verify`, non `test`.
-- Niente righe di attribuzione in commit e PR (§3.2).
+- Prima del primo commit controllare `git config user.name` e `user.email`: autore e committer sono
+  sempre l'utente, mai Claude, e niente righe di attribuzione in commit e PR (§3.2).
+- La PR la apre sempre l'utente, anche dove `gh` è disponibile (§3.3).
+
+*Macchina locale dell'utente:*
+
+- Node non è nel PATH: `export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use --lts`.
+- Né `gh` né token GitHub.
+
+*Sessione cloud di Claude Code* (dallo step B3e):
+
+- Node 22 già nel PATH (`/opt/node22/bin`), nvm assente; `node_modules` non c'è: installarlo con
+  `npm ci --ignore-scripts` prima di `lint` e `prettier:check`.
+- `git config` predefinito con autore "Claude": va reimpostato (§3.2) prima di committare.
+- `gh` disponibile, ma la PR non si crea comunque (§3.3).
+- Il push è permesso solo sul branch `claude/…` assegnato alla sessione: si usa quello al posto del
+  nome di §3.1 e lo si annota in §2 e nel registro.
+- L'accesso a GitHub dipende dall'app Claude collegata al repository: senza, il push fallisce con
+  403 e va chiesto all'utente di ricollegarla.
 
 ---
 
@@ -125,21 +143,31 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 
 ### 3.1 Branch
 
-- Nome: `fase-<id>-<slug-descrittivo>` in kebab-case. Es.: `fase-0c-persona-sicurezza`.
+- Nome: `<id>-<slug-descrittivo>` in kebab-case, con l'id dello step di §2. Es.:
+  `B3f-action-ci-aggiornate`. (Le fasi precedenti alla roadmap B usavano `fase-<id>-<slug>`.)
+- Nella sessione cloud il nome è imposto dall'ambiente (`claude/…`, §2.3): si usa quello.
 - Parte sempre da `main` aggiornato (`git fetch origin && git switch -c <branch> origin/main`).
 
 ### 3.2 Commit
 
 - Messaggi in italiano, imperativi e specifici, coerenti con lo storico del repo.
 - Commit piccoli e coerenti (uno per unità logica), non un unico commit-monstre a fine step.
+- **Solo il nome dell'utente nei commit.** Autore e committer sono sempre l'utente:
+  `Salvatore Vallone <100309225+SalvatoreVallone@users.noreply.github.com>` (indirizzo noreply di
+  GitHub, scelto dall'utente). Prima del primo commit di una
+  sessione Claude controlla `git config user.name` e `user.email` e, se non corrispondono (negli
+  ambienti cloud il predefinito è "Claude"), li imposta nel repository con `git config`. Se scopre
+  commit non ancora pubblicati con un altro autore, li corregge prima del push
+  (`git rebase origin/main --exec 'git commit --amend --no-edit --reset-author'`); quelli già
+  pubblicati non si riscrivono senza conferma (§8).
 - **Nessuna riga di attribuzione**: niente `Co-Authored-By: Claude …` nei commit e niente
   "Generated with Claude Code" nelle descrizioni delle PR. È una scelta dell'utente e prevale
   sulle impostazioni predefinite degli strumenti.
 
 ### 3.3 Pull request
 
-- **Creazione (meccanismo scelto):** su questa macchina **non** ci sono `gh` né un token GitHub,
-  quindi Claude **non crea la PR via API**. Alla fine dello step:
+- **La PR la apre sempre l'utente.** È una sua scelta, indipendente dagli strumenti disponibili:
+  anche dove `gh` o un token ci sono, Claude **non crea la PR**. Alla fine dello step:
   1. fa il push del branch (`git push -u origin <branch>`);
   2. fornisce all'utente l'**URL compare precompilato** del repo in cui si sta lavorando:
      `https://github.com/<owner>/<repo>/compare/main...<branch>?expand=1`
@@ -147,8 +175,8 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
   3. fornisce **titolo e descrizione PR** già pronti da incollare (vedi template §5).
   L'utente apre la PR con un click, la revisiona e la mergia.
 
-- Se in futuro l'utente installa `gh` o fornisce un token, si passa alla creazione automatica della
-  PR (aggiornare questa sezione in tal caso).
+- Claude fa i commit e il push del branch; l'utente apre la PR, la revisiona e fa il merge su `main`.
+  Si cambia solo se lo decide l'utente (aggiornare questa sezione in tal caso).
 
 ---
 
@@ -191,12 +219,13 @@ Se una casella non può essere spuntata, va **detto** nella PR: mai spacciare pe
 Claude segue questi passi a ogni step:
 
 1. **Allineo `main`:** `git fetch origin && git switch main && git pull`.
-2. **Creo il branch:** `git switch -c fase-<id>-<slug> origin/main`.
+2. **Creo il branch:** `git switch -c <id>-<slug> origin/main` (nel cloud: il branch assegnato).
+   Controllo l'identità git (§3.2).
 3. **Aggiorno lo stato:** in §2 porto la fase corrente a 🔜/in corso e annoto il branch.
 4. **Implemento** in commit piccoli e coerenti (§3.2), rispettando i vincoli §7.
 5. **Verifico** secondo la Definition of Done (§4).
 6. **Aggiorno la documentazione:** §2 (stato → in review), §6 (registro), eventuale log di fase.
-7. **Push:** `git push -u origin fase-<id>-<slug>`.
+7. **Push:** `git push -u origin <branch>`.
 8. **Preparo la PR:** fornisco URL compare + titolo + descrizione (template sotto).
 9. **Mi fermo e attendo** la revisione/merge dell'utente. Non apro il branch successivo prima.
 10. **Dopo il merge** (l'utente conferma): in §2 porto la fase a ✅ e segno la PR; il prossimo step
@@ -233,6 +262,8 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-05 | B3e | `claude/dreamy-hamilton-a5adm7` | in review | Primo ciclo SDD completo: spec `specs/B3e-etichette/` dell'`analista`, approvata dall'utente con le decisioni D1–D4; `etichette` e `coder` in parallelo; `revisore` (approvato, solo punti minori). **Testi:** 3 chiavi mancanti in `it/user-management.json`, 15 testi italiani tradotti, `ratelimited` e 4 testi JHipster dall'imperativo alla forma impersonale, refusi "qusta" e "Sono stato aggiornati", 5 correzioni in `messages_it.properties` (imperativi nelle email, "E'", spazio iniziale, "attivato" vs *created*, firma). **Script:** file `eccezioni-i18n.json` di eccezioni motivate (le 2 percentuali della cache restano in inglese), con segnalazione di eccezioni non più valide o senza motivo; exit code invariato. Controllo i18n exit 0, `lint` e `prettier:check` verdi. Branch con nome imposto dall'ambiente cloud, non `B3e-…`. Nuovo step **B3e2** per i ~70 testi brevi. Guardrail scritti su richiesta dell'utente: autore e committer sempre l'utente (§3.2: i commit dello step erano partiti con autore "Claude", predefinito del cloud, e sono stati corretti prima del push), PR aperta sempre dall'utente anche con `gh` disponibile (§3.3), convenzione dei branch allineata alla pratica (§3.1), ambiente locale e cloud distinti (§2.3). |
+| 2026-12-05 | B3d1 | `B3d1-prossimi-passi` | ✅ mergiata (PR #11) | Prossimi passi e procedura di ripresa mergiati su `main` (commit `b57ec01`). |
 | 2026-12-01 | B3d1 | `B3d1-prossimi-passi` | in review | Chiusura della sessione: §2 riscritta per la ripresa in una sessione nuova — tabella aggiornata con gli step futuri già numerati (B3e etichette, B3f action CI, B4 deploy, B4b publishing dello starter, B5 archetype bloccato da B4b), backlog ordinato con motivo, modalità e criterio di fatto per ciascuno (§2.1), decisioni che spettano all'utente (§2.2), procedura di ripresa con i limiti dell'ambiente che hanno già causato errori (§2.3). |
 | 2026-12-01 | B3d | `B3d-framework-neutrale` | ✅ mergiata (PR #10) | Base slegata da skin-lesion, mergiata su `main` (commit `4a68ec3`). |
 | 2026-12-01 | B3d | `B3d-framework-neutrale` | in review | Base **slegata da skin-lesion**, su decisione dell'utente: il primo consumer sperimentato sarà un'altra applicazione. Rimossi la traccia `S0–S5` dalle roadmap, la sezione sul codice legacy di skin-lesion e i vincoli tecnici presi da `analisi-tecnica.md` (Flyway, descriptor YAML, posizionamento non-diagnostico). Resi generici i contenuti validi per qualunque consumer: `sicurezza.md` §7 da *Dati sanitari* a *Dati sensibili*; esempi di `convenzioni-api.md`, `guida-entita-jdl.md`, Javadoc di `@ApiV1`, README e test dello starter senza dominio dermatologico (`Invoice`/`/invoices`, task `image-classification`, etichette `cat`/`dog`, servizio `inference-service`). Il registro storico (§6) resta invariato: è un log. |
@@ -283,8 +314,11 @@ Riassunto operativo; il dettaglio è nei documenti indicati.
 > etichette) che seguono le spec in `specs/`: flusso, skill e proprietà dei file in
 > [`.claude/README.md`](../.claude/README.md). Le regole di questa sezione valgono anche per loro.
 
-**Fa:** crea branch, implementa, verifica, aggiorna la doc, fa push, prepara la PR, si ferma.
+**Fa:** crea branch, implementa, verifica, aggiorna la doc, fa i commit a nome dell'utente (§3.2),
+fa push, prepara URL, titolo e descrizione della PR, si ferma.
 
-**Non fa senza conferma esplicita dell'utente:** merge su `main`, push forzati che riscrivono la
-storia condivisa, auto-merge, eliminazione di branch remoti, modifiche a segreti/credenziali,
+**Non fa mai:** creare la PR, fare il merge su `main`, abilitare l'auto-merge.
+
+**Non fa senza conferma esplicita dell'utente:** push forzati che riscrivono la
+storia condivisa, eliminazione di branch remoti, modifiche a segreti/credenziali,
 apertura di più step in parallelo.

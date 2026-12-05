@@ -11,8 +11,13 @@
 //   5. con --inutilizzate: chiavi mai usate staticamente (rumoroso: JHipster ne usa molte in modo dinamico)
 //
 // Le lingue si leggono da .yo-rc.json. Exit code 1 se manca almeno una chiave: usabile anche in CI.
+//
+// Eccezioni motivate all'avviso sui valori identici: eccezioni-i18n.json, accanto a questo script,
+// nella forma { "<lingua>": { "<chiave>": "<motivo>" } }. Le voci senza motivo sono rifiutate, quelle
+// con chiave sparita o valore non più identico sono segnalate. Nessuna delle due cambia l'exit code.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 const root = args.find(a => !a.startsWith('--')) ?? process.cwd();
@@ -175,6 +180,34 @@ const values = Object.fromEntries(
   }),
 );
 const native = jhipster.nativeLanguage ?? langs[0];
+
+// Eccezioni motivate: voci lasciate identiche di proposito (termini tecnici), con il motivo scritto.
+const exceptionsFile = join(dirname(fileURLToPath(import.meta.url)), 'eccezioni-i18n.json');
+const exceptions = new Map(); // "lingua chiave" -> motivo
+const rejected = [];
+const obsolete = [];
+if (existsSync(exceptionsFile)) {
+  let declared = {};
+  try {
+    declared = JSON.parse(readFileSync(exceptionsFile, 'utf8'));
+  } catch (e) {
+    rejected.push(`${rel(exceptionsFile)}: JSON non valido (${e.message})`);
+  }
+  for (const [lang, entries] of Object.entries(declared ?? {})) {
+    if (!langs.includes(lang) || lang === native || entries === null || typeof entries !== 'object') {
+      rejected.push(`[${lang}] lingua non tradotta o voci non in forma { "<chiave>": "<motivo>" }`);
+      continue;
+    }
+    for (const [key, reason] of Object.entries(entries)) {
+      if (typeof reason !== 'string' || !reason.trim()) rejected.push(`[${lang}] ${key}: manca il motivo`);
+      else if (!values[lang].has(key)) obsolete.push(`[${lang}] ${key}: chiave inesistente`);
+      else if (values[lang].get(key) !== values[native].get(key)) obsolete.push(`[${lang}] ${key}: valore non più identico a '${native}'`);
+      else exceptions.set(`${lang} ${key}`, reason);
+    }
+  }
+}
+const applied = [];
+
 const untranslated = langs
   .filter(l => l !== native)
   .flatMap(l =>
@@ -188,9 +221,12 @@ const untranslated = langs
             .trim()
             .split(/\s+/).length >= 3,
       )
+      .filter(([k]) => !(exceptions.has(`${l} ${k}`) && applied.push(`[${l}] ${k}`)))
       .map(([k, v]) => `[${l}] ${k} = "${v.length > 70 ? `${v.slice(0, 67)}...` : v}"`),
   );
 section(`Avviso: valori identici a '${native}' (probabilmente non tradotti)`, untranslated);
+section(`Errore: eccezioni rifiutate in ${rel(exceptionsFile)} (non applicate)`, rejected);
+section(`Avviso: eccezioni non più valide in ${rel(exceptionsFile)} (da rimuovere)`, obsolete);
 
 if (showUnused) {
   const prefixes = dynamic.map(d => d.prefix.replace(/\{\{.*$/, ''));
@@ -202,5 +238,6 @@ console.log(
   `i18n — lingue: ${langs.join(', ')} | frontend: ${used.size} chiavi usate, ${frontKeys[langs[0]].size} definite | ` +
     `backend: ${backUsed.size} usate, ${backKeys[langs[0]].size} definite | dinamiche: ${dynamic.length}`,
 );
+if (applied.length) console.log(`Eccezioni motivate applicate all'avviso sui valori identici: ${applied.length} (${applied.join(', ')})`);
 console.log(out.length ? out.join('\n') : '\nNessuna chiave mancante.');
 process.exit(missing > 0 ? 1 : 0);

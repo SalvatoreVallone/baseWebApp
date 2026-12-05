@@ -118,12 +118,12 @@
       "pattern": "Questo campo dovrebbe corrispondere al modello {{ pattern }}.",
       "number": "Questo campo dovrebbe essere un numero.",
       "datetimelocal": "Questo campo dovrebbe essere data e ora.",
-      "patternLogin": "This field can only contain letters, digits and e-mail addresses."
+      "patternLogin": "Questo campo può contenere solo lettere, cifre e indirizzi email."
     },
     "filters": {
-      "set": "Following filters are set",
+      "set": "Sono attivi i seguenti filtri",
       "clear": "Clear filter",
-      "clearAll": "Clear all filters"
+      "clearAll": "Rimuovi tutti i filtri"
     }
   },
   "error": {
@@ -136,10 +136,10 @@
     "idexists": "Un(a) nuovo/a {{entityName}} non può già avere un ID",
     "idnull": "Invalid ID",
     "idinvalid": "Invalid Id",
-    "idnotfound": "ID cannot be found",
+    "idnotfound": "ID non trovato",
     "file": {
-      "could.not.extract": "Could not extract file",
-      "not.image": "File was expected to be an image but was found to be \"{{ fileType }}\""
+      "could.not.extract": "Impossibile estrarre il file",
+      "not.image": "Il file doveva essere un'immagine, invece è di tipo \"{{ fileType }}\""
     }
   },
   "footer": "Piè di pagina"

@@ -6,7 +6,7 @@
         "refreshListLabel": "Refresh list",
         "createLabel": "Genera un nuovo Authority",
         "createOrEditLabel": "Genera o modifica un Authority",
-        "notFound": "No Authorities found"
+        "notFound": "Nessun Authority trovato"
       },
       "created": "&Egrave; stato generato un nuovo Authority con identificatore {{ param }}",
       "updated": "&Egrave; stato aggiornato Authority identificato da {{ param }}",
