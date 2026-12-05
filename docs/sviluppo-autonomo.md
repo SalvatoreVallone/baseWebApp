@@ -113,7 +113,6 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 
 **Ambiente di sviluppo noto** (limiti che hanno già causato errori). Valgono ovunque:
 
-- Docker assente: gli IT con Testcontainers si verificano solo in CI (skill `verifica`).
 - `main` è protetto: PR obbligatoria e check della CI obbligatori.
 - L'esito della CI si legge dall'API pubblica (job, step e annotation); log dei job, artifact e alert
   di code scanning richiedono login: vanno chiesti all'utente.
@@ -127,8 +126,12 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 
 - Node non è nel PATH: `export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use --lts`.
 - Né `gh` né token GitHub.
+- Docker assente: gli IT con Testcontainers si verificano solo in CI (skill `verifica`).
 
 *Sessione cloud di Claude Code* (dallo step B3e):
+
+- Docker: il client c'è, il daemon va avviato (`dockerd` in background); dopo, IT con Testcontainers,
+  compose e smoke test si verificano in locale (skill `verifica`).
 
 - Node 22 già nel PATH (`/opt/node22/bin`), nvm assente; `node_modules` non c'è: installarlo con
   `npm ci --ignore-scripts` prima di `lint` e `prettier:check`.

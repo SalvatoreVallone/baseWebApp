@@ -22,13 +22,20 @@ Riassume la Definition of Done di `docs/sviluppo-autonomo.md` §4 in comandi ese
 | i18n | `node .claude/skills/etichette-i18n/controlla-i18n.mjs` | Chiavi mancanti in una lingua, disparità, chiavi dinamiche |
 | Starter | `./mvnw -ntp -f starters/ai-ml-integration-starter/pom.xml verify` | Test dello starter |
 
-Node non è nel PATH di default: `export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use --lts`.
+Node: sulla macchina locale non è nel PATH di default (`export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use --lts`);
+nella sessione cloud Node 22 è già nel PATH e `node_modules` si installa con `npm ci --ignore-scripts`.
 
 ## Cosa si verifica solo in CI
 
-Gli IT con Testcontainers (`*IT` con `@IntegrationTest`) richiedono Docker, assente su questa
-macchina: in locale `verify` si ferma lì. Va **dichiarato** nella PR, e il loro esito si legge nel run
-della PR (l'API pubblica mostra job e step: `docs/sviluppo-autonomo.md` §4).
+Gli IT con Testcontainers (`*IT` con `@IntegrationTest`) richiedono Docker.
+
+- **Macchina locale:** Docker assente, `verify` si ferma lì. Va **dichiarato** nella PR, e l'esito si
+  legge nel run della PR (`docs/sviluppo-autonomo.md` §4).
+- **Sessione cloud:** il client Docker c'è ma il daemon va avviato (`dockerd` in background, poi
+  `docker info`); dopo, `verify` completo, compose e smoke test girano in locale. Strumenti non
+  installati (shellcheck, actionlint) si usano dalle loro immagini (`koalaman/shellcheck:stable`,
+  `rhysd/actionlint`).
+- **Solo in CI, ovunque:** run sul runner di GitHub, pubblicazione dell'immagine su GHCR (dopo il merge).
 
 ## Gate di sicurezza (da `docs/sicurezza.md` §8, più le lezioni degli step)
 
