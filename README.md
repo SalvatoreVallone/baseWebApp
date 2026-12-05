@@ -8,6 +8,40 @@ This application was generated using JHipster 9.4.0, you can find documentation 
 > [`docs/sviluppo-autonomo.md`](docs/sviluppo-autonomo.md) per il workflow di sviluppo (uno step per
 > branch + Pull request). La configurazione dello scaffold è in [`app.jdl`](app.jdl).
 
+## Cosa aggiunge la base a JHipster
+
+Le sezioni in inglese più sotto sono quelle generate da JHipster e restano valide per lo sviluppo
+quotidiano. Questa sezione riassume cosa la base aggiunge o cambia, e dove trovarne il dettaglio.
+
+| Area                | Cosa c'è                                                                                                                                                                                                               | Dettaglio                                                                    |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| API                 | Versioning `/api/v1` per l'API di dominio, CORS configurabile da ambiente, OpenAPI scaricabile                                                                                                                         | [`docs/convenzioni-api.md`](docs/convenzioni-api.md)                         |
+| Entità              | Modello di dominio solo dal JDL, rigenerato con JHipster                                                                                                                                                               | [`docs/guida-entita-jdl.md`](docs/guida-entita-jdl.md)                       |
+| Sicurezza           | Hardening OWASP: CSP di produzione stretta, HSTS, actuator ridotto in prod, rate limit del login (429 + `Retry-After`), forward headers dietro proxy                                                                   | [`docs/sicurezza.md`](docs/sicurezza.md)                                     |
+| AI/ML               | Starter `ai-ml-integration-starter`: contratto `InferenceProvider` con adapter REST e mock                                                                                                                             | [`starters/ai-ml-integration-starter/`](starters/ai-ml-integration-starter/) |
+| i18n                | Italiano e inglese allineati; controllo automatico delle chiavi                                                                                                                                                        | skill `etichette-i18n` in [`.claude/`](.claude/)                             |
+| Deploy              | Immagine multi-arch (amd64, arm64) su GHCR; due target: server (compose con Caddy e Postgres) e cloud (Cloud Run + Neon)                                                                                               | [`docs/deploy.md`](docs/deploy.md)                                           |
+| CI                  | Workflow `ci` (test backend, IT, starter, frontend), `security` (CodeQL, dependency-check, `npm audit`), `image` (scenari di deploy sulle PR, pubblicazione dell'immagine), `smoke` (smoke test manuale di un'istanza) | [`.github/workflows/`](.github/workflows/)                                   |
+| Sviluppo con Claude | Agenti e skill per lo sviluppo guidato da spec (analista, coder, revisore, etichette); spec in `specs/`                                                                                                                | [`.claude/README.md`](.claude/README.md)                                     |
+
+**Requisiti:** Java 21 o successivo, Node 24 (`engines` in `package.json`), Docker per gli IT con
+Testcontainers e per il compose.
+
+**Avvio rapido in sviluppo** (Postgres parte da solo con Docker Compose, vedi _Development_):
+
+```bash
+./npmw install
+./npmw run backend:start
+./npmw run start
+```
+
+**Verifica prima di una PR:** `./mvnw -Dskip.installnodenpm -Dskip.npm verify` (non `test`: le
+regole di `modernizer` e dell'enforcer girano solo in `verify`), `npm run lint`, `npm run
+prettier:check`, `npm test`.
+
+**Provare l'immagine di produzione in locale:** build con Jib, poi il compose di produzione con
+`SITE_ADDRESS=localhost` (Caddy usa la sua CA interna): passi in [`docs/deploy.md`](docs/deploy.md).
+
 ## Project Structure
 
 Node is required for generation and recommended for development. `package.json` is always generated for a better development experience with prettier, commit hooks, scripts and so on.
@@ -133,6 +167,10 @@ Then navigate to [http://localhost:8080](http://localhost:8080) in your browser.
 
 Refer to [Using JHipster in production][] for more details.
 
+> **In questa base** il rilascio non usa il jar né il war: si distribuisce l'immagine Docker
+> pubblicata su GHCR, con il compose di produzione in `src/main/docker/prod/` o su Cloud Run.
+> Vedi [`docs/deploy.md`](docs/deploy.md).
+
 ### Packaging as war
 
 To package your application as a war in order to deploy it to an application server, run:
@@ -247,11 +285,17 @@ Then run:
 docker compose -f src/main/docker/app.yml up -d
 ```
 
+> `app.yml` è pensato per lo sviluppo (profilo `secret-samples`, Postgres senza password): **non**
+> usarlo in produzione. Il compose di produzione è in `src/main/docker/prod/` ([`docs/deploy.md`](docs/deploy.md)).
+> `npm run java:docker` costruisce già l'immagine per l'architettura del Docker locale;
+> `java:docker:arm64` serve solo a forzare arm64 su un'altra architettura.
+
 For more information refer to [Docker and Docker-Compose](https://www.jhipster.tech/documentation-archive/v9.4.0/docker-compose/), this page also contains information on the Docker Compose sub-generator (`jhipster docker-compose`), which is able to generate Docker configurations for one or several JHipster applications.
 
-## Continuous Integration (optional)
+## Continuous Integration
 
-To configure CI for your project, run the ci-cd sub-generator (`jhipster ci-cd`), this will let you generate configuration files for a number of Continuous Integration systems. Consult the [Setting up Continuous Integration](https://www.jhipster.tech/documentation-archive/v9.4.0/setting-up-ci/) page for more information.
+La CI è già configurata con GitHub Actions in [`.github/workflows/`](.github/workflows/) (vedi la
+tabella _Cosa aggiunge la base a JHipster_): non serve il sub-generator `jhipster ci-cd`.
 
 ## References
 
