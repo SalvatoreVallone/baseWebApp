@@ -1,0 +1,6 @@
+{
+  "it": {
+    "metrics.cache.hitPercent": "Termine tecnico delle cache, coerente con Hits/Misses/Cache Gets lasciati in inglese nello stesso blocco",
+    "metrics.cache.missPercent": "Termine tecnico delle cache, coerente con Hits/Misses/Cache Gets lasciati in inglese nello stesso blocco"
+  }
+}
