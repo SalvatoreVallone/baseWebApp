@@ -131,6 +131,16 @@ ok "GET / risponde 200"
 csp="$(header content-security-policy)"
 [ "$csp" = "$expected_csp" ] || fail "Content-Security-Policy uguale a quella di application-prod.yml (ricevuta: '${csp}')"
 ok "Content-Security-Policy uguale a quella di application-prod.yml"
+# La CSP (script-src 'self') blocca gli script inline: nella pagina non devono essercene, né fogli di
+# stile che aspettano uno script inline per attivarsi (inlining del CSS critico di Angular, B4).
+script_tags="$(grep -Eio '<script([[:space:]][^>]*)?>' "$tmp/body" || true)"
+if [ -n "$script_tags" ] && grep -viq 'src=' <<<"$script_tags"; then
+    fail "index.html senza script inline (bloccati dalla CSP)"
+fi
+if grep -Eiq '<link[^>]*media="print"[^>]*>' "$tmp/body"; then
+    fail "index.html senza fogli di stile con media=\"print\" (il CSS principale non verrebbe applicato)"
+fi
+ok "index.html senza script inline né CSS in attesa di uno script"
 hsts="$(header strict-transport-security)"
 [ "$hsts" = "$expected_hsts" ] || fail "Strict-Transport-Security = '$expected_hsts' (ricevuto: '${hsts}')"
 ok "Strict-Transport-Security = '$expected_hsts' (senza preload)"
