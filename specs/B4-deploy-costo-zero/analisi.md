@@ -47,6 +47,7 @@ macchina locale, quindi **immagine e compose si verificano solo in CI** (il runn
 | D6 | Account di default | Approvata la procedura: primo avvio non esposto, cambio password di `admin`, disattivazione di `user`. Va documentata e verificata (AC14, AC22) |
 | D7 | GraalVM native | Fuori ambito (eventuale B4c) |
 | D8 | Verifica reale | In B4 solo il **target server** (c1). La verifica reale del **target cloud** (c2: AC19–AC22, T14–T15) passa allo step **B4a**. B4 prepara e documenta entrambi i target; il percorso cloud di `docs/deploy.md` resta marcato "verificato solo in CI" fino a B4a |
+| D9 | Verifica reale del server rinviata | Decisione dell'utente (2026-12-05): niente carta di credito per ora, quindi niente account Oracle Cloud. La verifica su istanza reale del **target server** (AC10–AC15, T9, U2–U4, U6–U7) passa allo step **B4a**, che diventa *Verifica reale dei deploy* (server e cloud), bloccato dalla scelta dell'utente sull'account. B4 si chiude con entrambi i target **verificati solo in CI**; T10 documenta cosa è verificato e cosa no. La prova nel browser fatta dall'utente in locale con il compose di produzione (CSS non applicato per la CSP, corretto) copre in parte AC11 |
 
 ## Stato attuale (verificato nel codice il 2026-12-05)
 

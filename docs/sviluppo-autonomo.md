@@ -33,7 +33,7 @@
 
 ## 2. Stato della roadmap
 
-Legenda stato: ✅ completata · 🔜 prossimo step · ⬜ da fare · 🔒 bloccata da dipendenza
+Legenda stato: ✅ completata · 🔜 prossimo step · ⬜ da fare · 🔒 bloccata da dipendenza o da una decisione dell'utente
 
 Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.md) §4–5.
 
@@ -53,7 +53,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | ✅ | `claude/dreamy-hamilton-a5adm7` | #12 (mergiata) |
 | B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | ✅ | `claude/dreamy-hamilton-a5adm7` | #13 (mergiata) |
 | B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | 🔜 parte (a) ✅ PR #14; parte (c) da fare | `claude/dreamy-hamilton-a5adm7` | — |
-| B4a — Deploy cloud verificato | verifica su istanza reale del target cloud (Cloud Run + Neon) preparato in B4 | ⬜ | — | — |
+| B4a — Verifica reale dei deploy | verifica su istanza reale dei due target preparati in B4 (server Oracle A1, cloud Cloud Run + Neon) | 🔒 account | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` | ⬜ | — | — |
 | B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
 | B4d — Pagine admin in produzione | decidere cosa mostrare di Metrics, Configuration, Logs e API docs con l'actuator ridotto di B2 | ⬜ | — | — |
@@ -115,6 +115,9 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 - **Refresh token / scadenza più corta** dei JWT (`sicurezza.md` §6): utile per consumer con dati
   sensibili.
 - **Pagine admin in produzione**: vedi B4d (§2.1).
+- **Account per il deploy reale** (B4a): Oracle Cloud e Google Cloud chiedono una carta di credito;
+  l'utente ha deciso di non inserirla per ora (2026-12-05). Finché non cambia idea, i due target sono
+  verificati solo in CI.
 - **Ruleset di `main`**: la regola `code_scanning` non risulta più attiva (era presente a fine
   novembre); `required_status_checks` invece è attiva. Da confermare se voluto.
 - **Alert CodeQL**: i 15 da chiudere a mano con le motivazioni di `sicurezza.md` §5.2 (il dismiss

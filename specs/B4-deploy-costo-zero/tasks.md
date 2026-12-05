@@ -30,12 +30,12 @@ Non sono task di un agente: senza queste azioni, il blocco (c) del target corris
 | Id | Azione | Serve a | Stato |
 |----|--------|---------|-------|
 | U1 | Approvare la spec (fatto: opzione 2, D8) | tutto | [x] |
-| U2 | *Server* — Creare l'account Oracle Cloud (con carta) e la VM Ampere A1 (Ubuntu o Oracle Linux, in una region con capacità disponibile) | T9 | [ ] |
-| U3 | *Server* — Aprire 80 e 443 nella security list del provider e nel firewall del sistema operativo; la 22 solo dal proprio IP. **Non** aprire 8080 né 5432 | AC13 | [ ] |
-| U4 | *Server* — Sottodominio gratuito di un servizio DNS dinamico (verificare prima che sia nella Public Suffix List) puntato all'IP pubblico della VM | AC10 | [ ] |
-| U5 | Rendere **pubblico** il pacchetto `basewebapp` su GHCR dopo la prima pubblicazione (D3) | T9, T14 | [ ] |
-| U6 | *Server* — Sulla VM creare `.env` da `.env.example`, con segreti generati (JWT, password del DB) e permessi `600` | AC5, AC10 | [ ] |
-| U7 | *Server* — Primo avvio non esposto (D6): cambio password di `admin`, disattivazione di `user`, poi apertura delle porte | AC14 | [ ] |
+| U2 | *(spostato in B4a, D9)* *Server* — Creare l'account Oracle Cloud (con carta) e la VM Ampere A1 (Ubuntu o Oracle Linux, in una region con capacità disponibile) | T9 | [ ] |
+| U3 | *(spostato in B4a, D9)* *Server* — Aprire 80 e 443 nella security list del provider e nel firewall del sistema operativo; la 22 solo dal proprio IP. **Non** aprire 8080 né 5432 | AC13 | [ ] |
+| U4 | *(spostato in B4a, D9)* *Server* — Sottodominio gratuito di un servizio DNS dinamico (verificare prima che sia nella Public Suffix List) puntato all'IP pubblico della VM | AC10 | [ ] |
+| U5 | Rendere **pubblico** il pacchetto `basewebapp` su GHCR dopo la prima pubblicazione (D3) | T9, T14 | [x] |
+| U6 | *(spostato in B4a, D9)* *Server* — Sulla VM creare `.env` da `.env.example`, con segreti generati (JWT, password del DB) e permessi `600` | AC5, AC10 | [ ] |
+| U7 | *(spostato in B4a, D9)* *Server* — Primo avvio non esposto (D6): cambio password di `admin`, disattivazione di `user`, poi apertura delle porte | AC14 | [ ] |
 | U8 | *(rimossa: deploy automatico fuori ambito, D4)* | — | — |
 | U9 | *(spostata in B4a, D8)* *Cloud* — Account Google Cloud con fatturazione (carta), progetto dedicato, **avviso di budget** a una soglia bassa | T14 | — |
 | U10 | *(spostata in B4a, D8)* *Cloud* — Progetto Neon free: database, utente, stringa di connessione dell'endpoint **diretto** | AC21 | — |
@@ -47,8 +47,8 @@ Non sono task di un agente: senza queste azioni, il blocco (c) del target corris
 
 | Id | Task | Proprietario | AC | Dipende da | Stato | Nota |
 |----|------|--------------|----|------------|-------|------|
-| T9 | Eseguire `smoke-test.sh https://<sottodominio> --default-accounts` dall'ambiente del coder, e farlo rieseguire da un'altra rete (`workflow_dispatch` sul runner di CI, o l'utente dalla sua macchina) per AC12; sondare 8080 e 5432 dall'esterno; raccogliere dall'utente l'esito di AC11 e AC15. Riportare comandi ed esiti veri, rossi compresi | coder | AC10, AC11, AC12, AC13, AC14, AC15 | T7, T8, U2–U7 | [ ] | Dall'altra rete: workflow `smoke` (`.github/workflows/smoke.yml`, solo `workflow_dispatch`, disponibile dopo il merge). Nel log dell'app il 429 deve riportare come chiave l'IP pubblico del client, non un 172.x (avvertenza IPv6 in `deploy.md` §2.3). AC11 e AC15 li esegue l'utente (browser, accesso alla VM) e il coder li registra. Le violazioni CSP risolvibili in configurazione si correggono in `application-prod.yml`, poi si ripete la verifica |
-| T10 | Aggiornare `docs/sicurezza.md` (§4 nota di verifica con data ed esito, §4.1 limite 2, §6 TLS/segreti/forward headers), `docs/piattaforma-base.md` (§1 i due target e GHCR pubblico come default modificabile, §4 stato di B4) e `docs/sviluppo-autonomo.md` (§2.1 e registro). Dichiarare il target cloud come non ancora verificato su istanza reale (D8, B4a) | coder | AC16 | T9 | [ ] | Scrivere cosa è stato verificato davvero e cosa no |
+| T9 | *(spostato in B4a, D9)* Eseguire `smoke-test.sh https://<sottodominio> --default-accounts` dall'ambiente del coder, e farlo rieseguire da un'altra rete (`workflow_dispatch` sul runner di CI, o l'utente dalla sua macchina) per AC12; sondare 8080 e 5432 dall'esterno; raccogliere dall'utente l'esito di AC11 e AC15. Riportare comandi ed esiti veri, rossi compresi | coder | AC10, AC11, AC12, AC13, AC14, AC15 | T7, T8, U2–U7 | [ ] | Dall'altra rete: workflow `smoke` (`.github/workflows/smoke.yml`, solo `workflow_dispatch`, disponibile dopo il merge). Nel log dell'app il 429 deve riportare come chiave l'IP pubblico del client, non un 172.x (avvertenza IPv6 in `deploy.md` §2.3). AC11 e AC15 li esegue l'utente (browser, accesso alla VM) e il coder li registra. Le violazioni CSP risolvibili in configurazione si correggono in `application-prod.yml`, poi si ripete la verifica |
+| T10 | Aggiornare `docs/sicurezza.md` (§4 nota di verifica con data ed esito, §4.1 limite 2, §6 TLS/segreti/forward headers), `docs/piattaforma-base.md` (§1 i due target e GHCR pubblico come default modificabile, §4 stato di B4) e `docs/sviluppo-autonomo.md` (§2.1 e registro). Dichiarare **entrambi** i target come verificati solo in CI, non ancora su istanza reale (D8, D9, B4a) | coder | AC16 | T7, T8 | [ ] | Scrivere cosa è stato verificato davvero e cosa no |
 | T11 | *(rimosso: deploy automatico fuori ambito, D4)* | — | — | — | — | |
 
 ## (c2) Verifica su istanza reale — target cloud: spostata in B4a (D8)
