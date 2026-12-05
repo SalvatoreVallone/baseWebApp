@@ -1,6 +1,6 @@
 # B3e — Etichette i18n
 
-**Stato:** approvata · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-05
+**Stato:** in review · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-05
 
 ## Contesto e obiettivo
 

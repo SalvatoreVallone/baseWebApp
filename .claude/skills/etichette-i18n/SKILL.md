@@ -47,7 +47,5 @@ Nessuno dei due casi cambia l'exit code.
 - Possessivi in seconda persona: "il **tuo** account", "la **tua** password".
 - Istruzioni in forma **impersonale**: "Si prega di controllare le credenziali e riprovare."
   **Niente imperativo** ("Controlla", "Attendi").
-  Eccezione da correggere: `login.messages.error.ratelimited` ("Attendi qualche minuto e riprova"),
-  introdotta in B2b.
 - Avvisi brevi con titolo in grassetto, come i messaggi esistenti: `<strong>Accesso non riuscito!</strong> ...`.
 - Terminologia: riusare le parole già presenti (cercarle nel file della feature) invece di sinonimi.

@@ -50,22 +50,17 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B3c — Setup SDD | agenti e skill in `.claude/` per lavorare per spec e in parallelo | ✅ | `B3c-setup-sdd` | #9 (mergiata) |
 | B3d — Framework neutrale | base slegata da skin-lesion: documenti, esempi e test senza dominio | ✅ | `B3d-framework-neutrale` | #10 (mergiata) |
 | B3d1 — Prossimi passi | backlog ordinato e procedura di ripresa (questa sezione) | ✅ | `B3d1-prossimi-passi` | #11 (mergiata) |
-| B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | 🔜 in corso | `claude/dreamy-hamilton-a5adm7` | — |
+| B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | 🔜 in review | `claude/dreamy-hamilton-a5adm7` | — |
 | B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | ⬜ | — | — |
 | B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | ⬜ | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` | ⬜ | — | — |
+| B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
 | B5 — Archetype/create-app | ricetta ripetibile per avviare un consumer | 🔒 B4b | — | — |
 
 ### 2.1 Prossimi passi, in ordine
 
-1. **B3e — Etichette i18n** (piccolo; primo ciclo completo degli agenti). Il controllo
-   `node .claude/skills/etichette-i18n/controlla-i18n.mjs` riporta: 3 chiavi presenti in `en` e
-   assenti in `it` (`userManagement.home.notFound`, `userManagement.id`, `userManagement.imageUrl`
-   in `it/user-management.json`; la prima è usata nella lista utenti), 17 testi italiani rimasti in
-   inglese, e `login.messages.error.ratelimited` all'imperativo invece che nella forma impersonale
-   (regola nella skill `etichette-i18n`). **Come:** `analista` → spec breve in `specs/B3e-etichette/`
-   → approvazione dell'utente → `etichette` → `revisore`. **Fatto quando:** il controllo esce con 0
-   chiavi mancanti e i testi non tradotti rimasti sono motivati (es. termini tecnici).
+1. ~~**B3e — Etichette i18n**~~: in review (spec `specs/B3e-etichette/`). Primo ciclo completo
+   degli agenti: analista → etichette e coder in parallelo → revisore.
 2. **B3f — Action CI aggiornate** (fix piccolo del `coder`). Le annotation dei run segnalano action su
    Node 20 deprecato e `actions/setup-java@v4` non più aggiornato. Portare `checkout`, `setup-java`,
    `setup-node`, `upload-artifact` alle major correnti in `ci.yml` e `security.yml` (verificare le
@@ -81,7 +76,14 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    consumer fallisce a risolverlo. Attivare la pubblicazione (GitHub Packages da GitHub Actions,
    configurazione già scritta e commentata nel pom dello starter) e fare la release `0.1.0` (SemVer).
    **Prerequisito** dell'app di esperimento.
-5. **B5 — Archetype/create-app**: ricetta per avviare un consumer (JDL iniziale, dipendenza dallo
+5. **B3e2 — Testi brevi non tradotti** (bassa priorità, dopo B4; decisione dell'utente in B3e).
+   Circa 70 valori `it` sotto le 3 parole identici a `en`, che il controllo non segnala per scelta:
+   alcuni legittimi ("ID", "p95"), altri no ("Refresh list", "Bad request.", "Invalid ID").
+   Tradurli o elencarli in `eccezioni-i18n.json` con il motivo. Includere l'ordine di
+   `form.button`/`form.language` in `it/settings.json` (invertito rispetto a `en`) e i punti minori
+   lasciati dalla revisione di B3e sullo script (eccezioni dichiarate ma mai applicate, file di
+   eccezioni cercato accanto allo script e non nel progetto analizzato).
+6. **B5 — Archetype/create-app**: ricetta per avviare un consumer (JDL iniziale, dipendenza dallo
    starter, copia della `.claude` con l'indice adattato). Da fare subito prima di avviare l'app di
    esperimento, **quando l'utente dà il via**: è lui a decidere quando e come iniziarla.
 
@@ -233,6 +235,7 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-05 | B3e | `claude/dreamy-hamilton-a5adm7` | in review | Primo ciclo SDD completo: spec `specs/B3e-etichette/` dell'`analista`, approvata dall'utente con le decisioni D1–D4; `etichette` e `coder` in parallelo; `revisore` (approvato, solo punti minori). **Testi:** 3 chiavi mancanti in `it/user-management.json`, 15 testi italiani tradotti, `ratelimited` e 4 testi JHipster dall'imperativo alla forma impersonale, refusi "qusta" e "Sono stato aggiornati", 5 correzioni in `messages_it.properties` (imperativi nelle email, "E'", spazio iniziale, "attivato" vs *created*, firma). **Script:** file `eccezioni-i18n.json` di eccezioni motivate (le 2 percentuali della cache restano in inglese), con segnalazione di eccezioni non più valide o senza motivo; exit code invariato. Controllo i18n exit 0, `lint` e `prettier:check` verdi. Branch con nome imposto dall'ambiente cloud, non `B3e-…`. Nuovo step **B3e2** per i ~70 testi brevi. |
 | 2026-12-05 | B3d1 | `B3d1-prossimi-passi` | ✅ mergiata (PR #11) | Prossimi passi e procedura di ripresa mergiati su `main` (commit `b57ec01`). |
 | 2026-12-01 | B3d1 | `B3d1-prossimi-passi` | in review | Chiusura della sessione: §2 riscritta per la ripresa in una sessione nuova — tabella aggiornata con gli step futuri già numerati (B3e etichette, B3f action CI, B4 deploy, B4b publishing dello starter, B5 archetype bloccato da B4b), backlog ordinato con motivo, modalità e criterio di fatto per ciascuno (§2.1), decisioni che spettano all'utente (§2.2), procedura di ripresa con i limiti dell'ambiente che hanno già causato errori (§2.3). |
 | 2026-12-01 | B3d | `B3d-framework-neutrale` | ✅ mergiata (PR #10) | Base slegata da skin-lesion, mergiata su `main` (commit `4a68ec3`). |
