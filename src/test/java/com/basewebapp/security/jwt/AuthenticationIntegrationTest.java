@@ -1,18 +1,11 @@
 package com.basewebapp.security.jwt;
 
-import com.basewebapp.config.ApplicationProperties;
-import com.basewebapp.config.SecurityConfiguration;
-import com.basewebapp.config.SecurityJwtConfiguration;
-import com.basewebapp.config.WebConfigurer;
-import com.basewebapp.management.SecurityMetersService;
-import com.basewebapp.security.LoginRateLimiter;
-import com.basewebapp.web.rest.AuthenticateController;
+import com.basewebapp.config.SecurityConfigurationSlice;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import org.springframework.boot.test.context.SpringBootTest;
-import tech.jhipster.config.JHipsterProperties;
 
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
@@ -22,18 +15,8 @@ import tech.jhipster.config.JHipsterProperties;
         "jhipster.security.authentication.jwt.token-validity-in-seconds=60000",
     },
     // Contesto "a fette": niente component scan, quindi ogni collaboratore di
-    // SecurityConfiguration va elencato qui. ApplicationProperties e LoginRateLimiter servono dal
-    // rate limit di B2b: senza di loro il contesto non parte (vedi B2c1).
-    classes = {
-        JHipsterProperties.class,
-        ApplicationProperties.class,
-        WebConfigurer.class,
-        SecurityConfiguration.class,
-        SecurityJwtConfiguration.class,
-        SecurityMetersService.class,
-        LoginRateLimiter.class,
-        AuthenticateController.class,
-        JwtAuthenticationTestUtils.class,
-    }
+    // SecurityConfiguration va elencato. L'elenco è condiviso con ForwardedHeadersIT in
+    // SecurityConfigurationSlice: un collaboratore nuovo si aggiunge solo lì (vedi B2c1).
+    classes = { SecurityConfigurationSlice.class, JwtAuthenticationTestUtils.class }
 )
 public @interface AuthenticationIntegrationTest {}

@@ -59,8 +59,8 @@ di `application-prod.yml`; quelle del solo compose servono a `compose.yml` e a C
 | `LOGIN_RATE_LIMIT_MAX_ATTEMPTS` | Fac. (\*) | Fac. | `5` | No | Lo smoke test va lanciato con lo stesso valore (`--max-attempts`) |
 | `LOGIN_RATE_LIMIT_WINDOW` | Fac. (\*) | Fac. | `5m` | No | |
 | `LOGIN_RATE_LIMIT_MAX_TRACKED_CLIENTS` | Fac. (\*) | Fac. | `10000` | No | |
-| `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | — (Caddy è su rete privata, già fidata) | Fac., da decidere in B4a | default di Tomcat: loopback, link-local, reti private | No | Elenco CIDR dei proxy fidati: **sostituisce** il default |
-| `SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES` | — | Fac., da decidere in B4a | vuota | No | Proxy fidati intermedi (§3.7) |
+| `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | — (Caddy è su rete privata, già fidata) | Fac., da decidere in B4a | default di Tomcat: loopback, link-local, reti private | No | Proxy fidati: elenco CIDR separato da virgole (es. `203.0.113.0/24`) oppure espressione regolare; **sostituisce** il default |
+| `SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES` | — | Fac., da decidere in B4a | vuota | No | Proxy intermedi fidati quando compaiono in `X-Forwarded-For`: **espressione regolare**, non CIDR (es. `203\.0\.113\.\d+`) (§3.7) |
 | `JAVA_OPTS` | Fac. | Fac. | compose: `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` | No | Letta dall'entrypoint |
 | `PORT` | — | Impostata da Cloud Run (`--port=8080`) | — | No | L'app ascolta comunque su `8080` (`server.port`) |
 | `APP_IMAGE` | Obbl. (`.env`) | — | — | No | `ghcr.io/<owner>/basewebapp:sha-<7>` |
@@ -78,7 +78,11 @@ default di `application-prod.yml` e l'avvio fallisce.
 
 - **Server**: in `.env` si cambia `APP_IMAGE` con il nuovo tag `sha-…`, poi
   `docker compose pull && docker compose up -d`. Liquibase applica i changeset all'avvio.
-- **Cloud**: nuovo `gcloud run deploy` con il nuovo tag (§3.5): crea una revisione nuova.
+- **Cloud**: `gcloud run services update basewebapp --region=<REGION> --image=<…:sha-…>`. Crea
+  una revisione nuova cambiando **solo** l'immagine: variabili d'ambiente (compresa
+  `JHIPSTER_MAIL_BASE_URL`), segreti e limiti restano quelli della revisione precedente. Se invece
+  si rilancia il comando completo di §3.5, `--set-env-vars` sostituisce **tutte** le variabili: va
+  ripetuta anche `JHIPSTER_MAIL_BASE_URL`.
 - **Rollback**: stesso comando con il tag `sha-…` precedente. Liquibase **non** annulla i
   changeset già applicati: un rollback attraverso una migrazione dello schema va valutato caso per
   caso (backup prima del rilascio, §2.7).
@@ -125,6 +129,8 @@ un'istanza pubblica sono credenziali note: il primo avvio va fatto **non esposto
 src/main/docker/prod/smoke-test.sh <url-base> [--insecure] [--no-http-redirect] [--default-accounts] [--max-attempts N]
 ```
 
+`--max-attempts` accetta valori da 1 a 250 (default 5).
+
 Controlla, una riga per controllo, fermandosi al primo fallimento (exit code ≠ 0):
 
 - `Content-Security-Policy` **identica** a quella di `application-prod.yml` (letta dal file, non
@@ -141,7 +147,9 @@ Controlla, una riga per controllo, fermandosi al primo fallimento (exit code ≠
 **Effetto collaterale:** a fine test il client che lo esegue resta bloccato sul login per la
 finestra del rate limit (default 5 minuti). Rilanciarlo prima fallisce con un messaggio esplicito.
 Lo stesso test da **un'altra rete** nello stesso momento deve passare: dimostra che la chiave del
-limite è l'IP del client e non quello del proxy.
+limite è l'IP del client e non quello del proxy. La seconda rete può essere il runner di GitHub:
+workflow `smoke` (`.github/workflows/smoke.yml`), avvio manuale dalla tab Actions con l'URL
+`https://…` e le opzioni `insecure` e `default-accounts`. Non usa segreti.
 
 `--insecure` serve con la CA interna di Caddy (CI) o con la CA di staging di Let's Encrypt.
 
@@ -163,6 +171,7 @@ Il profilo `prod` non ha un server SMTP configurato. Conseguenze:
 | Avvio del container `app` → `/management/health` UP, DB vuoto (Liquibase completo) | 8,4 s | idem |
 | Scenario cloud (Postgres con TLS): memoria dopo l'avvio | 334 MiB su limite 1 GiB | idem |
 | Scenario cloud: avvio → health UP | 8,7 s | idem |
+| Valori del runner di CI (`ubuntu-latest`) | **da riportare dopo il run della PR** | riepilogo del job *Immagine e scenari di deploy* |
 
 Il riepilogo di ogni run del job *Immagine e scenari di deploy* di `image.yml` riporta le stesse
 misure sul runner di CI (più lento: i tempi crescono). Da questi numeri:
@@ -214,18 +223,37 @@ firewall della VM (le immagini Oracle hanno regole `iptables`/`firewalld` restri
 
 Durante il primo avvio (§2.6) 80 e 443 restano chiuse anche nella security list.
 
+**Attenzione:** le porte pubblicate da Docker scavalcano `ufw` e `firewalld` (Docker inserisce le
+sue regole `iptables` prima di quelle del firewall del sistema). Per le porte del compose, cioè 80
+e 443, la chiusura reale durante il primo avvio è quindi **solo la security list** del provider.
+
+**IPv6.** Se il sottodominio ha anche un record AAAA, i client IPv6 arrivano a Docker che, senza
+IPv6 abilitato, li inoltra a Caddy tramite il proxy userland: Caddy vede allora l'IP del gateway
+della rete Docker (172.x) per **tutti** quei client, e il rate limit del login diventa una chiave
+unica (un client blocca tutti). Due soluzioni:
+
+- solo un record **A** (IPv4) per il sottodominio, nessun AAAA: la scelta più semplice per le prove;
+- oppure IPv6 abilitato in Docker (`"ipv6": true` e `"ip6tables": true` in
+  `/etc/docker/daemon.json`, con una rete del compose IPv6), così Caddy vede l'IP reale.
+
+La verifica sta in T9: nel log dell'app il 429 riporta la chiave del client, che deve essere l'IP
+pubblico di chi ha fatto i tentativi e non un indirizzo 172.x.
+
 ### 2.4 `.env` e certificati
 
 ```bash
 cd src/main/docker/prod
 cp .env.example .env && chmod 600 .env
-# sostituire ogni segnaposto: APP_IMAGE, SITE_ADDRESS, ACME_EMAIL, segreti generati con
+# sostituire i segnaposto (APP_IMAGE, SITE_ADDRESS, ACME_EMAIL) e generare i due segreti, vuoti
+# nel modello, con i comandi indicati nei commenti di .env.example:
 #   openssl rand -hex 32                      (POSTGRES_PASSWORD)
 #   openssl rand -base64 64 | tr -d '\n'      (JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET)
 ```
 
 - `.env` resta solo sulla VM, è escluso da git (`.gitignore`) e non va copiato altrove.
   `compose.yml` si rifiuta di partire se manca un valore obbligatorio, e nomina la variabile.
+- Il sottodominio va puntato all'IP pubblico della VM con un record **A** (vedi l'avvertenza
+  IPv6 in §2.3).
 - **CA di staging** (`ACME_CA` di default in `.env.example`) per tutte le prove: il certificato
   non è riconosciuto dai browser, lo smoke test si lancia con `--insecure`.
 - **CA di produzione** per la verifica finale: cambiare `ACME_CA` in `.env`, poi
@@ -267,9 +295,12 @@ Backup logico con `pg_dump` in formato custom, dal container `postgresql`:
 
 ```bash
 cd src/main/docker/prod
-docker compose exec -T postgresql pg_dump -U baseWebApp -d baseWebApp -Fc > backup-$(date +%F).dump
-chmod 600 backup-*.dump
+mkdir -p -m 700 ~/backup
+(umask 077 && docker compose exec -T postgresql pg_dump -U baseWebApp -d baseWebApp -Fc > ~/backup/basewebapp-$(date +%F).dump)
 ```
+
+Il dump si scrive **fuori** dal repository (`~/backup`, permessi `600` grazie a `umask 077`); in
+più `*.dump` è in `.gitignore`, come rete di sicurezza.
 
 - Il dump contiene dati personali e hash delle password: va trattato come un segreto e copiato
   **fuori** dalla VM (la VM può essere recuperata dal provider).
@@ -279,7 +310,7 @@ Ripristino in un database di prova (verifica del backup, AC15):
 
 ```bash
 docker compose exec -T postgresql createdb -U baseWebApp restore_test
-docker compose exec -T postgresql pg_restore -U baseWebApp -d restore_test --no-owner < backup-AAAA-MM-GG.dump
+docker compose exec -T postgresql pg_restore -U baseWebApp -d restore_test --no-owner < ~/backup/basewebapp-AAAA-MM-GG.dump
 docker compose exec -T postgresql psql -U baseWebApp -d restore_test -c 'select count(*) from jhi_user'
 docker compose exec -T postgresql dropdb -U baseWebApp restore_test
 ```
@@ -346,15 +377,16 @@ vuoto, `pg_restore` come sopra su `baseWebApp`, poi `docker compose start app`.
 
   ```bash
   openssl rand -base64 64 | tr -d '\n' | gcloud secrets create basewebapp-jwt --data-file=-
-  printf '%s' '<password-neon>' | gcloud secrets create basewebapp-db-password --data-file=-
+  read -rs -p 'Password di Neon: ' DB_PASSWORD && echo
+  printf '%s' "$DB_PASSWORD" | gcloud secrets create basewebapp-db-password --data-file=- && unset DB_PASSWORD
   gcloud secrets add-iam-policy-binding basewebapp-jwt \
     --member='serviceAccount:<service-account-del-servizio>' --role='roles/secretmanager.secretAccessor'
   # idem per basewebapp-db-password
   ```
 
   *Scartato*: variabili in chiaro nella configurazione del servizio, visibili a chiunque possa
-  leggerlo. La password non va scritta nella cronologia della shell: meglio incollarla da un file
-  temporaneo con `--data-file=<file>`, poi cancellato.
+  leggerlo. `read -rs` chiede la password senza mostrarla e senza lasciarla nella cronologia della
+  shell; `printf` è un builtin di bash, quindi il valore non compare tra gli argomenti dei processi.
 - **Origine dell'immagine**: Cloud Run fa pull da Artifact Registry (il pull diretto da GHCR
   risulta non supportato, da verificare). Percorso proposto: repository **remoto** di Artifact
   Registry che fa da proxy a GHCR (upstream personalizzato, supportato da
@@ -395,7 +427,9 @@ gcloud run deploy basewebapp \
 - Il carattere `,` separa le variabili in `--set-env-vars`: un valore che contiene virgole (es.
   `CORS_ALLOWED_ORIGINS`) richiede la sintassi di escape dei delimitatori di `gcloud`
   (`gcloud topic escaping`).
-- `JHIPSTER_MAIL_BASE_URL` va impostata all'URL `run.app` dopo il primo deploy.
+- `JHIPSTER_MAIL_BASE_URL` si conosce solo dopo il primo deploy (URL `run.app`): si aggiunge con
+  `gcloud run services update basewebapp --region=<REGION> --update-env-vars=JHIPSTER_MAIL_BASE_URL=https://<servizio>.run.app`,
+  che non tocca le altre variabili. Da lì in poi i rilasci seguono §1.3.
 
 ### 3.6 Primo avvio non pubblico (D6)
 

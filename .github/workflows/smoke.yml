@@ -1,0 +1,53 @@
+name: smoke
+
+# Smoke test di un'istanza reale dal runner di GitHub (B4, T9/AC12): una rete diversa da quella di
+# chi esegue lo stesso test in locale, per verificare che il rate limit del login distingua i client.
+# Solo avvio manuale dalla tab Actions (il pulsante compare quando il file è sul branch di default).
+# Nessun segreto: lo script usa solo un utente inesistente e una password casuale.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: URL base dell'istanza, solo https:// (es. https://app.example.org)
+        type: string
+        required: true
+      insecure:
+        description: Non verificare il certificato TLS (CA di staging di Let's Encrypt)
+        type: boolean
+        default: false
+      no-http-redirect:
+        description: Salta il controllo del redirect HTTP -> HTTPS (es. *.run.app, B4a)
+        type: boolean
+        default: false
+      default-accounts:
+        description: Verifica che admin/admin e user/user siano rifiutati
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke test di un'istanza
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Smoke test
+        # Gli input arrivano solo come variabili d'ambiente: mai interpolati nello script.
+        env:
+          URL: ${{ inputs.url }}
+          INSECURE: ${{ inputs.insecure }}
+          NO_HTTP_REDIRECT: ${{ inputs.no-http-redirect }}
+          DEFAULT_ACCOUNTS: ${{ inputs.default-accounts }}
+        run: |
+          if [[ ! "$URL" =~ ^https://[^/[:space:]]+/?$ ]]; then
+            echo "::error::url deve essere https://host[:porta], senza percorso"
+            exit 1
+          fi
+          args=()
+          if [ "$INSECURE" = true ]; then args+=(--insecure); fi
+          if [ "$NO_HTTP_REDIRECT" = true ]; then args+=(--no-http-redirect); fi
+          if [ "$DEFAULT_ACCOUNTS" = true ]; then args+=(--default-accounts); fi
+          bash src/main/docker/prod/smoke-test.sh "$URL" "${args[@]}"

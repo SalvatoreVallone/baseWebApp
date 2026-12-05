@@ -39,6 +39,10 @@ jobs:
           java-version: 21
           cache: maven
 
+      - name: shellcheck degli script di deploy
+        # shellcheck è preinstallato su ubuntu-latest. Va esteso a ogni nuovo script di deploy.
+        run: shellcheck src/main/docker/prod/smoke-test.sh
+
       - name: Build dell'immagine (-Pprod, senza push)
         # Il profilo prod installa Node e builda il frontend di produzione; esclude i profili Maven
         # dev e docker-compose (devtools, spring-boot-docker-compose). Con jib:dockerBuild si
@@ -303,10 +307,14 @@ jobs:
         run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
 
       - name: Build e push multi-arch (jib:build)
+        # Label OCI `source`: collega il pacchetto GHCR a questo repository.
+        env:
+          REPOSITORY: ${{ github.repository }}
         run: >
           ./mvnw -ntp -Pprod -DskipTests package jib:build
           -Djib.to.image="$IMAGE:$SHA_TAG"
           -Djib.to.tags=main
+          -Djib.container.labels="org.opencontainers.image.source=https://github.com/$REPOSITORY"
 
       - name: Verifica del manifest (amd64 + arm64)
         run: |

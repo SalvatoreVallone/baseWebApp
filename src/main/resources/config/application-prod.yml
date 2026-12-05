@@ -23,8 +23,9 @@
 # - CORS: CORS_ALLOWED_ORIGINS, CORS_ALLOWED_ORIGIN_PATTERNS (vuote = CORS disattivato).
 # - Rate limit del login: LOGIN_RATE_LIMIT_ENABLED, LOGIN_RATE_LIMIT_MAX_ATTEMPTS,
 #   LOGIN_RATE_LIMIT_WINDOW, LOGIN_RATE_LIMIT_MAX_TRACKED_CLIENTS.
-# - Proxy fidati: SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES, SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES
-#   (vedi `server.forward-headers-strategy` più sotto).
+# - Proxy fidati: SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES (elenco CIDR o espressione regolare),
+#   SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES (espressione regolare); vedi
+#   `server.forward-headers-strategy` più sotto.
 # Mail: nessun server SMTP configurato (D5 di B4); le funzioni che inviano email non sono
 # operative finché un consumer non lo configura.
 # ===================================================================
@@ -102,7 +103,8 @@ server:
   # Proxy fidati: default di Spring Boot/Tomcat (loopback, link-local e reti private: 10/8,
   # 172.16/12, 192.168/16, 100.64/10, ...), lasciato invariato. Per un proxy su IP non privati
   # impostare SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES (elenco CIDR separato da virgole, es.
-  # 203.0.113.0/24; sostituisce il default) o SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES.
+  # 203.0.113.0/24, oppure un'espressione regolare; sostituisce il default) o
+  # SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES (solo espressione regolare, es. 203\.0\.113\.\d+).
   # Il proxy deve *sovrascrivere* X-Forwarded-For.
   forward-headers-strategy: native
   shutdown: graceful # see https://docs.spring.io/spring-boot/reference/web/graceful-shutdown.html#web.graceful-shutdown

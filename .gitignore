@@ -160,3 +160,5 @@ coverage/
 # File .env con i segreti reali (es. src/main/docker/prod/.env): mai nel repository.
 # Il modello versionato è .env.example.
 .env
+# Dump del database (docs/deploy.md §2.7): contengono dati personali, si tengono fuori dal repo.
+*.dump

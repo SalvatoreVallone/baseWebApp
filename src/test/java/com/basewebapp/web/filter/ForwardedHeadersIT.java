@@ -2,13 +2,8 @@ package com.basewebapp.web.filter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.basewebapp.config.ApplicationProperties;
-import com.basewebapp.config.SecurityConfiguration;
-import com.basewebapp.config.SecurityJwtConfiguration;
-import com.basewebapp.config.WebConfigurer;
+import com.basewebapp.config.SecurityConfigurationSlice;
 import com.basewebapp.management.SecurityMetersService;
-import com.basewebapp.security.LoginRateLimiter;
-import com.basewebapp.web.rest.AuthenticateController;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
@@ -36,7 +31,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.test.context.TestPropertySource;
-import tech.jhipster.config.JHipsterProperties;
 
 /**
  * Forward headers dietro reverse proxy (B4, AC3): server Tomcat reale su porta casuale con
@@ -55,17 +49,8 @@ import tech.jhipster.config.JHipsterProperties;
         "application.security.login-rate-limit.max-attempts=" + ForwardedHeadersIT.MAX_ATTEMPTS,
         "application.security.login-rate-limit.window=5m",
     },
-    classes = {
-        JHipsterProperties.class,
-        ApplicationProperties.class,
-        WebConfigurer.class,
-        SecurityConfiguration.class,
-        SecurityJwtConfiguration.class,
-        SecurityMetersService.class,
-        LoginRateLimiter.class,
-        AuthenticateController.class,
-        ForwardedHeadersIT.TestBeansConfiguration.class,
-    }
+    // Collaboratori di SecurityConfiguration: elenco condiviso con @AuthenticationIntegrationTest.
+    classes = { SecurityConfigurationSlice.class, ForwardedHeadersIT.TestBeansConfiguration.class }
 )
 @ImportAutoConfiguration({
     TomcatServletWebServerAutoConfiguration.class,

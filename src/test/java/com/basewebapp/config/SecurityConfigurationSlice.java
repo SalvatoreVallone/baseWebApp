@@ -1,0 +1,32 @@
+package com.basewebapp.config;
+
+import com.basewebapp.management.SecurityMetersService;
+import com.basewebapp.security.LoginRateLimiter;
+import com.basewebapp.web.rest.AuthenticateController;
+import org.springframework.context.annotation.Import;
+import tech.jhipster.config.JHipsterProperties;
+
+/**
+ * Collaboratori di {@link SecurityConfiguration} per i contesti "a fette" (senza component scan né
+ * database): unico elenco condiviso da {@code @AuthenticationIntegrationTest} e da
+ * {@code ForwardedHeadersIT}. Ogni nuovo collaboratore di {@link SecurityConfiguration} va aggiunto
+ * qui (lezione di B2c1: senza, il contesto non parte e gli IT si rompono tutti insieme).
+ *
+ * <p>Volutamente <strong>non</strong> {@code @Configuration}: il component scan dei test con
+ * contesto completo non deve raccoglierla, altrimenti registrerebbe una seconda volta gli stessi
+ * bean. La si usa solo elencandola in {@code @SpringBootTest(classes = ...)}.</p>
+ */
+@Import({
+    JHipsterProperties.class,
+    ApplicationProperties.class,
+    WebConfigurer.class,
+    SecurityConfiguration.class,
+    SecurityJwtConfiguration.class,
+    SecurityMetersService.class,
+    LoginRateLimiter.class,
+    AuthenticateController.class,
+})
+public final class SecurityConfigurationSlice {
+
+    private SecurityConfigurationSlice() {}
+}

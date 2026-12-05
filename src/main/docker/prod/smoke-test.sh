@@ -9,7 +9,7 @@
 #   --insecure           non verifica il certificato TLS (CA interna di Caddy o CA di staging)
 #   --no-http-redirect   salta il controllo del redirect HTTP -> HTTPS (es. *.run.app)
 #   --default-accounts   verifica che admin/admin e user/user NON entrino
-#   --max-attempts N     soglia del rate limit del login (default 5, come l'applicazione)
+#   --max-attempts N     soglia del rate limit del login, 1-250 (default 5, come l'applicazione)
 #   --csp-file <file>    da dove leggere la CSP attesa (default: application-prod.yml del repository)
 #
 # Una riga per controllo; si ferma al primo fallimento con exit code 1 (2 per errori d'uso).
@@ -65,8 +65,9 @@ done
     echo "url-base non valido (atteso schema://host[:porta], senza percorso): $base_url" >&2
     exit 2
 }
-[[ "$max_attempts" =~ ^[1-9][0-9]*$ ]] || {
-    echo "--max-attempts deve essere un intero positivo: $max_attempts" >&2
+# Tetto a 250: ogni tentativo usa un X-Forwarded-For 203.0.113.<n> diverso, e <n> non può superare 254.
+[[ "$max_attempts" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$max_attempts" -le 250 ] || {
+    echo "--max-attempts deve essere un intero tra 1 e 250: $max_attempts" >&2
     exit 2
 }
 
