@@ -51,7 +51,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B3d — Framework neutrale | base slegata da skin-lesion: documenti, esempi e test senza dominio | ✅ | `B3d-framework-neutrale` | #10 (mergiata) |
 | B3d1 — Prossimi passi | backlog ordinato e procedura di ripresa (questa sezione) | ✅ | `B3d1-prossimi-passi` | #11 (mergiata) |
 | B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | ✅ | `claude/dreamy-hamilton-a5adm7` | #12 (mergiata) |
-| B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | 🔜 in corso | `claude/dreamy-hamilton-a5adm7` | — |
+| B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | 🔜 in review | `claude/dreamy-hamilton-a5adm7` | — |
 | B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | ⬜ | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` | ⬜ | — | — |
 | B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
@@ -61,7 +61,8 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 
 1. ~~**B3e — Etichette i18n**~~: ✅ PR #12 (spec `specs/B3e-etichette/`). Primo ciclo completo
    degli agenti: analista → etichette e coder in parallelo → revisore.
-2. **B3f — Action CI aggiornate** (fix piccolo del `coder`). Le annotation dei run segnalano action su
+2. ~~**B3f — Action CI aggiornate**~~: in review; resta da vedere il run verde sulla PR.
+   Testo originale: (fix piccolo del `coder`). Le annotation dei run segnalano action su
    Node 20 deprecato e `actions/setup-java@v4` non più aggiornato. Portare `checkout`, `setup-java`,
    `setup-node`, `upload-artifact` alle major correnti in `ci.yml` e `security.yml` (verificare le
    versioni dalle release ufficiali, non a memoria). **Fatto quando:** run verde senza avvisi di
@@ -262,6 +263,7 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-05 | B3f | `claude/dreamy-hamilton-a5adm7` | in review | Action portate alle major correnti, verificate sui tag dei repository ufficiali (`git ls-remote`) e non a memoria: `checkout` v4→v7 (7.0.1), `setup-java` v4→v6 (6.3.0), `setup-node` v4→v7 (7.2.0), `upload-artifact` v4→v7 (7.0.2), tutte su runtime Node 24; `codeql-action` già a v4 (ultima 4.39.5). Note di rilascio controllate contro gli input usati: nessuna rottura (`checkout` v7 blocca solo `pull_request_target`/`workflow_run`, non usati; `setup-node` v6 attiva la cache automatica solo con `packageManager` in `package.json`, assente; `upload-artifact` mantiene `name`/`path`/`if-no-files-found` e `archive: true` di default). YAML valido e Prettier verde; l'assenza di avvisi di deprecazione si vede solo sul run della PR. |
 | 2026-12-05 | B3e | `claude/dreamy-hamilton-a5adm7` | ✅ mergiata (PR #12) | Etichette i18n, eccezioni motivate e guardrail su commit e PR mergiati su `main` (commit `213afce`). |
 | 2026-12-05 | B3e | `claude/dreamy-hamilton-a5adm7` | in review | Primo ciclo SDD completo: spec `specs/B3e-etichette/` dell'`analista`, approvata dall'utente con le decisioni D1–D4; `etichette` e `coder` in parallelo; `revisore` (approvato, solo punti minori). **Testi:** 3 chiavi mancanti in `it/user-management.json`, 15 testi italiani tradotti, `ratelimited` e 4 testi JHipster dall'imperativo alla forma impersonale, refusi "qusta" e "Sono stato aggiornati", 5 correzioni in `messages_it.properties` (imperativi nelle email, "E'", spazio iniziale, "attivato" vs *created*, firma). **Script:** file `eccezioni-i18n.json` di eccezioni motivate (le 2 percentuali della cache restano in inglese), con segnalazione di eccezioni non più valide o senza motivo; exit code invariato. Controllo i18n exit 0, `lint` e `prettier:check` verdi. Branch con nome imposto dall'ambiente cloud, non `B3e-…`. Nuovo step **B3e2** per i ~70 testi brevi. Guardrail scritti su richiesta dell'utente: autore e committer sempre l'utente (§3.2: i commit dello step erano partiti con autore "Claude", predefinito del cloud, e sono stati corretti prima del push), PR aperta sempre dall'utente anche con `gh` disponibile (§3.3), convenzione dei branch allineata alla pratica (§3.1), ambiente locale e cloud distinti (§2.3). |
 | 2026-12-05 | B3d1 | `B3d1-prossimi-passi` | ✅ mergiata (PR #11) | Prossimi passi e procedura di ripresa mergiati su `main` (commit `b57ec01`). |
