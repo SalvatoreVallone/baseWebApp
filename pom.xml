@@ -42,7 +42,7 @@
         <checksum-maven-plugin.version>1.11</checksum-maven-plugin.version>
         <commons-text.version>1.15.0</commons-text.version>
         <dependency-check-maven.failBuildOnCVSS>7</dependency-check-maven.failBuildOnCVSS>
-        <dependency-check-maven.version>12.2.2</dependency-check-maven.version>
+        <dependency-check-maven.version>13.0.0</dependency-check-maven.version>
         <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.15</jacoco-maven-plugin.version>
         <jhipster-framework.version>9.4.0</jhipster-framework.version>
