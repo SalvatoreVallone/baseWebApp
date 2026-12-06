@@ -16,7 +16,7 @@ deployment.
 | Coordinate    | `io.github.salvatorevallone.basewebapp:ai-ml-integration-starter:0.1.0`, su **Maven Central**                           |
 | Package Java  | `com.basewebapp.platform.ai` (indipendente dal groupId)                                                                 |
 | Java          | 21                                                                                                                      |
-| Spring Boot   | 4.1.1                                                                                                                   |
+| Spring Boot   | 4.1.3                                                                                                                   |
 | Licenza       | [Apache-2.0](../../LICENSE)                                                                                             |
 | Versionamento | SemVer, ancora `0.x` (vedi [Versioni](#versioni-semver-0x)). Novità di ogni versione nel [`CHANGELOG.md`](CHANGELOG.md) |
 
