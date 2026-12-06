@@ -209,9 +209,10 @@ dell'NVD, che rompevano l'aggiornamento del database con la 12.1.9. In CI:
   cache Maven di `setup-java`; la chiave cambia a ogni run e il ripristino prende la più recente. Si
   salva **solo fuori dalle PR** (una cache creata su una PR è visibile solo a quella PR) e **solo se
   il report dell'app esiste**, cioè se il database è stato aggiornato e usato davvero;
-- la **chiave NVD è opzionale**: arriva dal segreto `NVD_API_KEY` come variabile d'ambiente, mai sulla
-  riga di comando né nel log. Senza chiave il job gira comunque, ma il primo download del database è
-  lento (decine di minuti) e il riepilogo lo segnala con un avviso. La chiave è gratuita
+- la **chiave NVD** arriva dal segreto `NVD_API_KEY` come variabile d'ambiente, mai sulla riga di
+  comando né nel log. Il job non la richiede per partire, ma **in pratica serve**: senza chiave NVD
+  risponde 429 durante il primo download (run 47642010815: fermo a ~50.000 record su 439.364) e il
+  riepilogo riporta "errore tecnico" invece dei risultati. La chiave è gratuita
   (<https://nvd.nist.gov/developers/request-an-api-key>) e si salva in *Settings → Secrets and
   variables → Actions*;
 - la telemetria introdotta nella 12.2.0 è disattivata con `DO_NOT_TRACK`;
@@ -244,7 +245,10 @@ non è vuota.
 | `npm audit` completo | 38 (32 moderate, 3 high, 3 critical) | 37 (32 moderate, 3 high, 2 critical) — residue in §6 |
 | Trivy sull'immagine della PR | 14 correggibili: 4 CRITICAL, 10 HIGH (run 47641225953) | 0 (run 47642010771) |
 
-<!-- TODO dependency-check -->
+dependency-check, primo run sulla PR (47642010815, senza chiave NVD): **errore tecnico** sia
+sull'app sia sullo starter, perché NVD ha risposto 429 durante il download del database. Il job
+resta verde (è informativo) e il riepilogo lo dice chiaramente; i numeri per severità arrivano dal
+primo run con la chiave (azione U1 della spec B2d) e vanno riportati qui.
 
 Le 14 dell'immagine erano tutte in jar gestiti da Spring Boot 4.1.1: 4 CRITICAL in
 `tomcat-embed-core` 11.0.24 (CVE-2026-65182, CVE-2026-65905, CVE-2026-68525, CVE-2026-65637) e
