@@ -39,11 +39,14 @@
         <archunit-junit5.version>1.5.0</archunit-junit5.version>
         <checkstyle.version>14.1.0</checkstyle.version>
         <checksum-maven-plugin.version>1.11</checksum-maven-plugin.version>
+        <commons-text.version>1.15.0</commons-text.version>
+        <dependency-check-maven.failBuildOnCVSS>7</dependency-check-maven.failBuildOnCVSS>
+        <dependency-check-maven.version>12.2.2</dependency-check-maven.version>
         <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.15</jacoco-maven-plugin.version>
         <jhipster-framework.version>9.4.0</jhipster-framework.version>
         <jib-maven-plugin.image>eclipse-temurin:25-jre-noble</jib-maven-plugin.image>
-        <jib-maven-plugin.version>3.5.2</jib-maven-plugin.version>
+        <jib-maven-plugin.version>3.5.3</jib-maven-plugin.version>
         <lifecycle-mapping.version>1.0.0</lifecycle-mapping.version>
         <liquibase-plugin.password/>
         <liquibase-plugin.url/>
@@ -65,6 +68,18 @@
         <spring.profiles.active>dev</spring.profiles.active>
         <springdoc-openapi-starter-webmvc-api.version>3.1.1</springdoc-openapi-starter-webmvc-api.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- B2d: liquibase-core porta commons-text 1.15.0 e, via opencsv, 1.13.1. Si fissa la versione
+                 già risolta (1.15.0) per la convergenza richiesta dall'enforcer: nessun cambio effettivo. -->
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-text</artifactId>
+                <version>${commons-text.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -838,7 +853,8 @@
         </profile>
         <!-- Hardening B2: scansione vulnerabilità delle dipendenze (opt-in, usata in CI).
              Uso: ./mvnw -Psecurity org.owasp:dependency-check-maven:check
-             Nota: il primo run scarica il DB NVD (serve rete; una NVD_API_KEY velocizza molto).
+             Nota: il primo run scarica il DB NVD (serve rete; una chiave API NVD nella variabile d'ambiente
+             NVD_API_KEY velocizza molto: il plugin la legge da lì, mai dalla riga di comando).
              Vedi docs/sicurezza.md. -->
         <profile>
             <id>security</id>
@@ -847,9 +863,12 @@
                     <plugin>
                         <groupId>org.owasp</groupId>
                         <artifactId>dependency-check-maven</artifactId>
-                        <version>12.1.9</version>
+                        <!-- Versione e soglia valgono anche per il passo dello starter in security.yml, che le legge
+                             da queste proprietà -->
+                        <version>${dependency-check-maven.version}</version>
                         <configuration>
-                            <failBuildOnCVSS>8</failBuildOnCVSS>
+                            <failBuildOnCVSS>${dependency-check-maven.failBuildOnCVSS}</failBuildOnCVSS>
+                            <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
                             <formats>
                                 <format>HTML</format>
                                 <format>JSON</format>

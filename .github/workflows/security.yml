@@ -52,6 +52,15 @@ jobs:
   backend-dependency-check:
     name: OWASP dependency-check (backend)
     runs-on: ubuntu-latest
+    # INFORMATIVO (B2d, D3): il job non fallisce; l'esito (nessun problema, vulnerabilità sopra soglia,
+    # errore tecnico) si legge nel riepilogo del job e nelle annotazioni.
+    timeout-minutes: 130
+    env:
+      # Chiave API NVD (D1): il plugin la legge da questa variabile (nvdApiKeyEnvironmentVariable), mai dalla
+      # riga di comando. Senza segreto la variabile è vuota e il plugin scarica il DB NVD senza chiave (lento).
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+      # Telemetria introdotta in dependency-check 12.2.0: disattivata.
+      DO_NOT_TRACK: 'true'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -59,20 +68,114 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
-      - name: OWASP dependency-check
-        # Una NVD_API_KEY (secret del repo) velocizza molto il download del DB NVD.
-        # Senza chiave resta eseguibile ma lento/rate-limited: non blocca la pipeline.
+      - name: Versione e soglia di dependency-check (dal pom.xml)
+        id: config
+        run: |
+          versione=$(./mvnw -ntp -q help:evaluate -Dexpression=dependency-check-maven.version -DforceStdout)
+          soglia=$(./mvnw -ntp -q help:evaluate -Dexpression=dependency-check-maven.failBuildOnCVSS -DforceStdout)
+          echo "versione=$versione" >> "$GITHUB_OUTPUT"
+          echo "soglia=$soglia" >> "$GITHUB_OUTPUT"
+          echo "dependency-check-maven $versione, failBuildOnCVSS $soglia"
+          # DB NVD fuori da ~/.m2: ha una cache dedicata, separata da quella Maven di setup-java (condivisa con
+          # ci.yml, che la salva per prima senza DB e quindi non la risalva mai con il DB).
+          echo "DC_DATA_DIR=$HOME/.cache/dependency-check-data" >> "$GITHUB_ENV"
+      - name: Ripristino del DB NVD
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.DC_DATA_DIR }}
+          # Chiave per run: ogni run salva il DB aggiornato e il successivo riparte dal più recente.
+          key: dependency-check-data-${{ runner.os }}-${{ steps.config.outputs.versione }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            dependency-check-data-${{ runner.os }}-${{ steps.config.outputs.versione }}-
+      - name: OWASP dependency-check (app)
+        id: dc-app
         continue-on-error: true
+        timeout-minutes: 90
+        shell: bash # -eo pipefail: l'esito del passo è quello di Maven, non di tee
         run: >
           ./mvnw -ntp -Psecurity org.owasp:dependency-check-maven:check
-          -DnvdApiKey=${{ secrets.NVD_API_KEY }}
+          -DdataDirectory="$DC_DATA_DIR"
+          2>&1 | tee "$RUNNER_TEMP/dc-app.log"
       - name: OWASP dependency-check (starter AI/ML)
-        # Il DB NVD è già in cache dal passo precedente, quindi questa esecuzione è rapida.
+        # Stessa versione e soglia del profilo security del pom.xml; il DB NVD è quello appena aggiornato.
+        id: dc-starter
         continue-on-error: true
+        timeout-minutes: 20
+        shell: bash # -eo pipefail: l'esito del passo è quello di Maven, non di tee
         run: >
           ./mvnw -ntp -f starters/ai-ml-integration-starter/pom.xml
-          org.owasp:dependency-check-maven:12.1.9:check
-          -DnvdApiKey=${{ secrets.NVD_API_KEY }}
+          "org.owasp:dependency-check-maven:${{ steps.config.outputs.versione }}:check"
+          -DfailBuildOnCVSS="${{ steps.config.outputs.soglia }}"
+          -Dformats=HTML,JSON
+          -DskipTestScope=true
+          -DnvdApiKeyEnvironmentVariable=NVD_API_KEY
+          -DdataDirectory="$DC_DATA_DIR"
+          2>&1 | tee "$RUNNER_TEMP/dc-starter.log"
+      - name: Salvataggio del DB NVD
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.DC_DATA_DIR }}
+          key: dependency-check-data-${{ runner.os }}-${{ steps.config.outputs.versione }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Riepilogo
+        if: ${{ !cancelled() }}
+        env:
+          ESITO_APP: ${{ steps.dc-app.outcome }}
+          ESITO_STARTER: ${{ steps.dc-starter.outcome }}
+          SOGLIA: ${{ steps.config.outputs.soglia }}
+          VERSIONE: ${{ steps.config.outputs.versione }}
+        run: |
+          # Distingue "vulnerabilità sopra soglia" (il plugin fallisce con il messaggio di failBuildOnCVSS e
+          # il report JSON esiste) da "errore tecnico" (qualunque altro fallimento: NVD irraggiungibile, DB
+          # non aggiornabile, timeout del passo, report mancante).
+          riepiloga() {
+            local nome="$1" esito="$2" log="$3" report="$4"
+            echo "### $nome"
+            echo
+            if [ "$esito" = success ] && [ -f "$report" ]; then
+              echo "Nessuna vulnerabilità con CVSS ≥ $SOGLIA."
+            elif [ "$esito" = failure ] && [ -f "$report" ] && [ -f "$log" ] &&
+              grep -q 'One or more dependencies were identified with vulnerabilities that have a CVSS score greater than or' "$log"; then
+              echo >&3 "::warning title=dependency-check ($nome)::Vulnerabilità con CVSS ≥ $SOGLIA: vedi il riepilogo del job"
+              echo "**Vulnerabilità sopra soglia** (CVSS ≥ $SOGLIA):"
+              echo
+              echo '| Dipendenza | Vulnerabilità | CVSS |'
+              echo '|------------|---------------|------|'
+              jq -r --argjson soglia "$SOGLIA" '
+                .dependencies[]? as $d
+                | $d.vulnerabilities[]?
+                | (.cvssv4.baseScore // .cvssv3.baseScore // .cvssv2.score) as $cvss
+                | select(($cvss // 0) >= $soglia or ($cvss == null and ((.severity // "") | ascii_upcase | test("HIGH|CRITICAL"))))
+                | "| \($d.fileName) | \(.name) | \($cvss // .severity) |"' "$report" | sort -u
+            else
+              echo >&3 "::warning title=dependency-check ($nome)::Errore tecnico: il controllo non è stato completato"
+              echo "**Errore tecnico**: il controllo non è stato completato (esito del passo: \`${esito:-non eseguito}\`," \
+                "report JSON $([ -f "$report" ] && echo presente || echo assente)). Non è un esito sulle vulnerabilità."
+              if [ -f "$log" ]; then
+                echo
+                echo 'Prime righe di errore del log:'
+                echo
+                echo '```'
+                grep -E '\[ERROR\]|Exception' "$log" | head -n 15 || true
+                echo '```'
+              fi
+            fi
+            echo
+          }
+          # Le annotazioni (::warning) vanno sullo stdout del passo (fd 3), il resto nel riepilogo.
+          exec 3>&1
+          {
+            echo "## OWASP dependency-check $VERSIONE"
+            echo
+            if [ -z "$NVD_API_KEY" ]; then
+              echo >&3 "::warning title=dependency-check::Eseguito senza chiave NVD (segreto NVD_API_KEY assente): aggiornamento del DB lento e soggetto a rate limit"
+              echo "> **Avviso:** eseguito senza chiave NVD (segreto \`NVD_API_KEY\` assente): aggiornamento del DB lento e soggetto a rate limit."
+              echo
+            fi
+            riepiloga "App" "$ESITO_APP" "$RUNNER_TEMP/dc-app.log" target/dependency-check-report.json
+            riepiloga "Starter AI/ML" "$ESITO_STARTER" "$RUNNER_TEMP/dc-starter.log" \
+              starters/ai-ml-integration-starter/target/dependency-check-report.json
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v7
