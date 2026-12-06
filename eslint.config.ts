@@ -87,6 +87,9 @@ export default defineConfig(
       '@typescript-eslint/no-shadow': ['error'],
       '@typescript-eslint/no-unnecessary-condition': 'error',
       '@typescript-eslint/no-unnecessary-type-arguments': 'off',
+      // Nuova in typescript-eslint 8.74: segnala 26 punti del codice generato da JHipster; da rivalutare
+      // con l'aggiornamento di JHipster (B6) invece di scostarsi dal generatore.
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',

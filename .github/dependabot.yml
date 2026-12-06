@@ -55,6 +55,14 @@ updates:
     ignore:
       - dependency-name: generator-jhipster
         update-types: [version-update:semver-minor, version-update:semver-major]
+      # Strumenti di test impostati dal generatore: le major arrivano con l'aggiornamento di JHipster.
+      - dependency-name: vitest
+        update-types: [version-update:semver-major]
+      - dependency-name: '@vitest/*'
+        update-types: [version-update:semver-major]
+      # I tipi seguono la major di Node usata (engines in package.json), non l'ultima uscita.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     # Anche le azioni composite locali (.github/actions), che fissano Trivy per SHA.

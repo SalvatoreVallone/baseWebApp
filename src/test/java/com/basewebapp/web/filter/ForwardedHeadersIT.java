@@ -132,7 +132,8 @@ class ForwardedHeadersIT {
     }
 
     private static HttpResponse<String> send(int port, String forwardedFor, String forwardedProto)
-        throws IOException, InterruptedException {
+        throws IOException, InterruptedException
+    {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/authenticate"))
             .header(HttpHeaders.CONTENT_TYPE, "application/json")
             .header("X-Forwarded-For", forwardedFor)
