@@ -80,8 +80,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-    env:
-      STARTER_POM: starters/ai-ml-integration-starter/pom.xml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,21 +97,21 @@ jobs:
           starters/consumer-check/consumer-check.sh
 
       - name: Bundle per Central firmato con una chiave effimera, non caricato (AC3)
+        # Con il pom in -SNAPSHOT lo script costruisce, in una copia, la release corrispondente
+        # (0.1.1-SNAPSHOT -> 0.1.1): l'output `version` è la versione effettivamente costruita.
+        id: dry-run
         run: bash starters/ai-ml-integration-starter/release-dry-run.sh "$RUNNER_TEMP/starter-repo"
-
-      - name: Versione dello starter
-        id: version
-        run: echo "version=$(./mvnw -ntp -q -f "$STARTER_POM" help:evaluate -Dexpression=project.version -DforceStdout)" >> "$GITHUB_OUTPUT"
 
       - name: 'consumer-check senza il repository su file: deve fallire (AC4, prova negativa)'
         # Dimostra che lo starter del passo successivo arriva dal repository su file e non da altrove.
-        # Se la versione del pom è già su Central (per esempio su main subito dopo una release), la
+        # Se la versione costruita è già su Central (per esempio su main subito dopo una release), la
         # prova negativa non ha senso e si salta.
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.dry-run.outputs.version }}
         run: |
+          [[ -n "$VERSION" ]] || { echo "::error::release-dry-run.sh non ha prodotto la versione costruita"; exit 1; }
           pom_url="https://repo.maven.apache.org/maven2/io/github/salvatorevallone/basewebapp/ai-ml-integration-starter/$VERSION/ai-ml-integration-starter-$VERSION.pom"
-          if curl -sfI -o /dev/null "$pom_url"; then
+          if curl -sfI --max-time 30 -o /dev/null "$pom_url"; then
             echo "::notice::$VERSION è già su Maven Central: prova negativa saltata"
             echo "- Prova negativa saltata: \`$VERSION\` è già su Maven Central" >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -132,7 +130,7 @@ jobs:
 
       - name: consumer-check con .m2 vuoto e lo starter dal repository su file (AC4)
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.dry-run.outputs.version }}
         run: |
           bash starters/consumer-check/consumer-check.sh "$VERSION" "$RUNNER_TEMP/starter-repo"
           echo "- consumer-check: \`.m2\` vuoto, starter \`$VERSION\` dal bundle estratto, contesto Spring avviato e \`infer(...)\` verificata" >> "$GITHUB_STEP_SUMMARY"

@@ -251,18 +251,24 @@ per l'agente `etichette`.
 
 ## Domande aperte
 
-- [ ] **D1** — Registro: Maven Central (raccomandato), GitHub Packages o JitPack?
-- [ ] **D2** — groupId: `io.github.salvatorevallone.basewebapp` (raccomandato),
+Tutte chiuse dall'utente il 2026-12-06 (vedi *Decisioni*).
+
+- [x] **D1** — Registro: Maven Central (raccomandato), GitHub Packages o JitPack? → **Maven
+  Central** (Central Portal).
+- [x] **D2** — groupId: `io.github.salvatorevallone.basewebapp` (raccomandato),
   `io.github.salvatorevallone`, oppure `com.basewebapp.platform` (solo se possiedi il dominio
-  `basewebapp.com`)? Confermi che il package Java resta `com.basewebapp.platform.ai`?
-- [ ] **D3** — Licenza dell'intero repository: Apache-2.0 (raccomandata) o un'altra?
-- [ ] **D4** — Tag `starter-vX.Y.Z` con versione scritta nel pom e ritorno a `0.1.1-SNAPSHOT` dopo
-  la release: va bene?
-- [ ] **D5** — Revisore obbligatorio (tu) sull'environment `maven-central`, più un ruleset sui tag
-  `starter-v*`?
-- [ ] **D6** — CHANGELOG nello starter senza GitHub Release automatica: va bene?
-- [ ] **D7** — Quale nome e quale URL vanno in `<developer>`? (Raccomandazione: nome come sul
-  profilo GitHub, URL del profilo, nessuna email.)
-- [ ] **Decisione precedente** — Confermi che, se scegli Central, la riga *Publishing artefatti* di
+  `basewebapp.com`)? Confermi che il package Java resta `com.basewebapp.platform.ai`? →
+  **`io.github.salvatorevallone.basewebapp`**; il package Java resta `com.basewebapp.platform.ai`.
+- [x] **D3** — Licenza dell'intero repository: Apache-2.0 (raccomandata) o un'altra? → **Apache-2.0**.
+- [x] **D4** — Tag `starter-vX.Y.Z` con versione scritta nel pom e ritorno a `0.1.1-SNAPSHOT` dopo
+  la release: va bene? → **Sì**, come raccomandato.
+- [x] **D5** — Revisore obbligatorio (tu) sull'environment `maven-central`, più un ruleset sui tag
+  `starter-v*`? → **Sì**, come raccomandato.
+- [x] **D6** — CHANGELOG nello starter senza GitHub Release automatica: va bene? → **Sì**, come
+  raccomandato.
+- [x] **D7** — Quale nome e quale URL vanno in `<developer>`? (Raccomandazione: nome come sul
+  profilo GitHub, URL del profilo, nessuna email.) → **Come raccomandato**: id e nome dell'account
+  GitHub, URL del profilo, nessuna email.
+- [x] **Decisione precedente** — Confermi che, se scegli Central, la riga *Publishing artefatti* di
   `piattaforma-base.md` §1 cambia per gli artefatti Maven, mentre GHCR resta per l'immagine e
-  GitHub Packages resta per un'eventuale libreria npm?
+  GitHub Packages resta per un'eventuale libreria npm? → **Sì**, revisione confermata con D1.
