@@ -1,0 +1,201 @@
+name: starter-release
+
+# Release dello starter AI/ML su Maven Central (B4b, R7-R8). Vedi starters/ai-ml-integration-starter/README.md.
+# - push di un tag `starter-v<X.Y.Z>` su un commit di main, con la versione X.Y.Z già scritta nel pom:
+#   controlli (release-check.sh), poi `publish` nell'environment `maven-central` (revisore obbligatorio,
+#   unici segreti del workflow), poi `verify-published` con un consumer e un `.m2` vuoto;
+# - workflow_dispatch, MAI per pubblicare:
+#   * dry-run: bundle firmato con una chiave effimera e non caricato, senza environment né segreti;
+#   * verify-published: solo la verifica del consumer su una versione già pubblicata (per esempio se
+#     la propagazione su Central ha superato il limite di attesa).
+# Una versione pubblicata su Central è immutabile: se è difettosa si pubblica la patch successiva.
+on:
+  push:
+    tags: ['starter-v*']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Cosa eseguire (nessuna delle due pubblica)
+        type: choice
+        options: [dry-run, verify-published]
+        default: dry-run
+      version:
+        description: Versione da verificare su Maven Central (solo verify-published), es. 0.1.0
+        required: false
+        default: ''
+
+permissions: {}
+
+# Un solo run per tag (o per branch, con workflow_dispatch). Un run in corso non si cancella mai: una
+# pubblicazione interrotta a metà lascerebbe un deployment incompleto sul portale.
+concurrency:
+  group: starter-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  STARTER_POM: starters/ai-ml-integration-starter/pom.xml
+
+jobs:
+  dry-run:
+    name: Prova a secco (chiave effimera, nessun caricamento)
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Bundle firmato con una chiave effimera, non caricato
+        run: bash starters/ai-ml-integration-starter/release-dry-run.sh "$RUNNER_TEMP/starter-repo"
+      - name: consumer-check con .m2 vuoto e lo starter dal bundle
+        run: |
+          version="$(./mvnw -ntp -q -f "$STARTER_POM" help:evaluate -Dexpression=project.version -DforceStdout)"
+          bash starters/consumer-check/consumer-check.sh "$version" "$RUNNER_TEMP/starter-repo"
+
+  checks:
+    name: Controlli prima della pubblicazione
+    # Senza environment né segreti: un tag sbagliato si ferma qui, prima di chiedere l'approvazione.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # serve origin/main per il controllo (c)
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Tag, SemVer, appartenenza a main, versione non ancora su Central
+        env:
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          version="$(./mvnw -ntp -q -f "$STARTER_POM" help:evaluate -Dexpression=project.version -DforceStdout)"
+          bash starters/ai-ml-integration-starter/release-check.sh "$TAG" "$version" "$SHA"
+
+  publish:
+    name: Pubblicazione su Maven Central
+    needs: checks
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # Approvazione obbligatoria del revisore e segreti di firma e del portale (B4b, D5).
+    environment: maven-central
+    # Il plugin attende la pubblicazione fino a 30 minuti (waitMaxTime di default, 1800 s).
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # serve origin/main per il controllo (c)
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        # Niente cache delle dipendenze in questo job: il build che firma parte da un .m2 pulito.
+        # settings.xml con il server `central` che legge le credenziali dalle variabili d'ambiente del
+        # passo di pubblicazione; la chiave va in un keyring temporaneo, rimosso a fine job.
+        with:
+          distribution: temurin
+          java-version: 21
+          server-id: central
+          server-username-env-var: CENTRAL_TOKEN_USERNAME
+          server-password-env-var: CENTRAL_TOKEN_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase-env-var: MAVEN_GPG_PASSPHRASE
+
+      - name: Versione del pom
+        id: version
+        run: echo "version=$(./mvnw -ntp -q -f "$STARTER_POM" help:evaluate -Dexpression=project.version -DforceStdout)" >> "$GITHUB_OUTPUT"
+
+      - name: Controlli, ripetuti subito prima della firma
+        # L'approvazione può arrivare molto dopo il job `checks`.
+        env:
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bash starters/ai-ml-integration-starter/release-check.sh "$TAG" "$VERSION" "$SHA"
+
+      - name: Firma, caricamento e attesa della pubblicazione
+        # I segreti arrivano solo da qui, come variabili d'ambiente lette da settings.xml e dal plugin
+        # GPG: mai sulla riga di comando.
+        env:
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: ./mvnw -ntp -B -f "$STARTER_POM" -Prelease -Dcentral.skipUpload=false deploy
+
+      - name: Riepilogo
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          base="https://repo1.maven.org/maven2/io/github/salvatorevallone/basewebapp/ai-ml-integration-starter/$VERSION"
+          {
+            echo "## Starter pubblicato su Maven Central"
+            echo
+            echo "- Coordinate: \`io.github.salvatorevallone.basewebapp:ai-ml-integration-starter:$VERSION\`"
+            echo "- Tag: \`$TAG\`"
+            echo "- Repository: $base/"
+            echo "- Pagina: https://central.sonatype.com/artifact/io.github.salvatorevallone.basewebapp/ai-ml-integration-starter/$VERSION"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  verify-published:
+    name: Verifica da Maven Central (consumer con .m2 vuoto)
+    needs: publish
+    # Dopo `publish`, oppure da sola con workflow_dispatch (`publish` saltato).
+    if: >-
+      always() && (needs.publish.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && inputs.mode == 'verify-published'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.publish.outputs.version || inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Attesa della propagazione su Maven Central (al massimo 45 minuti)
+        # `publish` attende lo stato PUBLISHED del portale; la copia su repo.maven.apache.org può
+        # arrivare dopo (R-4). Se il limite scade, si rilancia con workflow_dispatch verify-published.
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::versione non valida: '$VERSION'"; exit 1; }
+          base="https://repo.maven.apache.org/maven2/io/github/salvatorevallone/basewebapp/ai-ml-integration-starter/$VERSION"
+          for attempt in $(seq 1 45); do
+            if curl -sfI -o /dev/null "$base/ai-ml-integration-starter-$VERSION.pom" \
+              && curl -sfI -o /dev/null "$base/ai-ml-integration-starter-$VERSION.jar"; then
+              echo "$VERSION disponibile su Maven Central (tentativo $attempt)"
+              exit 0
+            fi
+            echo "$VERSION non ancora disponibile (tentativo $attempt di 45), nuovo tentativo fra 60 s"
+            sleep 60
+          done
+          echo "::error::$VERSION non è comparsa su Maven Central entro 45 minuti: rilanciare con workflow_dispatch verify-published"
+          exit 1
+
+      - name: consumer-check da Maven Central, senza settings.xml né repository aggiuntivi
+        run: |
+          bash starters/consumer-check/consumer-check.sh "$VERSION"
+          {
+            echo "## Verifica dello starter pubblicato"
+            echo
+            echo "consumer-check ha risolto \`io.github.salvatorevallone.basewebapp:ai-ml-integration-starter:$VERSION\` da Maven Central"
+            echo "con un \`.m2\` vuoto e un \`settings.xml\` vuoto; il contesto Spring parte e \`infer(...)\` risponde."
+          } >> "$GITHUB_STEP_SUMMARY"

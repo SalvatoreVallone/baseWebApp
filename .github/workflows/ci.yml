@@ -61,7 +61,7 @@ jobs:
           cache: maven
       - name: Test dello starter
         # Progetto Maven indipendente: si builda col wrapper del repo passando il suo pom.
-        # `verify` esegue i test e produce anche il jar dei sorgenti.
+        # `verify` esegue i test e produce anche i jar dei sorgenti e del javadoc (B4b, R2).
         run: ./mvnw -ntp -f starters/ai-ml-integration-starter/pom.xml verify
       - name: Report dei test
         if: always()
@@ -70,6 +70,72 @@ jobs:
           name: starter-ai-ml-test-reports
           path: starters/ai-ml-integration-starter/target/surefire-reports/**
           if-no-files-found: ignore
+
+  starter-ai-ml-release:
+    name: Starter AI/ML (prova della release)
+    # B4b, R6: la release su Maven Central provata a secco, SENZA segreti: bundle firmato con una
+    # chiave effimera e mai caricato, poi un consumer con `.m2` vuoto che risolve lo starter solo dal
+    # bundle estratto in un repository su file. La release vera è in starter-release.yml.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      STARTER_POM: starters/ai-ml-integration-starter/pom.xml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: shellcheck degli script di release
+        # shellcheck è preinstallato su ubuntu-latest.
+        run: >-
+          shellcheck starters/ai-ml-integration-starter/release-check.sh starters/ai-ml-integration-starter/release-dry-run.sh
+          starters/consumer-check/consumer-check.sh
+
+      - name: Bundle per Central firmato con una chiave effimera, non caricato (AC3)
+        run: bash starters/ai-ml-integration-starter/release-dry-run.sh "$RUNNER_TEMP/starter-repo"
+
+      - name: Versione dello starter
+        id: version
+        run: echo "version=$(./mvnw -ntp -q -f "$STARTER_POM" help:evaluate -Dexpression=project.version -DforceStdout)" >> "$GITHUB_OUTPUT"
+
+      - name: 'consumer-check senza il repository su file: deve fallire (AC4, prova negativa)'
+        # Dimostra che lo starter del passo successivo arriva dal repository su file e non da altrove.
+        # Se la versione del pom è già su Central (per esempio su main subito dopo una release), la
+        # prova negativa non ha senso e si salta.
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          pom_url="https://repo.maven.apache.org/maven2/io/github/salvatorevallone/basewebapp/ai-ml-integration-starter/$VERSION/ai-ml-integration-starter-$VERSION.pom"
+          if curl -sfI -o /dev/null "$pom_url"; then
+            echo "::notice::$VERSION è già su Maven Central: prova negativa saltata"
+            echo "- Prova negativa saltata: \`$VERSION\` è già su Maven Central" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          log="$RUNNER_TEMP/consumer-check-negativo.log"
+          if bash starters/consumer-check/consumer-check.sh "$VERSION" > "$log" 2>&1; then
+            echo "::error::consumer-check ha risolto lo starter $VERSION senza il repository su file"
+            exit 1
+          fi
+          grep -q "Could not find artifact io.github.salvatorevallone.basewebapp:ai-ml-integration-starter:jar:$VERSION" "$log" || {
+            tail -n 50 "$log"
+            echo "::error::consumer-check è fallito per un motivo diverso dallo starter mancante"
+            exit 1
+          }
+          echo "- Prova negativa: senza il repository su file lo starter \`$VERSION\` non si risolve (atteso)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: consumer-check con .m2 vuoto e lo starter dal repository su file (AC4)
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          bash starters/consumer-check/consumer-check.sh "$VERSION" "$RUNNER_TEMP/starter-repo"
+          echo "- consumer-check: \`.m2\` vuoto, starter \`$VERSION\` dal bundle estratto, contesto Spring avviato e \`infer(...)\` verificata" >> "$GITHUB_STEP_SUMMARY"
 
   frontend:
     name: Frontend (prettier, lint, test, build)
