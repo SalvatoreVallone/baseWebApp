@@ -29,7 +29,7 @@ Configurazione attuale, letta nei file:
 |----------|--------|----------|
 | Plugin (`pom.xml`, profilo `security`) | `dependency-check-maven` **12.1.9** (2025-11-11) | La colonna URL troppo corta è un **bug noto, corretto in 12.2.2** (2026-05-03): "fix(db): widen reference URL column to handle long Mozilla CVE URLs (#8467)", con aggiornamento dello schema del DB. 12.2.2 corregge anche errori di parsing dei timestamp NVD (#8427). Ultima versione: **13.0.0** (Maven Central, ~2026-08); le sue note sono solo sulla pagina *Releases* di GitHub, **non raggiungibile da questo ambiente** (403): da leggere prima di adottarla. Baseline Java del plugin invariata (release 11) fra 12.2.2 e 13.0.0 |
 | Starter (`security.yml`) | `org.owasp:dependency-check-maven:12.1.9:check` scritto a mano nel comando | Seconda versione da tenere allineata a mano |
-| Chiave NVD | `-DnvdApiKey=${{ secrets.NVD_API_KEY }}` | Non è noto se il segreto esista (domanda aperta). Senza chiave il download iniziale dell'NVD è molto lento e soggetto a rate limit |
+| Chiave NVD | `-DnvdApiKey=${{ secrets.NVD_API_KEY }}` | Il segreto **non esiste ancora** (D1, lo crea l'utente: U1). Senza chiave il download iniziale dell'NVD è molto lento e soggetto a rate limit |
 | Cache del DB NVD | Nessuna cache dedicata: solo `cache: maven` di `setup-java` | Il DB sta sotto `~/.m2/repository/org/owasp/dependency-check-data/`, ma la cache di `setup-java` ha chiave sull'hash dei `pom.xml` ed è **condivisa con `ci.yml`**: con ogni probabilità la salva per prima `ci` (senza DB), il job di sicurezza la trova già presente e non la risalva mai. Risultato: il DB viene riscaricato da zero a ogni run. Ipotesi da confermare nel log ("Cache restored", assenza di "Cache saved") |
 | Timeout | Nessun `timeout-minutes` | Default 6 h. La causa esatta dell'annullamento (concurrency `cancel-in-progress` su un push successivo o annullamento manuale) non è leggibile da qui |
 | Esito | `continue-on-error: true`, `failBuildOnCVSS 8` | Il job non è mai rosso: un fallimento tecnico e un CVSS ≥ 8 sono indistinguibili dall'esterno |
@@ -76,27 +76,34 @@ servizi di sistema. Nessun esito di scansione dell'immagine è quindi disponibil
 
 ## Requisiti
 
-- R1 — **dependency-check affidabile** per l'app e per lo starter: plugin ≥ 12.2.2 (13.0.0 se le
-  sue note non mostrano rotture), **una sola versione** dichiarata per entrambi; cache dedicata della
+- R1 — **dependency-check affidabile** per l'app e per lo starter: plugin 13.0.0 o 12.2.2, scelto
+  dal coder dopo averne verificato la compatibilità; se le note della 13 non sono leggibili, 12.2.2
+  (D6); **una sola versione** dichiarata per entrambi; cache dedicata della
   directory dati NVD, separata dalla cache Maven, con chiave che ne permetta il salvataggio a ogni
   run e il ripristino dal più recente; uso di `NVD_API_KEY` quando presente; `timeout-minutes`
   esplicito; report HTML e JSON caricati come artefatto anche in caso di fallimento.
-- R2 — **Esito leggibile** del job dependency-check: un errore tecnico (NVD irraggiungibile, DB non
-  aggiornabile) si distingue da "vulnerabilità sopra soglia" nel riepilogo del job. Se il job sia
-  bloccante o informativo lo decide l'utente (domanda aperta 3); finché non decide resta informativo
-  come oggi.
+- R2 — **Esito leggibile** del job dependency-check, che resta **informativo** (D3) con
+  `failBuildOnCVSS` **7** (D4): un errore tecnico (NVD irraggiungibile, DB non aggiornabile) si
+  distingue da "vulnerabilità sopra soglia" nel riepilogo del job. Il job funziona **anche senza
+  chiave NVD** (più lento, con un avviso nel riepilogo) e la usa appena esiste il segreto
+  `NVD_API_KEY` (D1); la chiave non compare mai nei log (passata via variabile d'ambiente, non
+  interpolata nella riga di comando).
 - R3 — **npm, dipendenze di sviluppo**: `cross-spawn` aggiornato a ≥ 7.1.1 con modifica mirata del
   lockfile; `tar` portato a ≥ 8.0.2 via `overrides` **solo** se il generatore JHipster continua a
-  funzionare (verifica in T5), altrimenti motivato in §6; `simple-git` e derivati motivati in §6 con
+  funzionare (verifica in T5, D7), altrimenti motivato in §6; `simple-git` e derivati motivati in §6 con
   versione del generatore verificata (9.5.0) e data. Il gate di produzione resta
   `npm audit --omit=dev --audit-level=high` a 0.
 - R4 — **Scansione dell'immagine** con Trivy (azione ufficiale `aquasecurity/trivy-action`, ultima
   versione dai tag: **v0.36.0**, commit `ed142fd0673e97e23eac54620cfb913e5ce36c25`, fissata per SHA):
   (a) sulle PR, su `basewebapp:ci` subito dopo la build del job `pr-scenarios`; (b) su `main`, dopo
   la pubblicazione, sull'immagine `sha-<7>`; (c) settimanale (stessa cron di `security.yml`)
-  sull'immagine `:main`, per le CVE nuove su immagine invariata. Soglia proposta: severità
-  `CRITICAL,HIGH`, `ignore-unfixed: true`; tabella dei risultati nel riepilogo del job. Bloccante o
-  informativa: domanda aperta 3.
+  sull'immagine `:main`, per le CVE nuove su immagine invariata. Soglia (D4): severità
+  `CRITICAL,HIGH`, `ignore-unfixed: true`; tabella dei risultati nel riepilogo del job. Sulle PR la
+  scansione è **bloccante** (D3); su `main` e nella schedulazione informa. SARIF caricato nella
+  scheda *Security* se funziona con i permessi del repository, altrimenti solo riepilogo (D5).
+- R4b — **Dependabot** (D2): alert attivati dall'utente (U2) e version updates con
+  `.github/dependabot.yml` per `maven` (app e starter), `npm` e `github-actions`, settimanale, con
+  limite di PR aperte e aggiornamenti minor/patch raggruppati per ecosistema.
 - R5 — `jib-maven-plugin` 3.5.3.
 - R6 — Convergenza di `commons-text`: versione fissata in `dependencyManagement` (1.15.0, quella già
   risolta), così l'enforcer non avvisa più. Nessun cambio della versione effettiva.
@@ -115,7 +122,7 @@ servizi di sistema. Nessun esito di scansione dell'immagine è quindi disponibil
 - Triage puntuale delle 32 moderate npm.
 - Correzione delle vulnerabilità del **sistema operativo** dell'immagine base quando non c'è fix
   (`ignore-unfixed`): si segue l'aggiornamento di `eclipse-temurin:25-jre-noble`.
-- Chiusura degli alert CodeQL e attivazione di Dependabot: sono azioni dell'utente (U-task).
+- Chiusura degli alert CodeQL e attivazione degli alert Dependabot: sono azioni dell'utente (U-task).
 - OSV-Scanner come terzo strumento (vedi *Rischi e decisioni*).
 
 ## Criteri di accettazione
@@ -134,7 +141,12 @@ servizi di sistema. Nessun esito di scansione dell'immagine è quindi disponibil
   il job termina entro il suo `timeout-minutes` e il riepilogo del job dice "errore tecnico" e non
   "vulnerabilità"; quando invece una dipendenza supera la soglia CVSS, il riepilogo lo dice con il
   nome della dipendenza. (Verifica: un run con URL NVD volutamente errato o simulazione equivalente,
-  riportata nella PR; il secondo caso con il report JSON.)
+  riportata nella PR; il secondo caso con il report JSON.) Il job resta informativo (D3) e usa
+  `failBuildOnCVSS` 7 (D4).
+- **AC4b** — Dato il repository senza segreto `NVD_API_KEY`, quando gira il job dependency-check,
+  allora completa comunque e il riepilogo mostra un avviso "senza chiave NVD"; con il segreto
+  presente l'avviso sparisce. In nessuno dei due casi il valore della chiave compare nel log (la
+  chiave arriva da variabile d'ambiente, non dalla riga di comando; grep sul log riportato nella PR).
 - **AC5** — Dato il lockfile aggiornato, quando si esegue `npm audit` completo, allora `cross-spawn`
   non compare e non ci sono High/Critical con fix non breaking (`npm audit` non propone più
   `npm audit fix` per High/Critical); ogni High/Critical residua è elencata in `sicurezza.md` §6 con
@@ -144,18 +156,22 @@ servizi di sistema. Nessun esito di scansione dell'immagine è quindi disponibil
   verdi; il diff del lockfile tocca solo i pacchetti dichiarati in T4/T5.
 - **AC7** — Data una PR, quando gira `image.yml`, allora il job `pr-scenarios` scansiona
   `basewebapp:ci` con Trivy e il riepilogo del job contiene la tabella dei risultati con il numero
-  per severità (anche se zero); la regola (bloccante o no) è quella decisa dall'utente.
+  per severità (anche se zero); con CRITICAL/HIGH correggibili il job fallisce e la PR è bloccata
+  (D3). Se il caricamento SARIF funziona con i permessi del repository, i risultati compaiono anche
+  nella scheda *Security*; altrimenti la PR lo dichiara e resta solo il riepilogo (D5).
 - **AC8** — Data un'immagine nota vulnerabile (es. una vecchia immagine `eclipse-temurin` con CVE
   HIGH/CRITICAL con fix), quando la si scansiona con **lo stesso comando e la stessa soglia** del
-  workflow, allora la scansione la segnala ed esce con codice ≠ 0 se il gate è bloccante. Esito
-  (comando, immagine, conteggio) riportato nella PR: prova che la soglia non è vuota.
+  workflow, allora la scansione la segnala ed esce con codice ≠ 0. La prova si fa **in CI** (run
+  manuale o passo temporaneo su un branch: eseguire Trivy col socket Docker montato è stato negato in
+  locale). Esito (run, immagine, conteggio, exit code) riportato nella PR: prova che la soglia non è
+  vuota.
 - **AC9** — Dato un push su `main` che pubblica l'immagine, quando il job `publish` termina, allora
   l'immagine `sha-<7>` risulta scansionata nel riepilogo; e la schedulazione settimanale scansiona
   `:main` (verificabile con un'esecuzione manuale `workflow_dispatch` dopo il merge, da registrare
   nel registro dello step).
 - **AC10** — Data la nuova azione di scansione, quando si legge il workflow, allora è fissata per SHA
   completo con la versione in commento, e i permessi del job non aumentano oltre quelli necessari
-  (eventuale `security-events: write` solo se si carica SARIF, domanda aperta 5).
+  (`security-events: write` solo nel job che carica il SARIF, D5).
 - **AC11** — Dato il `pom.xml`, quando si esegue `./mvnw -Dskip.installnodenpm -Dskip.npm verify`,
   allora `jib-maven-plugin` è 3.5.3, l'enforcer non avvisa più per `commons-text` e
   `dependency:tree` mostra ancora `commons-text` 1.15.0; il job `pr-scenarios` (build e scenari
@@ -164,6 +180,10 @@ servizi di sistema. Nessun esito di scansione dell'immagine è quindi disponibil
   severità e regola bloccante/informativa per ogni scansione), §5.1, §6, §8 e la DoD, allora
   descrivono i comandi e i gate effettivamente presenti nei workflow; `sviluppo-autonomo.md` §2 e §6
   registrano B2d.
+- **AC13** — Dato `.github/dependabot.yml`, quando GitHub lo valida (scheda *Insights → Dependency
+  graph → Dependabot*, nessun errore di configurazione), allora sono coperti `maven` in `/` e in
+  `/starters/ai-ml-integration-starter`, `npm` in `/` e `github-actions` in `/`, con cadenza
+  settimanale, `open-pull-requests-limit` esplicito e un gruppo minor/patch per ecosistema (D2).
 
 ## Impatti
 
@@ -190,10 +210,9 @@ Nessuna chiave: lo step non tocca l'interfaccia. Nessun task per l'agente `etich
   arriva già, indipendente dall'NVD, dalla scansione dell'immagine (Trivy legge i jar in
   `/app/libs`) e dagli alert Dependabot. Da rivalutare se dependency-check resta instabile dopo B2d.
 - **Trivy invece di Grype** (`anchore/scan-action` v7.4.3). Entrambi validi; Trivy copre OS e jar in
-  un solo passo, ha `ignore-unfixed` e riepilogo in tabella. Rischio di supply chain: nel 2026 i tag
-  di `trivy-action` sono stati oggetto di un incidente di compromissione (da riverificare sulle
-  advisory di Aqua prima di adottarla): da qui il **pin per SHA** (AC10) e la versione presa dai tag
-  ufficiali. Se l'utente preferisce evitarla, Grype è l'alternativa con lo stesso impianto.
+  un solo passo, ha `ignore-unfixed` e riepilogo in tabella. L'azione è di terze parti: si fissa per
+  **SHA completo** (AC10), buona pratica che impedisce a un tag spostato di cambiare il codice
+  eseguito, con la versione presa dai tag ufficiali. Grype resta l'alternativa con lo stesso impianto.
 - **Gate dell'immagine solo su `fixed`.** Con `ignore-unfixed` la PR non si blocca per CVE dell'OS
   senza patch, che lo sviluppatore non può correggere. *Scartato*: bloccare su tutte le HIGH/CRITICAL,
   che renderebbe il gate rosso in modo permanente e quindi ignorato.
@@ -210,27 +229,23 @@ Nessuna chiave: lo step non tocca l'interfaccia. Nessun task per l'agente `etich
   così ogni run salva una versione aggiornata e il successivo riparte da quella. Costo: spazio di
   cache del repository (il DB occupa centinaia di MB); da tenere d'occhio nel limite di 10 GB.
 
+## Decisioni dell'utente (2026-12-06)
+
+- **D1 — Chiave NVD**: non esiste ancora, la richiede l'utente (U1). Il job funziona anche senza
+  (più lento, avviso nel riepilogo) e la usa appena c'è il segreto; mai nei log.
+- **D2 — Dependabot**: alert e version updates (`maven` app e starter, `npm`, `github-actions`),
+  settimanale, limite di PR aperte, minor/patch raggruppati per ecosistema.
+- **D3 — Bloccanti**: `npm audit` di produzione e Trivy sulle PR (CRITICAL/HIGH con fix).
+  Informativi: dependency-check e `npm audit` completo.
+- **D4 — Soglie**: `failBuildOnCVSS` 7 (report informativo); immagine `CRITICAL,HIGH` +
+  `ignore-unfixed`.
+- **D5 — SARIF**: sì per Trivy nella scheda *Security*, se il caricamento funziona con i permessi del
+  repository (CodeQL già carica); altrimenti solo riepilogo.
+- **D6 — Versione di dependency-check**: la sceglie il coder fra 13.0.0 e 12.2.2 dopo averne
+  verificato la compatibilità; se le note della 13 non sono leggibili, 12.2.2.
+- **D7 — npm**: `cross-spawn` aggiornato; override di `tar` 8 solo se la prova del generatore JHipster
+  passa, altrimenti `tar` motivato; `simple-git` motivato in `sicurezza.md` fino al fix di JHipster.
+
 ## Domande aperte
 
-- [ ] **1. Chiave API NVD.** Esiste già il segreto `NVD_API_KEY`? Se no, va richiesta (gratuita,
-  <https://nvd.nist.gov/developers/request-an-api-key>) e salvata come segreto del repository (U1).
-  Senza chiave AC1 e AC3 restano fragili.
-- [ ] **2. Dependabot.** Attivare i *Dependabot alerts* (U2)? E anche le *version updates* (PR
-  automatiche di aggiornamento) con un `.github/dependabot.yml` per `maven` (app e starter), `npm` e
-  `github-actions`? Nel secondo caso si aggiunge un task per il coder; frequenza proposta: settimanale,
-  PR raggruppate.
-- [ ] **3. Bloccante o informativo**, per ciascun job: dependency-check (oggi informativo),
-  `npm audit` completo (oggi informativo), scansione dell'immagine sulle PR e su `main`. Proposta:
-  bloccanti l'audit npm di produzione (com'è) e la scansione dell'immagine sulle PR con
-  `CRITICAL,HIGH` + `ignore-unfixed`; informativi dependency-check (dipende dall'NVD, che fallisce
-  per cause esterne) e l'audit npm completo.
-- [ ] **4. Soglie.** dependency-check resta a `failBuildOnCVSS` 8 (High alto e Critical) o scende a 7
-  (tutte le High)? Immagine: `CRITICAL,HIGH` con `ignore-unfixed`, come proposto?
-- [ ] **5. Risultati nella scheda *Security* di GitHub.** Caricare il SARIF di Trivy (e del
-  dependency-check) in code scanning? Pro: storico e alert; contro: altri alert da triare a mano
-  accanto a quelli CodeQL e permesso `security-events: write` nei job dell'immagine.
-- [ ] **6. Versione di dependency-check**: 13.0.0 (ultima) se le note di rilascio, da leggere su
-  GitHub, non mostrano rotture, altrimenti 12.2.2. Va bene che la scelta la faccia il coder con la
-  motivazione nella PR?
-- [ ] **7. Override di `tar` 8** in una dipendenza di sviluppo: accettabile se T5 dimostra che il
-  generatore funziona, o si preferisce lasciarlo motivato in §6 senza override?
+- Nessuna. La spec resta in bozza fino all'approvazione dell'utente (U5).
