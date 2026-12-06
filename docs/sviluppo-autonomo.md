@@ -52,7 +52,8 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B3d1 — Prossimi passi | backlog ordinato e procedura di ripresa (questa sezione) | ✅ | `B3d1-prossimi-passi` | #11 (mergiata) |
 | B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | ✅ | `claude/dreamy-hamilton-a5adm7` | #12 (mergiata) |
 | B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | ✅ | `claude/dreamy-hamilton-a5adm7` | #13 (mergiata) |
-| B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | 🔜 in review (verificato solo in CI) | `claude/dreamy-hamilton-a5adm7` | — |
+| B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | ✅ (verificato solo in CI) | `claude/dreamy-hamilton-a5adm7` | #14, #15, #16 (mergiate) |
+| B2d — Verifica delle vulnerabilità | dependency-check backend funzionante, npm audit high/critical, scansione dell'immagine, alert CodeQL e Dependabot | 🔜 in corso | `claude/dreamy-hamilton-a5adm7` | — |
 | B4a — Verifica reale dei deploy | verifica su istanza reale dei due target preparati in B4 (server Oracle A1, cloud Cloud Run + Neon) | 🔒 account | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` | ⬜ | — | — |
 | B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
@@ -70,7 +71,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    `setup-node`, `upload-artifact` alle major correnti in `ci.yml` e `security.yml` (verificare le
    versioni dalle release ufficiali, non a memoria). **Fatto quando:** run verde senza avvisi di
    deprecazione.
-3. ~~**B4 — Deploy costo-zero**~~: in review. Due target con la stessa immagine (server: compose con
+3. ~~**B4 — Deploy costo-zero**~~: ✅ PR #14–#16. Due target con la stessa immagine (server: compose con
    Caddy e Postgres; cloud: Cloud Run + Neon), immagine multi-arch pubblicata su GHCR, entrambi
    **verificati solo in CI** (D9: niente account con carta per ora). La verifica su istanza reale è
    B4a, bloccata dalla decisione dell'utente sull'account (§2.2).
@@ -156,6 +157,9 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
   `npm ci --ignore-scripts` prima di `lint` e `prettier:check`.
 - `git config` predefinito con autore "Claude": va reimpostato (§3.2) prima di committare.
 - `gh` disponibile, ma la PR non si crea comunque (§3.3).
+- Dopo aver ricreato il branch da `origin/main` (`git switch -C … origin/main`) il branch remoto di
+  riferimento è `main`: il push va fatto **sempre** con `git push -u origin <branch>` e l'esito va
+  controllato, non nascosto (in B4 tre push silenziosi erano stati rifiutati).
 - Il push è permesso solo sul branch `claude/…` assegnato alla sessione: si usa quello al posto del
   nome di §3.1 e lo si annota in §2 e nel registro.
 - L'accesso a GitHub dipende dall'app Claude collegata al repository: senza, il push fallisce con
@@ -295,6 +299,7 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-06 | B4 | `claude/dreamy-hamilton-a5adm7` | ✅ mergiata (PR #16, squash) | Chiusura di B4 mergiata su `main` (commit `b1d7d64`): entrambi i target verificati solo in CI, verifica reale in B4a. |
 | 2026-12-05 | B4 | `claude/dreamy-hamilton-a5adm7` | in review | Chiusura di B4 senza deploy reale, su decisione dell'utente (D9: niente carta di credito per Oracle Cloud per ora). La verifica su istanza reale del server (T9, U2–U4, U6–U7) passa a **B4a** insieme a quella del cloud; B4a è 🔒 finché l'utente non decide sull'account. T10: `sicurezza.md` §4 (nota di verifica datata: cosa è verificato in CI, cosa no), §4.1 limite 2 (rate limit dietro proxy risolto in configurazione, limiti su IPv6 e cloud), §6 (TLS, segreti, forward headers); `piattaforma-base.md` §1, §4, §5; `deploy.md` con entrambi i percorsi marcati "verificato solo in CI". Regola aggiunta a §3.3: merge delle PR con "Squash and merge" per avere su `main` commit verificati. |
 | 2026-12-05 | B4 (a) | `claude/dreamy-hamilton-a5adm7` | ✅ README (PR #15) | README mergiato (commit `e6508f4`). Dopo il merge la **pubblicazione su GHCR è riuscita**: `ghcr.io/salvatorevallone/basewebapp:sha-e6508f4` e `:main`, manifest con `linux/amd64` e `linux/arm64` (AC1); il pacchetto risponde senza credenziali, quindi è pubblico (U5). Il 403 del run precedente non si è ripresentato. Prossimo: parte (c), deploy reale del server. |
 | 2026-12-05 | B4 (a) | `claude/dreamy-hamilton-a5adm7` | ✅ mergiata (PR #14) | Mergiata su `main` (commit `480d110`): `ci` verde. **Pubblicazione su GHCR fallita**: `jib:build` riceve 403 `DENIED` sul PUT del manifest di `ghcr.io/salvatorevallone/basewebapp`, con `GITHUB_TOKEN` che ha `packages: write`; causa da verificare sul lato del pacchetto (vedi registro successivo). README aggiornato su richiesta dell'utente: sezione in italiano su cosa la base aggiunge a JHipster, requisiti, avvio rapido, verifica prima di una PR, note su produzione (`app.yml` solo sviluppo, rilascio via immagine) e CI già configurata. |
