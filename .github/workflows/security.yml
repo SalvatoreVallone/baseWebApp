@@ -16,7 +16,9 @@ permissions:
 
 concurrency:
   group: security-${{ github.ref }}
-  cancel-in-progress: true
+  # Sulle PR un push nuovo annulla il run precedente; su main e nella scansione settimanale no,
+  # per non interrompere il primo download del database NVD (decine di minuti).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   frontend-audit:
