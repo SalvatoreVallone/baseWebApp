@@ -7,8 +7,8 @@ name: image
 # - main: pubblicazione multi-arch (amd64 + arm64) su GHCR, solo dopo che `ci` è verde sullo stesso
 #   commit (workflow_run). Il rilascio sulle istanze resta manuale (D4).
 # - Scansione Trivy dell'immagine (B2d, docs/sicurezza.md §5), stessa soglia ovunque
-#   (.github/actions/trivy-image): bloccante sulle PR, informativa dopo la pubblicazione
-#   (image-scan.yml, che gira anche ogni settimana su :main). Il report SARIF va nella scheda Security
+#   (.github/actions/trivy-image): bloccante sulle PR (a fine job, dopo gli scenari), informativa dopo la
+#   pubblicazione (image-scan.yml, che gira anche ogni settimana su :main). Il report SARIF va nella scheda Security
 #   da job separati, gli unici con `security-events: write`: i job che buildano non hanno quel permesso.
 on:
   pull_request:
@@ -58,14 +58,15 @@ jobs:
           -Djib.to.image=${{ env.CI_IMAGE }}
           -Djib.from.platforms=linux/amd64
 
-      - name: Scansione Trivy dell'immagine (bloccante)
-        # CRITICAL/HIGH con fix fanno fallire il job e quindi la PR (D3, D4).
+      - name: Scansione Trivy dell'immagine (bloccante a fine job)
+        # CRITICAL/HIGH con fix fanno fallire il job e quindi la PR (D3, D4), ma solo nel passo finale
+        # "Esito della scansione Trivy": così gli scenari girano comunque e la PR ne mostra l'esito.
         id: trivy
         uses: ./.github/actions/trivy-image
         with:
           image-ref: ${{ env.CI_IMAGE }}
           title: Scansione Trivy dell'immagine della PR
-          blocking: 'true'
+          blocking: 'false'
 
       - name: Report SARIF come artefatto
         # Lo carica nella scheda Security il job pr-trivy-sarif, anche quando la scansione fallisce.
@@ -293,6 +294,21 @@ jobs:
           docker rm -f app-cloud pg-tls > /dev/null 2>&1 || true
           docker network rm cloud-ci > /dev/null 2>&1 || true
           rm -rf pg-tls
+
+      - name: Esito della scansione Trivy
+        # Gate bloccante della scansione (D3, D4), dopo gli scenari. Gira anche se uno scenario è fallito.
+        if: ${{ !cancelled() && steps.trivy.outcome != 'skipped' }}
+        env:
+          OUTCOME: ${{ steps.trivy.outputs.trivy-outcome }}
+          FINDINGS: ${{ steps.trivy.outputs.findings }}
+        run: |
+          [ "$OUTCOME" = failure ] || exit 0
+          if [ "$FINDINGS" = -1 ]; then
+            echo "::error::Scansione Trivy non completata (errore tecnico): vedi il log del passo di scansione"
+          else
+            echo "::error::Trivy: $FINDINGS vulnerabilità CRITICAL/HIGH correggibili nell'immagine, vedi il riepilogo del job"
+          fi
+          exit 1
 
   pr-trivy-sarif:
     name: Risultati Trivy nella scheda Security (PR)

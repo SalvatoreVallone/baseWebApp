@@ -10,9 +10,9 @@ on:
     # ogni lunedì 06:00 UTC: intercetta CVE nuove su dipendenze invariate
     - cron: '0 6 * * 1'
 
+# Permessi minimi: sola lettura per tutti i job; security-events solo nel job codeql.
 permissions:
   contents: read
-  security-events: write # richiesto da CodeQL per pubblicare i risultati
 
 concurrency:
   group: security-${{ github.ref }}
@@ -72,17 +72,26 @@ jobs:
           cache: maven
       - name: Versione e soglia di dependency-check (dal pom.xml)
         id: config
+        # Se fallisce, gli output restano vuoti: i passi seguenti non girano e il Riepilogo segnala
+        # l'errore tecnico.
+        continue-on-error: true
         run: |
-          versione=$(./mvnw -ntp -q help:evaluate -Dexpression=dependency-check-maven.version -DforceStdout)
-          soglia=$(./mvnw -ntp -q help:evaluate -Dexpression=dependency-check-maven.failBuildOnCVSS -DforceStdout)
-          echo "versione=$versione" >> "$GITHUB_OUTPUT"
-          echo "soglia=$soglia" >> "$GITHUB_OUTPUT"
-          echo "dependency-check-maven $versione, failBuildOnCVSS $soglia"
           # DB NVD fuori da ~/.m2: ha una cache dedicata, separata da quella Maven di setup-java (condivisa con
           # ci.yml, che la salva per prima senza DB e quindi non la risalva mai con il DB).
           echo "DC_DATA_DIR=$HOME/.cache/dependency-check-data" >> "$GITHUB_ENV"
+          versione=$(./mvnw -ntp -q help:evaluate -Dexpression=dependency-check-maven.version -DforceStdout)
+          soglia=$(./mvnw -ntp -q help:evaluate -Dexpression=dependency-check-maven.failBuildOnCVSS -DforceStdout)
+          echo "dependency-check-maven $versione, failBuildOnCVSS $soglia"
+          # Proprietà assenti: help:evaluate stampa "null object or invalid expression" ed esce con 0.
+          if ! [[ "$versione" =~ ^[0-9][0-9A-Za-z.-]*$ && "$soglia" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "::error::Versione o soglia di dependency-check non lette dal pom.xml"
+            exit 1
+          fi
+          echo "versione=$versione" >> "$GITHUB_OUTPUT"
+          echo "soglia=$soglia" >> "$GITHUB_OUTPUT"
       - name: Ripristino del DB NVD
-        uses: actions/cache/restore@v6
+        if: steps.config.outputs.versione != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.DC_DATA_DIR }}
           # Chiave per run: ogni run salva il DB aggiornato e il successivo riparte dal più recente.
@@ -91,6 +100,7 @@ jobs:
             dependency-check-data-${{ runner.os }}-${{ steps.config.outputs.versione }}-
       - name: OWASP dependency-check (app)
         id: dc-app
+        if: steps.config.outputs.versione != ''
         continue-on-error: true
         timeout-minutes: 90
         shell: bash # -eo pipefail: l'esito del passo è quello di Maven, non di tee
@@ -101,21 +111,31 @@ jobs:
       - name: OWASP dependency-check (starter AI/ML)
         # Stessa versione e soglia del profilo security del pom.xml; il DB NVD è quello appena aggiornato.
         id: dc-starter
+        if: steps.config.outputs.versione != ''
         continue-on-error: true
         timeout-minutes: 20
         shell: bash # -eo pipefail: l'esito del passo è quello di Maven, non di tee
+        env:
+          DC_VERSION: ${{ steps.config.outputs.versione }}
+          DC_SOGLIA: ${{ steps.config.outputs.soglia }}
         run: >
           ./mvnw -ntp -f starters/ai-ml-integration-starter/pom.xml
-          "org.owasp:dependency-check-maven:${{ steps.config.outputs.versione }}:check"
-          -DfailBuildOnCVSS="${{ steps.config.outputs.soglia }}"
+          "org.owasp:dependency-check-maven:$DC_VERSION:check"
+          -DfailBuildOnCVSS="$DC_SOGLIA"
           -Dformats=HTML,JSON
           -DskipTestScope=true
           -DnvdApiKeyEnvironmentVariable=NVD_API_KEY
           -DdataDirectory="$DC_DATA_DIR"
           2>&1 | tee "$RUNNER_TEMP/dc-starter.log"
       - name: Salvataggio del DB NVD
-        if: ${{ !cancelled() }}
-        uses: actions/cache/save@v6
+        # Solo se il passo dell'app ha prodotto il report (DB aggiornato e utilizzabile) e solo fuori dalle PR:
+        # una cache creata su una PR è visibile solo a quella PR, main non potrebbe riusarla.
+        if: >
+          !cancelled() &&
+          github.event_name != 'pull_request' &&
+          steps.config.outputs.versione != '' &&
+          hashFiles('target/dependency-check-report.json') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.DC_DATA_DIR }}
           key: dependency-check-data-${{ runner.os }}-${{ steps.config.outputs.versione }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -169,6 +189,11 @@ jobs:
           {
             echo "## OWASP dependency-check $VERSIONE"
             echo
+            if [ -z "$VERSIONE" ]; then
+              echo >&3 "::warning title=dependency-check::Errore tecnico: versione di dependency-check non letta dal pom"
+              echo "**Errore tecnico**: versione di dependency-check non letta dal pom (vedi il log del passo di configurazione). Non è un esito sulle vulnerabilità."
+              exit 0
+            fi
             if [ -z "$NVD_API_KEY" ]; then
               echo >&3 "::warning title=dependency-check::Eseguito senza chiave NVD (segreto NVD_API_KEY assente): aggiornamento del DB lento e soggetto a rate limit"
               echo "> **Avviso:** eseguito senza chiave NVD (segreto \`NVD_API_KEY\` assente): aggiornamento del DB lento e soggetto a rate limit."
@@ -191,6 +216,10 @@ jobs:
   codeql:
     name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write # richiesto da CodeQL per pubblicare i risultati
     strategy:
       fail-fast: false
       matrix:

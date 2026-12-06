@@ -248,4 +248,4 @@ Nessuna chiave: lo step non tocca l'interfaccia. Nessun task per l'agente `etich
 
 ## Domande aperte
 
-- Nessuna. La spec resta in bozza fino all'approvazione dell'utente (U5).
+- Nessuna.
