@@ -1,0 +1,120 @@
+name: Scansione Trivy dell'immagine
+description: >
+  Scansione delle vulnerabilità di un'immagine con Trivy, con la soglia unica del progetto (B2d, D4):
+  severità CRITICAL e HIGH, solo vulnerabilità con fix (ignore-unfixed). Scrive nel riepilogo del job
+  il conteggio per severità (anche se zero) e la tabella dei risultati, produce il report SARIF e, se
+  `blocking` è `true`, fa fallire il job quando Trivy esce con codice diverso da 0. Usata da image.yml
+  (PR e dopo la pubblicazione) e da image-scan.yml (settimanale): un solo punto in cui cambiare la soglia.
+  Vedi docs/sicurezza.md §5.
+
+inputs:
+  image-ref:
+    description: Immagine da scansionare (locale nel daemon Docker o nel registry)
+    required: true
+  title:
+    description: Titolo della sezione nel riepilogo del job
+    required: true
+  blocking:
+    description: '`true`: il job fallisce con CRITICAL/HIGH correggibili o errore di Trivy; `false`: solo avviso'
+    required: false
+    default: 'true'
+
+outputs:
+  trivy-outcome:
+    description: Esito del comando Trivy (`success` se esce con 0, `failure` altrimenti)
+    value: ${{ steps.trivy.outcome }}
+  findings:
+    description: Numero di vulnerabilità CRITICAL e HIGH correggibili (-1 se il report manca)
+    value: ${{ steps.summary.outputs.findings }}
+  sarif:
+    description: Percorso del report SARIF (vuoto se il report non è stato prodotto)
+    value: ${{ steps.summary.outputs.sarif }}
+
+runs:
+  using: composite
+  steps:
+    - name: Trivy (CRITICAL, HIGH con fix)
+      id: trivy
+      # Esce con 1 se trova vulnerabilità oltre la soglia (o per un errore tecnico): l'esito si legge nei
+      # passi successivi, che scrivono il riepilogo prima di decidere se fermare il job.
+      continue-on-error: true
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      with:
+        image-ref: ${{ inputs.image-ref }}
+        scanners: vuln
+        severity: CRITICAL,HIGH
+        ignore-unfixed: true
+        exit-code: '1'
+        format: json
+        output: ${{ runner.temp }}/trivy-image.json
+        timeout: 15m
+
+    - name: Riepilogo e SARIF
+      id: summary
+      shell: bash
+      env:
+        REPORT: ${{ runner.temp }}/trivy-image.json
+        SARIF: ${{ runner.temp }}/trivy-image.sarif
+        IMAGE_REF: ${{ inputs.image-ref }}
+        TITLE: ${{ inputs.title }}
+        OUTCOME: ${{ steps.trivy.outcome }}
+      run: |
+        if ! jq -e . "$REPORT" > /dev/null 2>&1; then
+          echo "findings=-1" >> "$GITHUB_OUTPUT"
+          echo "sarif=" >> "$GITHUB_OUTPUT"
+          echo "::error::Trivy non ha prodotto il report: errore tecnico, vedi il log del passo precedente"
+          {
+            echo "## $TITLE"
+            echo
+            echo "- Immagine: \`$IMAGE_REF\`"
+            echo "- **Scansione non completata** (errore tecnico di Trivy): vedi il log del job"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+        fi
+        critical="$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL")] | length' "$REPORT")"
+        high="$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity == "HIGH")] | length' "$REPORT")"
+        findings=$((critical + high))
+        echo "findings=$findings" >> "$GITHUB_OUTPUT"
+        {
+          echo "## $TITLE"
+          echo
+          echo "- Immagine: \`$IMAGE_REF\`"
+          echo "- Soglia: CRITICAL, HIGH; solo vulnerabilità con fix (ignore-unfixed)"
+          echo "- Exit code di Trivy: $([ "$OUTCOME" = success ] && echo 0 || echo 'diverso da 0')"
+          echo
+          echo "| Severità | Vulnerabilità |"
+          echo "|----------|---------------|"
+          echo "| CRITICAL | $critical |"
+          echo "| HIGH | $high |"
+          if [ "$findings" -gt 0 ]; then
+            echo
+            echo "| Severità | Id | Pacchetto | Installata | Corretta in | Target |"
+            echo "|----------|----|-----------|------------|-------------|--------|"
+            jq -r '[.Results[]? as $r | $r.Vulnerabilities[]? | [.Severity, .VulnerabilityID, .PkgName, .InstalledVersion, .FixedVersion, $r.Target]]
+              | sort_by(if .[0] == "CRITICAL" then 0 else 1 end, .[2], .[1]) | .[:100][]
+              | map(tostring | gsub("\\|"; "/")) | "| " + join(" | ") + " |"' "$REPORT"
+            [ "$findings" -le 100 ] || echo "| … | altre $((findings - 100)) righe nel report SARIF | | | | |"
+          fi
+        } >> "$GITHUB_STEP_SUMMARY"
+        # Stesso insieme di risultati (già filtrato per soglia) in formato SARIF, per la scheda Security.
+        if trivy convert --format sarif --output "$SARIF" "$REPORT"; then
+          echo "sarif=$SARIF" >> "$GITHUB_OUTPUT"
+        else
+          echo "sarif=" >> "$GITHUB_OUTPUT"
+          echo "::warning::Conversione in SARIF non riuscita: resta il riepilogo del job"
+        fi
+
+    - name: Esito della soglia
+      shell: bash
+      env:
+        OUTCOME: ${{ steps.trivy.outcome }}
+        BLOCKING: ${{ inputs.blocking }}
+        FINDINGS: ${{ steps.summary.outputs.findings }}
+      run: |
+        [ "$OUTCOME" = success ] && exit 0
+        message="Trivy: $FINDINGS vulnerabilità CRITICAL/HIGH correggibili (-1 = errore tecnico), vedi il riepilogo del job"
+        if [ "$BLOCKING" = true ]; then
+          echo "::error::$message"
+          exit 1
+        fi
+        echo "::warning::$message (scansione informativa)"
