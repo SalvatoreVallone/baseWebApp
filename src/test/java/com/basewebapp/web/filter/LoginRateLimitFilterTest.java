@@ -176,7 +176,8 @@ class LoginRateLimitFilterTest {
 
         @Override
         public void doFilter(jakarta.servlet.ServletRequest request, jakarta.servlet.ServletResponse response)
-            throws IOException, ServletException {
+            throws IOException, ServletException
+        {
             invoked = true;
             ((MockHttpServletResponse) response).setStatus(status.value());
         }

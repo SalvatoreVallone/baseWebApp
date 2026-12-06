@@ -50,7 +50,8 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
-        throws ServletException, IOException {
+        throws ServletException, IOException
+    {
         String protectedPath = protectedPath(request).orElse(null);
         if (protectedPath == null) {
             filterChain.doFilter(request, response);
