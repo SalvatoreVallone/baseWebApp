@@ -53,7 +53,9 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | ✅ | `claude/dreamy-hamilton-a5adm7` | #12 (mergiata) |
 | B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | ✅ | `claude/dreamy-hamilton-a5adm7` | #13 (mergiata) |
 | B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | ✅ (verificato solo in CI) | `claude/dreamy-hamilton-a5adm7` | #14, #15, #16 (mergiate) |
-| B2d — Verifica delle vulnerabilità | dependency-check backend funzionante, npm audit high/critical, scansione dell'immagine, alert CodeQL e Dependabot | 🔜 in review | `claude/dreamy-hamilton-a5adm7` | #17 |
+| B2d — Verifica delle vulnerabilità | dependency-check backend funzionante, npm audit high/critical, scansione dell'immagine, alert CodeQL e Dependabot | ✅ | `claude/dreamy-hamilton-a5adm7` | #17 (mergiata) |
+| B2d1 — Dependabot e JHipster | Spring Boot, JHipster e generatore solo in patch da Dependabot; minor e major con un aggiornamento di JHipster | 🔜 in review | `claude/dreamy-hamilton-a5adm7` | — |
+| B6 — Aggiornamento a JHipster 9.5 | JHipster 9.5 con Spring Boot 4.2: rigenerazione, conflitti, verifica; chiude lo scostamento di patch di B2d | ⬜ | — | — |
 | B4a — Verifica reale dei deploy | verifica su istanza reale dei due target preparati in B4 (server Oracle A1, cloud Cloud Run + Neon) | 🔒 account | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` | ⬜ | — | — |
 | B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
@@ -104,6 +106,9 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 8. **B5 — Archetype/create-app**: ricetta per avviare un consumer (JDL iniziale, dipendenza dallo
    starter, copia della `.claude` con l'indice adattato). Da fare subito prima di avviare l'app di
    esperimento, **quando l'utente dà il via**: è lui a decidere quando e come iniziarla.
+9. **B6 — Aggiornamento a JHipster 9.5** (dall'`analista`): Spring Boot 4.2 e generatore 9.5
+   insieme, con rigenerazione e verifica completa. Dependabot non propone queste minor (B2d1), quindi
+   va pianificato a mano; riporta il parent di Spring Boot sulla versione di JHipster.
 
 ### 2.2 Decisioni aperte (spettano all'utente)
 
@@ -302,6 +307,8 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-06 | B2d1 | `claude/dreamy-hamilton-a5adm7` | in review | `dependabot.yml`: per `org.springframework.boot:*`, `tech.jhipster:*` (app e starter) e `generator-jhipster` solo patch; minor e major con un aggiornamento di JHipster (nuovo step **B6**, JHipster 9.5 con Spring Boot 4.2). Nata dalla PR #18 di Dependabot (starter 4.1.1 → 4.2.0), da chiudere senza merge. |
+| 2026-12-06 | B2d | `claude/dreamy-hamilton-a5adm7` | ✅ mergiata (PR #17, squash) | Mergiata su `main` (commit `962b605`): `ci` e `security` verdi, immagine `sha-962b605` pubblicata e scansionata da `publish-scan` (Trivy 0, AC9). Dependabot attivo al primo giro (run `maven` dell'app fallito per un 429 di Maven Central). Chiave NVD in attivazione (U1). |
 | 2026-12-06 | B2d | `claude/dreamy-hamilton-a5adm7` | in review (PR #17) | Spec `specs/B2d-vulnerabilita/` approvata con D1–D7. **dependency-check** 12.2.2 (versione e soglia CVSS 7 lette dal pom), cache del DB NVD dedicata e salvata solo fuori dalle PR, chiave `NVD_API_KEY` opzionale, riepilogo con esito tecnico distinto, permessi minimi in `security.yml` (solo CodeQL scrive nella scheda Security). **Trivy** sull'immagine con un'azione composita unica (`CRITICAL,HIGH`, `ignore-unfixed`): bloccante sulle PR con esito a fine job, informativo dopo la pubblicazione (`publish-scan`, solo amd64) e ogni lunedì (`image-scan.yml`); SARIF caricato nella scheda Security. Prova della soglia in CI su `eclipse-temurin` 21.0.1: exit 1, 8 HIGH (job temporaneo rimosso). **Trovato al primo run:** 14 vulnerabilità nell'immagine (4 CRITICAL Tomcat 11.0.24, 10 HIGH Jackson 2.21.5 e 3.1.5), corrette su decisione dell'utente portando Spring Boot da 4.1.1 a 4.1.3 (solo patch, scostamento da JHipster 9.4): Trivy 0, `verify` verde (120 IT). npm: cross-spawn 7.1.2, audit completo 38 → 37, produzione 0; override di tar 8 scartato (rompe i blueprint), motivazioni in `sicurezza.md` §6. jib 3.5.3, commons-text 1.15.0, Dependabot (maven, npm, github-actions). Primo run dell'immagine rosso per un 429 di Maven Central, rilanciato. dependency-check senza chiave NVD: errore tecnico (429 di NVD) su app e starter, numeri dopo U1. Revisione: approvata, 2 punti importanti (cache, permessi) corretti, minori corretti o documentati. Restano all'utente: U1 chiave NVD, U2 alert Dependabot, U3 chiusura dei 15 alert CodeQL, U4. |
 | 2026-12-06 | B4 | `claude/dreamy-hamilton-a5adm7` | ✅ mergiata (PR #16, squash) | Chiusura di B4 mergiata su `main` (commit `b1d7d64`): entrambi i target verificati solo in CI, verifica reale in B4a. |
 | 2026-12-05 | B4 | `claude/dreamy-hamilton-a5adm7` | in review | Chiusura di B4 senza deploy reale, su decisione dell'utente (D9: niente carta di credito per Oracle Cloud per ora). La verifica su istanza reale del server (T9, U2–U4, U6–U7) passa a **B4a** insieme a quella del cloud; B4a è 🔒 finché l'utente non decide sull'account. T10: `sicurezza.md` §4 (nota di verifica datata: cosa è verificato in CI, cosa no), §4.1 limite 2 (rate limit dietro proxy risolto in configurazione, limiti su IPv6 e cloud), §6 (TLS, segreti, forward headers); `piattaforma-base.md` §1, §4, §5; `deploy.md` con entrambi i percorsi marcati "verificato solo in CI". Regola aggiunta a §3.3: merge delle PR con "Squash and merge" per avere su `main` commit verificati. |

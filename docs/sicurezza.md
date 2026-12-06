@@ -291,7 +291,10 @@ integrazione (che richiedono Docker) non girando né in locale né in CI non ver
 Dependabot ([`.github/dependabot.yml`](../.github/dependabot.yml)) propone gli aggiornamenti ogni
 lunedì per `maven` (app e starter), `npm` e `github-actions`, comprese le azioni composite in
 `.github/actions/`: un'unica PR per ecosistema con minor e patch, le major in PR singole, con un
-limite di PR aperte per ecosistema.
+limite di PR aperte per ecosistema. **Eccezione (B2d1):** per Spring Boot (`org.springframework.boot:*`),
+JHipster (`tech.jhipster:*`) e `generator-jhipster` Dependabot propone solo le patch. Le minor e le
+major si fanno insieme, con un aggiornamento di JHipster (step dedicato), perché ogni versione di
+JHipster è allineata a una versione di Spring Boot (9.4 → 4.1.x, 9.5 → 4.2.x).
 
 ---
 
@@ -338,7 +341,7 @@ messaggio invece di essere lasciate con un dismiss.
   residue dell'`npm audit` completo (§5): tutte in dipendenze di **sviluppo** che servono solo a
   eseguire il generatore JHipster, assenti dal bundle del frontend e dall'immagine Docker
   (`npm audit --omit=dev` → 0). Mitigazione comune: eseguire `jhipster` solo su repository e
-  blueprint fidati; rivalutare a ogni release del generatore (Dependabot la propone).
+  blueprint fidati; rivalutare a ogni aggiornamento di JHipster (Dependabot propone solo le patch del generatore, §5.1).
   - **`simple-git` 3.36.0 e `@simple-git/argv-parser`** (Critical, command execution, simple-git
     ≤ 4.0.1): `generator-jhipster` fissa la versione in modo esatto, e anche la 9.5.0 tiene il pin a
     `3.36.0` (`npm view generator-jhipster@9.5.0 dependencies`). L'unico "fix" di `npm audit` è il

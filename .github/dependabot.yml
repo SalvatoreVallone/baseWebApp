@@ -15,6 +15,12 @@ updates:
     groups:
       maven-minor-patch:
         update-types: [minor, patch]
+    # Spring Boot e JHipster si aggiornano insieme, con un aggiornamento di JHipster (B2d1): qui solo patch.
+    ignore:
+      - dependency-name: 'org.springframework.boot:*'
+        update-types: [version-update:semver-minor, version-update:semver-major]
+      - dependency-name: 'tech.jhipster:*'
+        update-types: [version-update:semver-minor, version-update:semver-major]
 
   - package-ecosystem: maven
     directory: /starters/ai-ml-integration-starter
@@ -27,6 +33,12 @@ updates:
     groups:
       starter-maven-minor-patch:
         update-types: [minor, patch]
+    # Spring Boot e JHipster si aggiornano insieme, con un aggiornamento di JHipster (B2d1): qui solo patch.
+    ignore:
+      - dependency-name: 'org.springframework.boot:*'
+        update-types: [version-update:semver-minor, version-update:semver-major]
+      - dependency-name: 'tech.jhipster:*'
+        update-types: [version-update:semver-minor, version-update:semver-major]
 
   - package-ecosystem: npm
     directory: /
@@ -39,6 +51,10 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+    # Il generatore segue la versione di JHipster del backend (B2d1): qui solo patch.
+    ignore:
+      - dependency-name: generator-jhipster
+        update-types: [version-update:semver-minor, version-update:semver-major]
 
   - package-ecosystem: github-actions
     # Anche le azioni composite locali (.github/actions), che fissano Trivy per SHA.
