@@ -53,7 +53,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B3e — Etichette i18n | chiavi e testi italiani mancanti; collaudo del flusso SDD | ✅ | `claude/dreamy-hamilton-a5adm7` | #12 (mergiata) |
 | B3f — Action CI aggiornate | action deprecate (Node 20, `setup-java` v4) | ✅ | `claude/dreamy-hamilton-a5adm7` | #13 (mergiata) |
 | B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | ✅ (verificato solo in CI) | `claude/dreamy-hamilton-a5adm7` | #14, #15, #16 (mergiate) |
-| B2d — Verifica delle vulnerabilità | dependency-check backend funzionante, npm audit high/critical, scansione dell'immagine, alert CodeQL e Dependabot | 🔜 in corso | `claude/dreamy-hamilton-a5adm7` | — |
+| B2d — Verifica delle vulnerabilità | dependency-check backend funzionante, npm audit high/critical, scansione dell'immagine, alert CodeQL e Dependabot | 🔜 in review | `claude/dreamy-hamilton-a5adm7` | #17 |
 | B4a — Verifica reale dei deploy | verifica su istanza reale dei due target preparati in B4 (server Oracle A1, cloud Cloud Run + Neon) | 🔒 account | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` | ⬜ | — | — |
 | B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
@@ -242,7 +242,10 @@ Uno step è "done" e pronto per la PR solo quando **tutte** queste condizioni va
       - ogni nuovo endpoint ha un access control esplicito (matcher o `@PreAuthorize`); default = autenticato;
       - nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente; output API in JSON;
       - nessun segreto committato (chiavi, password, token) — usare env/`application-secret`;
-      - `./npmw audit` e la scansione dipendenze backend senza vulnerabilità **High/Critical** nuove;
+      - `npm audit --omit=dev --audit-level=high` senza vulnerabilità **High/Critical** e, nel run
+        della PR, la scansione Trivy dell'immagine senza CRITICAL/HIGH con fix (entrambi bloccanti);
+        `npm audit` completo e dependency-check (informativi, comandi in `docs/sicurezza.md` §5)
+        senza High/Critical **nuove** rispetto a quelle accettate in `docs/sicurezza.md` §6;
       - se si introduce auth via cookie, il **CSRF va riattivato** (ora disabilitato perché JWT in header).
 - [ ] Documentazione aggiornata: questo file (§2 stato + §6 registro) e, se serve, `README.md` e/o un
       log di implementazione della fase in `docs/`.
@@ -299,6 +302,7 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-06 | B2d | `claude/dreamy-hamilton-a5adm7` | in review (PR #17) | Spec `specs/B2d-vulnerabilita/` approvata con D1–D7. **dependency-check** 12.2.2 (versione e soglia CVSS 7 lette dal pom), cache del DB NVD dedicata e salvata solo fuori dalle PR, chiave `NVD_API_KEY` opzionale, riepilogo con esito tecnico distinto, permessi minimi in `security.yml` (solo CodeQL scrive nella scheda Security). **Trivy** sull'immagine con un'azione composita unica (`CRITICAL,HIGH`, `ignore-unfixed`): bloccante sulle PR con esito a fine job, informativo dopo la pubblicazione (`publish-scan`, solo amd64) e ogni lunedì (`image-scan.yml`); SARIF caricato nella scheda Security. Prova della soglia in CI su `eclipse-temurin` 21.0.1: exit 1, 8 HIGH (job temporaneo rimosso). **Trovato al primo run:** 14 vulnerabilità nell'immagine (4 CRITICAL Tomcat 11.0.24, 10 HIGH Jackson 2.21.5 e 3.1.5), corrette su decisione dell'utente portando Spring Boot da 4.1.1 a 4.1.3 (solo patch, scostamento da JHipster 9.4): Trivy 0, `verify` verde (120 IT). npm: cross-spawn 7.1.2, audit completo 38 → 37, produzione 0; override di tar 8 scartato (rompe i blueprint), motivazioni in `sicurezza.md` §6. jib 3.5.3, commons-text 1.15.0, Dependabot (maven, npm, github-actions). Primo run dell'immagine rosso per un 429 di Maven Central, rilanciato. Revisione: approvata, 2 punti importanti (cache, permessi) corretti, minori corretti o documentati. Restano all'utente: U1 chiave NVD, U2 alert Dependabot, U3 chiusura dei 15 alert CodeQL, U4. |
 | 2026-12-06 | B4 | `claude/dreamy-hamilton-a5adm7` | ✅ mergiata (PR #16, squash) | Chiusura di B4 mergiata su `main` (commit `b1d7d64`): entrambi i target verificati solo in CI, verifica reale in B4a. |
 | 2026-12-05 | B4 | `claude/dreamy-hamilton-a5adm7` | in review | Chiusura di B4 senza deploy reale, su decisione dell'utente (D9: niente carta di credito per Oracle Cloud per ora). La verifica su istanza reale del server (T9, U2–U4, U6–U7) passa a **B4a** insieme a quella del cloud; B4a è 🔒 finché l'utente non decide sull'account. T10: `sicurezza.md` §4 (nota di verifica datata: cosa è verificato in CI, cosa no), §4.1 limite 2 (rate limit dietro proxy risolto in configurazione, limiti su IPv6 e cloud), §6 (TLS, segreti, forward headers); `piattaforma-base.md` §1, §4, §5; `deploy.md` con entrambi i percorsi marcati "verificato solo in CI". Regola aggiunta a §3.3: merge delle PR con "Squash and merge" per avere su `main` commit verificati. |
 | 2026-12-05 | B4 (a) | `claude/dreamy-hamilton-a5adm7` | ✅ README (PR #15) | README mergiato (commit `e6508f4`). Dopo il merge la **pubblicazione su GHCR è riuscita**: `ghcr.io/salvatorevallone/basewebapp:sha-e6508f4` e `:main`, manifest con `linux/amd64` e `linux/arm64` (AC1); il pacchetto risponde senza credenziali, quindi è pubblico (U5). Il 403 del run precedente non si è ripresentato. Prossimo: parte (c), deploy reale del server. |

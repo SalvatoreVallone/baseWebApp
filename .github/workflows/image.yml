@@ -347,38 +347,6 @@ jobs:
         run: |
           echo "::warning::SARIF di Trivy non caricato nella scheda Security: resta il riepilogo del job pr-scenarios"
 
-  trivy-threshold:
-    # TEMPORANEO (B2d, T7): prova in CI che la soglia non è vuota. Scansiona con la stessa azione e la
-    # stessa soglia di pr-scenarios un'immagine nota vulnerabile (eclipse-temurin 21.0.1 su Ubuntu
-    # jammy, gennaio 2024, fissata per digest) e verifica che Trivy esca con codice diverso da 0 e
-    # trovi vulnerabilità. Il job è verde quando la soglia funziona, quindi non rende rossa la PR per
-    # le vulnerabilità dell'immagine di prova. Da rimuovere dopo aver riportato l'esito nella PR.
-    name: Prova della soglia Trivy (temporanea, T7)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Scansione dell'immagine nota vulnerabile
-        id: trivy
-        uses: ./.github/actions/trivy-image
-        with:
-          image-ref: eclipse-temurin:21.0.1_12-jre-jammy@sha256:6b234f2165f7836771a0377ac62efa94da4c6234f9fbda1980ebb5a5b7191f89
-          title: Prova della soglia Trivy (immagine nota vulnerabile)
-          blocking: 'false'
-      - name: La soglia deve fermare l'immagine
-        env:
-          OUTCOME: ${{ steps.trivy.outputs.trivy-outcome }}
-          FINDINGS: ${{ steps.trivy.outputs.findings }}
-        run: |
-          echo "Esito di Trivy: $OUTCOME, vulnerabilità CRITICAL/HIGH correggibili: $FINDINGS"
-          [ "$OUTCOME" = failure ] && [ "$FINDINGS" -gt 0 ] || {
-            echo "::error::La soglia non ferma un'immagine nota vulnerabile (esito $OUTCOME, $FINDINGS risultati)"; exit 1
-          }
-          echo "- Prova superata: exit code di Trivy diverso da 0 con $FINDINGS vulnerabilità" >> "$GITHUB_STEP_SUMMARY"
-
   publish:
     name: Pubblicazione su GHCR (multi-arch)
     # Solo dopo un run di `ci` verde su un push a main di questo repository (non da fork né da PR).
