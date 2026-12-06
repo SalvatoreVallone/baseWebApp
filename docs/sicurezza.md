@@ -237,6 +237,31 @@ fissata per digest e scansionata con la stessa azione, fa uscire Trivy con codic
 0 CRITICAL** (run 47641225953 e 47642010771 di `image.yml`, job "Prova della soglia Trivy"): la soglia
 non è vuota.
 
+**Release dello starter su Maven Central (B4b).** Un artefatto pubblicato su Central è pubblico e
+**immutabile**, quindi la pubblicazione ha una barriera propria
+([`starter-release.yml`](../.github/workflows/starter-release.yml), procedura nel
+[README dello starter](../starters/ai-ml-integration-starter/README.md), §*Build, release e publishing*):
+
+- gli artefatti (pom, jar, sources, javadoc) sono **firmati con GPG** con una chiave dedicata
+  dell'utente, RSA 4096 con passphrase e scadenza, pubblicata su keys.openpgp.org; il certificato di
+  revoca resta offline;
+- i quattro segreti (`CENTRAL_TOKEN_USERNAME`, `CENTRAL_TOKEN_PASSWORD`, `GPG_PRIVATE_KEY`,
+  `GPG_PASSPHRASE`) esistono **solo** nell'environment `maven-central`, raggiungibile solo dai tag
+  `starter-v*` e con l'utente come **revisore obbligatorio**. Arrivano ai comandi solo tramite `env:`
+  o gli input di `setup-java`: mai sulla riga di comando, mai in un `echo`, mai con `-X`, `--debug` o
+  `set -x`;
+- i controlli (`release-check.sh`: tag uguale alla versione del pom, SemVer di release, commit su
+  `main`, versione non ancora su Central) girano in un job senza segreti prima dell'approvazione, e di
+  nuovo subito prima della firma;
+- un ruleset sui tag `starter-v*` riserva la creazione agli amministratori e vieta spostamenti e
+  cancellazioni; il workflow non ha trigger `pull_request`, ha `permissions: {}` in testa e
+  `contents: read` nei job, e le azioni sono fissate per SHA;
+- il job della PR (*Starter AI/ML (prova della release)* in `ci.yml`) prova firma e bundle con una
+  chiave **effimera**, senza segreti e senza caricare nulla;
+- il pom pubblicato non contiene email (solo nome e profilo GitHub dello sviluppatore) né metadati
+  ereditati da Spring Boot. Rotazione di chiave e token dopo una scadenza o un'esposizione: README
+  dello starter, §*Rotazione di chiave e token*.
+
 **Numeri misurati in B2d (2026-12-06)**
 
 | Scansione | Prima | Dopo |

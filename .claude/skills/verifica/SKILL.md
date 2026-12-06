@@ -20,7 +20,8 @@ Riassume la Definition of Done di `docs/sviluppo-autonomo.md` §4 in comandi ese
 | Frontend | `npm run webapp:build:prod` | Build di produzione |
 | Formattazione | `npm run prettier:check` | Copre `src/**` e i `*.md` di radice, **non** `docs/` né `.claude/`: lì i Markdown sono scritti a mano, e il JS/TS lo controlla `npm run lint` |
 | i18n | `node .claude/skills/etichette-i18n/controlla-i18n.mjs` | Chiavi mancanti in una lingua, disparità, chiavi dinamiche |
-| Starter | `./mvnw -ntp -f starters/ai-ml-integration-starter/pom.xml verify` | Test dello starter |
+| Starter | `./mvnw -ntp -f starters/ai-ml-integration-starter/pom.xml verify` | Test dello starter, jar dei sorgenti e del javadoc (doclint attivo) |
+| Starter, release (pom, profilo `release`, script o workflow di release toccati) | `bash starters/ai-ml-integration-starter/release-dry-run.sh <dir>` poi `bash starters/consumer-check/consumer-check.sh <versione> <dir>`; shellcheck dei tre script (`release-check.sh`, `release-dry-run.sh`, `consumer-check.sh`) | Come il job `Starter AI/ML (prova della release)` di `ci.yml`: bundle firmato con chiave effimera e non caricato, metadati del pom pubblicato, consumer con `.m2` vuoto. Serve `gpg`. La pubblicazione vera si verifica solo dopo il merge, dal tag (README dello starter, `Procedura di una release`) |
 
 Node: sulla macchina locale non è nel PATH di default (`export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use --lts`);
 nella sessione cloud Node 22 è già nel PATH e `node_modules` si installa con `npm ci --ignore-scripts`.
@@ -36,7 +37,8 @@ Gli IT con Testcontainers (`*IT` con `@IntegrationTest`) richiedono Docker.
   installati (shellcheck, actionlint) si usano dalle loro immagini (`koalaman/shellcheck:stable`,
   `rhysd/actionlint`).
 - **Solo in CI, ovunque:** run sul runner di GitHub, scansione Trivy dell'immagine della PR (in locale
-  serve Trivy installato, vedi `docs/sicurezza.md` §5), pubblicazione dell'immagine su GHCR (dopo il merge).
+  serve Trivy installato, vedi `docs/sicurezza.md` §5), pubblicazione dell'immagine su GHCR (dopo il merge),
+  pubblicazione dello starter su Maven Central (dopo il merge, dal tag `starter-vX.Y.Z`).
 
 ## Gate di sicurezza (da `docs/sicurezza.md` §8, più le lezioni degli step)
 

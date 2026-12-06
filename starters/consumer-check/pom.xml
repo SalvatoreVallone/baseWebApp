@@ -11,6 +11,8 @@
         dichiara `<repositories>`. La versione dello starter si passa con `-Dstarter.version=...`.
         - CI delle PR (ci.yml): lo starter arriva da un repository su file, il resto da Central;
         - dopo la release (starter-release.yml): tutto da Maven Central, senza settings.xml.
+        Il parent segue quello dello starter (stessa versione di Spring Boot): Dependabot non copre
+        questa cartella, quindi va allineato a mano quando cambia il parent dello starter.
     -->
     <parent>
         <groupId>org.springframework.boot</groupId>
