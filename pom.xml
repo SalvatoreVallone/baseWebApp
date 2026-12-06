@@ -37,14 +37,14 @@
         <m2e.apt.activation>jdt_apt</m2e.apt.activation>
         <run.addResources>false</run.addResources>
         <spring-boot.version>${project.parent.version}</spring-boot.version>
-        <archunit-junit5.version>1.5.0</archunit-junit5.version>
-        <checkstyle.version>14.1.0</checkstyle.version>
+        <archunit-junit5.version>1.5.1</archunit-junit5.version>
+        <checkstyle.version>14.5.0</checkstyle.version>
         <checksum-maven-plugin.version>1.11</checksum-maven-plugin.version>
         <commons-text.version>1.15.0</commons-text.version>
         <dependency-check-maven.failBuildOnCVSS>7</dependency-check-maven.failBuildOnCVSS>
-        <dependency-check-maven.version>12.2.2</dependency-check-maven.version>
+        <dependency-check-maven.version>13.0.0</dependency-check-maven.version>
         <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
-        <jacoco-maven-plugin.version>0.8.15</jacoco-maven-plugin.version>
+        <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <jhipster-framework.version>9.4.0</jhipster-framework.version>
         <jib-maven-plugin.image>eclipse-temurin:25-jre-noble</jib-maven-plugin.image>
         <jib-maven-plugin.version>3.5.3</jib-maven-plugin.version>
@@ -62,12 +62,12 @@
         <profile.no-liquibase/>
         <profile.test/>
         <profile.tls/>
-        <properties-maven-plugin.version>1.3.1</properties-maven-plugin.version>
+        <properties-maven-plugin.version>1.4.0</properties-maven-plugin.version>
         <resource.delimiter>@</resource.delimiter>
-        <sonar-maven-plugin.version>5.8.0.7211</sonar-maven-plugin.version>
-        <spotless-maven-plugin.version>3.10.2</spotless-maven-plugin.version>
+        <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
+        <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
         <spring.profiles.active>dev</spring.profiles.active>
-        <springdoc-openapi-starter-webmvc-api.version>3.1.1</springdoc-openapi-starter-webmvc-api.version>
+        <springdoc-openapi-starter-webmvc-api.version>3.2.1</springdoc-openapi-starter-webmvc-api.version>
     </properties>
 
     <dependencyManagement>
