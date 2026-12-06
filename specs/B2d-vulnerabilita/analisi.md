@@ -1,6 +1,6 @@
 # B2d — Verifica delle vulnerabilità
 
-**Stato:** bozza · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-06
+**Stato:** approvata · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-06
 
 ## Contesto e obiettivo
 
