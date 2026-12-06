@@ -35,7 +35,8 @@ Gli IT con Testcontainers (`*IT` con `@IntegrationTest`) richiedono Docker.
   `docker info`); dopo, `verify` completo, compose e smoke test girano in locale. Strumenti non
   installati (shellcheck, actionlint) si usano dalle loro immagini (`koalaman/shellcheck:stable`,
   `rhysd/actionlint`).
-- **Solo in CI, ovunque:** run sul runner di GitHub, pubblicazione dell'immagine su GHCR (dopo il merge).
+- **Solo in CI, ovunque:** run sul runner di GitHub, scansione Trivy dell'immagine della PR (in locale
+  serve Trivy installato, vedi `docs/sicurezza.md` §5), pubblicazione dell'immagine su GHCR (dopo il merge).
 
 ## Gate di sicurezza (da `docs/sicurezza.md` §8, più le lezioni degli step)
 
@@ -47,6 +48,9 @@ Gli IT con Testcontainers (`*IT` con `@IntegrationTest`) richiedono Docker.
 - [ ] Se si introduce autenticazione via cookie, CSRF riattivato.
 - [ ] Dati sensibili: isolamento per utente verificato da test.
 - [ ] Dipendenze nuove: nessuna vulnerabilità High/Critical (`npm audit --omit=dev --audit-level=high`).
+- [ ] Dipendenze Maven o immagine toccate: nel run della PR la scansione Trivy dell'immagine è verde
+      (bloccante su CRITICAL/HIGH con fix) e il riepilogo di dependency-check non mostra High/Critical
+      nuove (informativo). Comandi locali in `docs/sicurezza.md` §5.
 
 ## Formato del rapporto di verifica
 

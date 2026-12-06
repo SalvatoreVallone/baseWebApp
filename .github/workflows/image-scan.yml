@@ -1,0 +1,90 @@
+name: image-scan
+
+# Scansione Trivy dell'immagine pubblicata su GHCR (B2d, docs/sicurezza.md §5). Informativa (D3):
+# segnala nel riepilogo e nella scheda Security le CVE nuove, senza bloccare nulla.
+# - schedule: ogni settimana su `:main`, per le CVE nuove su un'immagine invariata (stessa cron di
+#   security.yml);
+# - workflow_dispatch: esecuzione manuale, su `:main` o su un altro tag;
+# - workflow_call: da image.yml, subito dopo la pubblicazione, su `sha-<7>`.
+# Stessa soglia della scansione bloccante delle PR: .github/actions/trivy-image.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag dell'immagine da scansionare
+        required: false
+        default: main
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag dell'immagine da scansionare
+        required: true
+        type: string
+      sha:
+        description: Commit dell'immagine, a cui associare i risultati nella scheda Security
+        required: false
+        type: string
+        default: ''
+
+permissions: {}
+
+jobs:
+  scan:
+    name: Trivy su GHCR
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # caricamento SARIF nei repository privati
+      packages: read # immagine su GHCR
+      security-events: write # caricamento SARIF nella scheda Security
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Nome dell'immagine
+        id: image
+        env:
+          OWNER: ${{ github.repository_owner }}
+          TAG: ${{ inputs.tag || 'main' }}
+        run: echo "ref=ghcr.io/${OWNER,,}/basewebapp:$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Login a GHCR
+        # Trivy legge le credenziali dalla configurazione di Docker: il token non passa sulla riga di comando.
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+
+      - name: Scansione Trivy (informativa)
+        id: trivy
+        uses: ./.github/actions/trivy-image
+        with:
+          image-ref: ${{ steps.image.outputs.ref }}
+          title: Scansione Trivy dell'immagine pubblicata
+          blocking: 'false'
+
+      - name: Caricamento SARIF
+        id: upload
+        if: steps.trivy.outputs.sarif != ''
+        # Informativo (D5): se il repository non accetta il caricamento resta il riepilogo del job.
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: ${{ steps.trivy.outputs.sarif }}
+          category: trivy-image
+          # Dopo la pubblicazione i risultati vanno sul commit dell'immagine, non sull'ultimo di main.
+          ref: ${{ inputs.sha && 'refs/heads/main' || '' }}
+          sha: ${{ inputs.sha }}
+
+      - name: Esito del caricamento
+        if: steps.upload.outcome == 'failure'
+        run: |
+          echo "::warning::SARIF di Trivy non caricato nella scheda Security: resta il riepilogo del job"
+
+      - name: Logout da GHCR
+        if: always()
+        run: docker logout ghcr.io

@@ -6,6 +6,10 @@ name: image
 #   * cloud: container `app` da solo con le sole variabili del target cloud, Postgres con TLS.
 # - main: pubblicazione multi-arch (amd64 + arm64) su GHCR, solo dopo che `ci` è verde sullo stesso
 #   commit (workflow_run). Il rilascio sulle istanze resta manuale (D4).
+# - Scansione Trivy dell'immagine (B2d, docs/sicurezza.md §5), stessa soglia ovunque
+#   (.github/actions/trivy-image): bloccante sulle PR (a fine job, dopo gli scenari), informativa dopo la
+#   pubblicazione (image-scan.yml, che gira anche ogni settimana su :main). Il report SARIF va nella scheda Security
+#   da job separati, gli unici con `security-events: write`: i job che buildano non hanno quel permesso.
 on:
   pull_request:
     branches: [main]
@@ -31,6 +35,8 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      sarif-artifact: ${{ steps.sarif-artifact.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -51,6 +57,27 @@ jobs:
           ./mvnw -ntp -Pprod -DskipTests package jib:dockerBuild
           -Djib.to.image=${{ env.CI_IMAGE }}
           -Djib.from.platforms=linux/amd64
+
+      - name: Scansione Trivy dell'immagine (bloccante a fine job)
+        # CRITICAL/HIGH con fix fanno fallire il job e quindi la PR (D3, D4), ma solo nel passo finale
+        # "Esito della scansione Trivy": così gli scenari girano comunque e la PR ne mostra l'esito.
+        id: trivy
+        uses: ./.github/actions/trivy-image
+        with:
+          image-ref: ${{ env.CI_IMAGE }}
+          title: Scansione Trivy dell'immagine della PR
+          blocking: 'false'
+
+      - name: Report SARIF come artefatto
+        # Lo carica nella scheda Security il job pr-trivy-sarif, anche quando la scansione fallisce.
+        id: sarif-artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-image-sarif
+          path: ${{ runner.temp }}/trivy-image.sarif
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Librerie dell'immagine (AC2)
         run: |
@@ -268,6 +295,58 @@ jobs:
           docker network rm cloud-ci > /dev/null 2>&1 || true
           rm -rf pg-tls
 
+      - name: Esito della scansione Trivy
+        # Gate bloccante della scansione (D3, D4), dopo gli scenari. Gira anche se uno scenario è fallito.
+        if: ${{ !cancelled() && steps.trivy.outcome != 'skipped' }}
+        env:
+          OUTCOME: ${{ steps.trivy.outputs.trivy-outcome }}
+          FINDINGS: ${{ steps.trivy.outputs.findings }}
+        run: |
+          [ "$OUTCOME" = failure ] || exit 0
+          if [ "$FINDINGS" = -1 ]; then
+            echo "::error::Scansione Trivy non completata (errore tecnico): vedi il log del passo di scansione"
+          else
+            echo "::error::Trivy: $FINDINGS vulnerabilità CRITICAL/HIGH correggibili nell'immagine, vedi il riepilogo del job"
+          fi
+          exit 1
+
+  pr-trivy-sarif:
+    name: Risultati Trivy nella scheda Security (PR)
+    needs: pr-scenarios
+    # Anche se pr-scenarios è fallito per la scansione; non sulle PR da fork, che hanno un token in sola
+    # lettura. Il job non esegue codice della build: solo azioni fissate per SHA.
+    if: >
+      always() &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.pr-scenarios.outputs.sarif-artifact != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: trivy-image-sarif
+          path: ${{ runner.temp }}/trivy-sarif
+      - name: Caricamento SARIF
+        id: upload
+        # Informativo (D5): se il repository non accetta il caricamento resta il riepilogo di pr-scenarios.
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: ${{ runner.temp }}/trivy-sarif/trivy-image.sarif
+          category: trivy-image
+      - name: Esito del caricamento
+        if: steps.upload.outcome != 'success'
+        run: |
+          echo "::warning::SARIF di Trivy non caricato nella scheda Security: resta il riepilogo del job pr-scenarios"
+
   publish:
     name: Pubblicazione su GHCR (multi-arch)
     # Solo dopo un run di `ci` verde su un push a main di questo repository (non da fork né da PR).
@@ -281,6 +360,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      sha-tag: ${{ steps.tag.outputs.sha-tag }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -292,12 +373,14 @@ jobs:
           cache: maven
 
       - name: Nome e tag dell'immagine
+        id: tag
         env:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           OWNER: ${{ github.repository_owner }}
         run: |
           echo "IMAGE=ghcr.io/${OWNER,,}/basewebapp" >> "$GITHUB_ENV"
           echo "SHA_TAG=sha-${HEAD_SHA::7}" >> "$GITHUB_ENV"
+          echo "sha-tag=sha-${HEAD_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: Login a GHCR
         # Jib legge le credenziali dalla configurazione di Docker: il token non passa sulla riga di comando.
@@ -331,3 +414,18 @@ jobs:
       - name: Logout da GHCR
         if: always()
         run: docker logout ghcr.io
+
+  publish-scan:
+    name: Scansione Trivy dell'immagine pubblicata
+    # Informativa (D3): l'immagine è già pubblicata. Job separato da publish, così il permesso di
+    # scrittura dei pacchetti e quello sugli alert non stanno mai nello stesso job.
+    needs: publish
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+      security-events: write
+    uses: ./.github/workflows/image-scan.yml
+    with:
+      tag: ${{ needs.publish.outputs.sha-tag }}
+      sha: ${{ github.event.workflow_run.head_sha }}

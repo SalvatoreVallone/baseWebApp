@@ -1,6 +1,6 @@
 # B4 — Deploy costo-zero
 
-**Stato:** in review · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-05 (rev. con le
+**Stato:** chiusa · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-05 (rev. con le
 risposte dell'utente)
 
 ## Contesto e obiettivo

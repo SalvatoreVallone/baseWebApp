@@ -1,0 +1,54 @@
+# Aggiornamenti delle dipendenze (B2d, D2). Vedi docs/sicurezza.md §5.
+# Cadenza settimanale; per ogni ecosistema un'unica PR con gli aggiornamenti minor e patch, le major in
+# PR singole. Gli aggiornamenti di sicurezza (Dependabot security updates) si attivano dalle
+# impostazioni del repository e non dipendono da questo file.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Rome
+    open-pull-requests-limit: 5
+    groups:
+      maven-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: maven
+    directory: /starters/ai-ml-integration-starter
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Rome
+    open-pull-requests-limit: 3
+    groups:
+      starter-maven-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Rome
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    # Anche le azioni composite locali (.github/actions), che fissano Trivy per SHA.
+    directories: [/, /.github/actions/*]
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Rome
+    open-pull-requests-limit: 3
+    groups:
+      github-actions-minor-patch:
+        update-types: [minor, patch]

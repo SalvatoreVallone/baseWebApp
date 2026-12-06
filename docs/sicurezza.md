@@ -162,31 +162,103 @@ necessità. Implementato **senza nuove dipendenze** (nessun bucket4j/Redis): il 
    finestre attive (si scartano prima quelle scadute, poi le più vecchie).
 
 
-## 5. Scansione delle dipendenze
+## 5. Scansione delle dipendenze e dell'immagine
+
+> Rivista nello step **B2d — Vulnerabilità** (2026-12-06), che ha riparato dependency-check, ha
+> aggiunto la scansione dell'immagine con Trivy e Dependabot, e ha deciso per ogni scansione se
+> blocca o informa (decisione D3 della spec `specs/B2d-vulnerabilita/`).
+
+| Scansione | Strumento | Cosa copre | Quando gira | Regola | Dove si vedono i risultati |
+|-----------|-----------|------------|-------------|--------|----------------------------|
+| Codice | **CodeQL** (query `security-extended`, Java e TypeScript, incluso lo starter) | Codice dell'app e dello starter | Push su `main`, PR, lunedì 06:00 UTC ([`security.yml`](../.github/workflows/security.yml)) | Informativa: gli alert si gestiscono con il triage (§5.2) | Scheda *Security → Code scanning* |
+| Dipendenze npm di produzione | `npm audit --omit=dev --audit-level=high` | Pacchetti che finiscono nel bundle | Come sopra | **Bloccante** su High/Critical | Log del job `npm audit (frontend)` |
+| Dipendenze npm complete | `npm audit --audit-level=high` | Anche le dipendenze di sviluppo e del generatore | Come sopra | Informativa (`continue-on-error`) | Log del job `npm audit (incluse dipendenze di sviluppo)` |
+| Dipendenze Maven | **OWASP dependency-check 12.2.2**, soglia `failBuildOnCVSS` 7 | App (profilo `security`) e starter AI/ML, senza lo scope di test | Come sopra | Informativa: il job non fallisce mai | Riepilogo del job; report HTML e JSON di app e starter nell'artefatto `dependency-check-report` |
+| Immagine della PR | **Trivy** (`aquasecurity/trivy-action` v0.36.0, fissata per SHA) su `basewebapp:ci` | Pacchetti dell'OS e jar in `/app/libs` | Ogni PR ([`image.yml`](../.github/workflows/image.yml), job `pr-scenarios`) | **Bloccante** su CRITICAL/HIGH con fix | Riepilogo del job (conteggio per severità, anche se zero, e tabella); SARIF nella scheda *Security* (categoria `trivy-image`) |
+| Immagine pubblicata | Trivy, stessa soglia | `sha-<7>` dopo la pubblicazione, `:main` ogni settimana | Job `publish-scan` di `image.yml` dopo `publish`; [`image-scan.yml`](../.github/workflows/image-scan.yml) il lunedì alle 06:00 UTC e a mano (`workflow_dispatch`) | Informativa | Riepilogo del job; SARIF nella scheda *Security* |
+| Aggiornamenti | **Dependabot** ([`.github/dependabot.yml`](../.github/dependabot.yml)) | Maven (app e starter), npm, GitHub Actions | Settimanale | PR da rivedere come le altre | Scheda *Pull requests*; alert nella scheda *Security* se attivati nelle impostazioni |
+
+**Comandi locali**
 
 ```bash
-# Frontend: fallisce su vulnerabilità High/Critical
+# npm: il gate bloccante (produzione) e l'audit completo, informativo
 npm run security:audit:frontend          # = npm audit --omit=dev --audit-level=high
+npm audit --audit-level=high
 
-# Backend: OWASP dependency-check (primo run lento; una NVD_API_KEY velocizza molto)
-NVD_API_KEY=... ./mvnw -Psecurity org.owasp:dependency-check-maven:check
-# report in target/dependency-check-report.html
+# dependency-check dell'app: versione e soglia dalle proprietà del pom.xml
+# (dependency-check-maven.version, dependency-check-maven.failBuildOnCVSS)
+NVD_API_KEY=... npm run security:audit:backend   # = ./mvnw -ntp -Psecurity org.owasp:dependency-check-maven:check
+# report in target/dependency-check-report.{html,json}
+
+# dependency-check dello starter, con la stessa versione e la stessa soglia
+DC=$(./mvnw -q help:evaluate -Dexpression=dependency-check-maven.version -DforceStdout)
+SOGLIA=$(./mvnw -q help:evaluate -Dexpression=dependency-check-maven.failBuildOnCVSS -DforceStdout)
+./mvnw -ntp -f starters/ai-ml-integration-starter/pom.xml "org.owasp:dependency-check-maven:$DC:check" \
+  -DfailBuildOnCVSS="$SOGLIA" -Dformats=HTML,JSON -DskipTestScope=true -DnvdApiKeyEnvironmentVariable=NVD_API_KEY
+
+# Trivy sull'immagine, con la soglia del workflow (.github/actions/trivy-image)
+./mvnw -ntp -Pprod -DskipTests package jib:dockerBuild -Djib.to.image=basewebapp:ci -Djib.from.platforms=linux/amd64
+docker save basewebapp:ci -o basewebapp-ci.tar
+trivy image --input basewebapp-ci.tar --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1
 ```
 
-In **CI** ([`.github/workflows/security.yml`](../.github/workflows/security.yml)): `npm audit`,
-dependency-check (con `secrets.NVD_API_KEY` se configurata) e **CodeQL** (query
-`security-extended` per Java e TypeScript) su push/PR e con schedulazione settimanale.
+**dependency-check.** La 12.2.2 corregge `Value too long for column "URL"` e il parsing delle date
+dell'NVD, che rompevano l'aggiornamento del database con la 12.1.9. In CI:
 
-Dallo step **B2c** c'è anche un job `npm audit` **completo** (incluse le dipendenze di sviluppo),
-**informativo e non bloccante**: le dipendenze di sviluppo non vengono distribuite, ma girano sulle
-macchine degli sviluppatori e sui runner, quindi le loro vulnerabilità vanno almeno viste. Il gate
-che blocca resta quello sulle dipendenze di **produzione**.
+- il database NVD sta in una **cache dedicata** (`~/.cache/dependency-check-data`), separata dalla
+  cache Maven di `setup-java`; la chiave cambia a ogni run e il ripristino prende la più recente. Si
+  salva **solo fuori dalle PR** (una cache creata su una PR è visibile solo a quella PR) e **solo se
+  il report dell'app esiste**, cioè se il database è stato aggiornato e usato davvero;
+- la **chiave NVD** arriva dal segreto `NVD_API_KEY` come variabile d'ambiente, mai sulla riga di
+  comando né nel log. Il job non la richiede per partire, ma **in pratica serve**: senza chiave NVD
+  risponde 429 durante il primo download (run 47642010815: fermo a ~50.000 record su 439.364) e il
+  riepilogo riporta "errore tecnico" invece dei risultati. La chiave è gratuita
+  (<https://nvd.nist.gov/developers/request-an-api-key>) e si salva in *Settings → Secrets and
+  variables → Actions*;
+- la telemetria introdotta nella 12.2.0 è disattivata con `DO_NOT_TRACK`;
+- il riepilogo distingue **"vulnerabilità sopra soglia"** (tabella con dipendenza, vulnerabilità e
+  CVSS dal report JSON) da **"errore tecnico"** (NVD irraggiungibile, database non aggiornato,
+  timeout, report mancante), che non è un esito sulle vulnerabilità. In entrambi i casi un'annotazione
+  lo rende visibile nel run.
 
-Sempre da B2c i test del progetto vengono eseguiti in CI
-([`ci.yml`](../.github/workflows/ci.yml)): prima nessuna automazione li eseguiva, e i test di
-integrazione (che richiedono Docker) non girando né in locale né in CI non verificavano nulla.
+**Trivy.** Considera solo CRITICAL e HIGH **con fix** (`ignore-unfixed`): una CVE dell'OS senza patch
+non è correggibile da chi apre la PR, e un gate sempre rosso finirebbe ignorato. La soglia sta in un
+solo punto, l'azione composita [`.github/actions/trivy-image`](../.github/actions/trivy-image/action.yml),
+usata da tutte e tre le scansioni. Sulla PR gli scenari di deploy girano comunque e il job fallisce
+nel passo finale "Esito della scansione Trivy". Dopo la pubblicazione e nella schedulazione la
+scansione è **informativa** e avviene in job separati: `publish-scan` (che chiama `image-scan.yml`)
+ha `packages: read` e `security-events: write`, `publish` ha `packages: write`, e i due permessi non
+stanno mai nello stesso job. Dell'immagine multi-arch si scansiona solo **`linux/amd64`**. Il SARIF
+viene caricato da job a parte, gli unici con `security-events: write`; se il caricamento fallisce
+resta il riepilogo.
 
-### 5.1 Aggiornamenti applicati in B2c (2026-11-03)
+**Prova della soglia** (AC8): l'immagine nota vulnerabile `eclipse-temurin:21.0.1_12-jre-jammy`,
+fissata per digest e scansionata con la stessa azione, fa uscire Trivy con codice 1 con **8 HIGH e
+0 CRITICAL** (run 47641225953 e 47642010771 di `image.yml`, job "Prova della soglia Trivy"): la soglia
+non è vuota.
+
+**Numeri misurati in B2d (2026-12-06)**
+
+| Scansione | Prima | Dopo |
+|-----------|-------|------|
+| `npm audit --omit=dev` | 0 | 0 |
+| `npm audit` completo | 38 (32 moderate, 3 high, 3 critical) | 37 (32 moderate, 3 high, 2 critical) — residue in §6 |
+| Trivy sull'immagine della PR | 14 correggibili: 4 CRITICAL, 10 HIGH (run 47641225953) | 0 (run 47642010771) |
+
+dependency-check, primo run sulla PR (47642010815, senza chiave NVD): **errore tecnico** sia
+sull'app sia sullo starter, perché NVD ha risposto 429 durante il download del database. Il job
+resta verde (è informativo) e il riepilogo lo dice chiaramente; i numeri per severità arrivano dal
+primo run con la chiave (azione U1 della spec B2d) e vanno riportati qui.
+
+Le 14 dell'immagine erano tutte in jar gestiti da Spring Boot 4.1.1: 4 CRITICAL in
+`tomcat-embed-core` 11.0.24 (CVE-2026-65182, CVE-2026-65905, CVE-2026-68525, CVE-2026-65637) e
+10 HIGH in `jackson-core`/`jackson-databind` 2.21.5 e `tools.jackson` 3.1.5 (CVE-2026-89407,
+CVE-2026-89425, CVE-2026-68497, CVE-2026-91776, CVE-2026-91777). Corrette portando il parent a
+Spring Boot 4.1.3 (§5.1).
+
+### 5.1 Aggiornamenti applicati (B2c 2026-11-03, B2d 2026-12-06)
+
+**B2c (2026-11-03)**
 
 | Dipendenza | Da → a | Motivo |
 |------------|--------|--------|
@@ -194,7 +266,11 @@ integrazione (che richiedono Docker) non girando né in locale né in CI non ver
 | `@angular/build`, `@angular/cli` | 22.1.8 → 22.2.5 | Allineamento al runtime e, di conseguenza, `zod` 4.4.3 → 4.6.6: advisory **High** di esaurimento memoria (GHSA-mrhx-c7xc-m3w5), transitiva via `@angular/forms` |
 | `concurrently` | 10.0.5 → 10.0.6 | Advisory **Critical** di command injection via `shell-quote` (dipendenza di sviluppo) |
 
-Esito: `npm audit --omit=dev --audit-level=high` → **0 vulnerabilità**.
+Esito: `npm audit --omit=dev --audit-level=high` → **0 vulnerabilità**. Da B2c c'è anche il job
+`npm audit` **completo**, informativo: le dipendenze di sviluppo non vengono distribuite, ma girano
+sulle macchine degli sviluppatori e sui runner, quindi le loro vulnerabilità vanno almeno viste. Sempre da B2c i test del progetto vengono eseguiti
+in CI ([`ci.yml`](../.github/workflows/ci.yml)): prima nessuna automazione li eseguiva, e i test di
+integrazione (che richiedono Docker) non girando né in locale né in CI non verificavano nulla.
 
 > **Nota (B2c1):** fino al 2026-11-03 il job CodeQL `javascript-typescript` **falliva in ogni run**
 > di questo workflow — l'input era scritto `language` invece di `languages`, veniva quindi ignorato,
@@ -202,8 +278,20 @@ Esito: `npm audit --omit=dev --audit-level=high` → **0 vulnerabilità**.
 > perché i run rossi non bloccavano niente. Corretto, con `build-mode` esplicito per linguaggio e
 > `codeql-action` aggiornata a v4 (la v3 è in deprecazione da dicembre 2026).
 
-> Per abilitare dependency-check veloce: creare una NVD API key gratuita
-> (<https://nvd.nist.gov/developers/request-an-api-key>) e aggiungerla come secret `NVD_API_KEY`.
+**B2d (2026-12-06)**
+
+| Dipendenza | Da → a | Motivo |
+|------------|--------|--------|
+| Parent `spring-boot-starter-parent` (app) | 4.1.1 → 4.1.3 | Le 14 CRITICAL/HIGH dell'immagine (§5): porta Tomcat 11.0.27, Jackson 2.21.8 e 3.1.8. Solo patch, scelta dell'utente; la 4.1.1 era quella allineata a JHipster 9.4. Lo **starter resta su 4.1.1**: è una libreria e non finisce nell'immagine |
+| `jib-maven-plugin` | 3.5.2 → 3.5.3 | Non invia più i refresh token OAuth2 su HTTP in chiaro (#4542) |
+| `commons-text` | 1.15.0 fissata in `dependencyManagement` | `liquibase-core` porta la 1.15.0 e, via `opencsv`, la 1.13.1: l'enforcer avvisava della divergenza |
+| `cross-spawn` (lockfile) | 7.0.6 → 7.1.2 | Advisory **Critical** in una dipendenza di sviluppo; aggiornamento mirato, diff del lockfile di 3 righe |
+| `dependency-check-maven` | 12.1.9 → 12.2.2 | Corregge gli errori di aggiornamento del database NVD che facevano fallire il job (§5) |
+
+Dependabot ([`.github/dependabot.yml`](../.github/dependabot.yml)) propone gli aggiornamenti ogni
+lunedì per `maven` (app e starter), `npm` e `github-actions`, comprese le azioni composite in
+`.github/actions/`: un'unica PR per ecosistema con minor e patch, le major in PR singole, con un
+limite di PR aperte per ecosistema.
 
 ---
 
@@ -245,12 +333,27 @@ messaggio invece di essere lasciate con un dismiss.
 
 - **Rate limit distribuito**: quello di B2b (§4.1) è in-memory e per-istanza. Prima di scalare a
   più istanze, replicarlo sul reverse proxy o adottare uno store condiviso.
-- **`generator-jhipster` → `simple-git` / `yeoman-generator`** (dipendenze di **sviluppo**, senza
-  fix a monte): advisory Critical/High di command execution su `simple-git` ≤ 4.0.1, che
-  `generator-jhipster` 9.4.0 (l'ultima disponibile) pinna a `3.36.0`. L'unico "fix" proposto da
-  `npm audit` è il downgrade a `generator-jhipster` 6.10.5, inaccettabile. Non riguarda il runtime
-  né l'immagine Docker: si attiva solo eseguendo il generatore. Mitigazione: eseguire
-  `jhipster` solo su repository fidati; rivalutare alla prossima release del generatore.
+- **Vulnerabilità accettate nelle dipendenze del generatore** (verificato il 2026-12-06 con
+  `generator-jhipster` 9.4.0 installata e 9.5.0, l'ultima pubblicata). Sono le 5 High/Critical
+  residue dell'`npm audit` completo (§5): tutte in dipendenze di **sviluppo** che servono solo a
+  eseguire il generatore JHipster, assenti dal bundle del frontend e dall'immagine Docker
+  (`npm audit --omit=dev` → 0). Mitigazione comune: eseguire `jhipster` solo su repository e
+  blueprint fidati; rivalutare a ogni release del generatore (Dependabot la propone).
+  - **`simple-git` 3.36.0 e `@simple-git/argv-parser`** (Critical, command execution, simple-git
+    ≤ 4.0.1): `generator-jhipster` fissa la versione in modo esatto, e anche la 9.5.0 tiene il pin a
+    `3.36.0` (`npm view generator-jhipster@9.5.0 dependencies`). L'unico "fix" di `npm audit` è il
+    downgrade a `generator-jhipster` 7.9.4, inaccettabile; un override a simple-git 4 su una
+    dipendenza che esegue comandi git, senza CI che eserciti il generatore, è peggio dell'advisory,
+    che si attiva solo eseguendo il generatore.
+  - **`generator-jhipster` e `yeoman-generator`** (High): advisory aggregate, ereditate da
+    `simple-git` e dalle altre dipendenze del generatore; non hanno un fix proprio.
+  - **`tar` 7.5.22** (High, una ventina di advisory di estrazione: symlink fuori dalla directory,
+    header PAX, esaurimento di memoria; quasi tutte corrette solo dalla 8): arriva da `pacote` e
+    `node-gyp` tramite `yeoman-environment`. Un `overrides` a `tar` 8.1.3 è stato **provato e
+    scartato** (B2d, T5): `jhipster info` e la rigenerazione passano, ma l'installazione di un
+    blueprint (lo stesso percorso di `jhipster --blueprints`) fallisce con `TypeError: extract needs
+    input or file` in `pacote`, perché la 8 non accetta più `tar.x(opts)` usato come stream.
+    `npm audit fix` lo porterebbe solo a 7.5.24, che chiude una sola delle advisory.
 - **PII nei log**: il codice generato logga email e login a livello `DEBUG` (`MailService`,
   `UserService`, `UserResource`). In prod il livello è `INFO`, quindi non vengono stampate, ma per un
   consumer che tratta dati sensibili (§7) va deciso se ridurli comunque: toccare quei call site significa divergere
@@ -299,6 +402,8 @@ Da verificare a **ogni** step (vedi [`sviluppo-autonomo.md`](sviluppo-autonomo.m
 - [ ] Ogni nuovo endpoint ha access control esplicito (matcher o `@PreAuthorize`); default autenticato.
 - [ ] Nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente.
 - [ ] Nessun segreto committato (chiavi, password, token).
-- [ ] `npm audit` e dependency-check senza vulnerabilità High/Critical nuove.
+- [ ] `npm audit` di produzione senza High/Critical (gate bloccante in CI) e Trivy sull'immagine della
+      PR senza CRITICAL/HIGH con fix (gate bloccante in CI); `npm audit` completo e dependency-check
+      (informativi) senza High/Critical **nuove** rispetto a quelle accettate in §6.
 - [ ] Se si introduce auth via cookie → CSRF riattivato.
 - [ ] Per dati sensibili: isolamento per-utente verificato con test.
