@@ -33,6 +33,12 @@ describe('PasswordResetInit', () => {
     expect(node.focus).toHaveBeenCalled();
   });
 
+  it('focuses the email input of the rendered template', () => {
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#email'));
+  });
+
   it('notifies of success upon successful requestReset', () => {
     vi.spyOn(service, 'save').mockReturnValue(of({}));
     comp.resetRequestForm.patchValue({

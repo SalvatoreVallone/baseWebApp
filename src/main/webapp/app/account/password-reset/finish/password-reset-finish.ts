@@ -15,7 +15,7 @@ import { PasswordResetFinishService } from './password-reset-finish.service';
   templateUrl: './password-reset-finish.html',
 })
 export default class PasswordResetFinish implements OnInit, AfterViewInit {
-  readonly newPassword = viewChild.required<ElementRef>('newPassword');
+  readonly newPassword = viewChild<ElementRef>('newPassword');
 
   readonly initialized = signal(false);
   readonly doNotMatch = signal(false);
@@ -47,7 +47,7 @@ export default class PasswordResetFinish implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    this.newPassword().nativeElement.focus();
+    this.newPassword()?.nativeElement.focus();
   }
 
   finishReset(): void {

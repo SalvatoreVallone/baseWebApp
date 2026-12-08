@@ -24,7 +24,9 @@ export default {
   name: 'define:vars',
   setup(build) {
     build.initialOptions.define ??= {};
-    build.initialOptions.define.__VERSION__ = JSON.stringify(process.env.APP_VERSION ?? 'unknown');
+    // APP_VERSION arriva dal profilo Maven prod; senza (build npm diretta) si usa package.json (B4e).
+    const packageVersion = (require('../package.json') as { version?: string }).version;
+    build.initialOptions.define.__VERSION__ = JSON.stringify(process.env.APP_VERSION ?? packageVersion ?? 'unknown');
     // If this URL is left empty (""), then it will be relative to the current context.
     // If you use an API server, in `prod` mode, you will need to enable CORS
     // (see the `jhipster.cors` common JHipster property in the `application-*.yml` configurations)
