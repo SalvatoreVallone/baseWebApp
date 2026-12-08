@@ -6,7 +6,7 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/) e i
 [Versionamento Semantico](https://semver.org/lang/it/). Finché la versione è `0.x` l'API non è ancora
 stabile: anche una versione minor può contenere modifiche incompatibili, sempre segnalate qui.
 
-## [0.1.0] - 2026-12-06
+## [0.1.0] - 2026-12-08
 
 Prima release pubblicata su Maven Central, con coordinate
 `io.github.salvatorevallone.basewebapp:ai-ml-integration-starter:0.1.0`.
