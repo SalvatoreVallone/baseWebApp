@@ -47,6 +47,12 @@ describe('PasswordResetFinish', () => {
     expect(node.focus).toHaveBeenCalled();
   });
 
+  it('focuses the new password input of the rendered template', () => {
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#newPassword'));
+  });
+
   it('should ensure the two passwords entered match', () => {
     comp.passwordForm.patchValue({
       newPassword: 'password',
@@ -87,4 +93,18 @@ describe('PasswordResetFinish', () => {
     expect(comp.success()).toBe(false);
     expect(comp.error()).toBe(true);
   }));
+});
+
+describe('PasswordResetFinish without key', () => {
+  it('renders the missing key message without the password form', () => {
+    TestBed.configureTestingModule({
+      providers: [provideTranslateService(), { provide: ActivatedRoute, useValue: { queryParams: of({}) } }],
+    });
+    const fixture = TestBed.createComponent(PasswordResetFinish);
+
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.newPassword()).toBeUndefined();
+    expect(fixture.nativeElement.querySelector('#newPassword')).toBeNull();
+  });
 });

@@ -5,16 +5,16 @@
       <span class="navbar-title" jhiTranslate="global.title">BaseWebApp</span>
       <span class="navbar-version">{{ version }}</span>
     </a>
-    <a
+    <button
+      type="button"
       class="navbar-toggler d-lg-none"
-      href="javascript:void(0);"
       aria-controls="navbarResponsive"
       [attr.aria-expanded]="!isNavbarCollapsed()"
       aria-label="Toggle navigation"
       (click)="isNavbarCollapsed.update(isNavbarCollapsed => !isNavbarCollapsed)"
     >
       <fa-icon icon="bars" />
-    </a>
+    </button>
     <div class="navbar-collapse collapse" id="navbarResponsive" [ngbCollapse]="isNavbarCollapsed()">
       <ul class="navbar-nav ms-auto">
         <li class="nav-item" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
@@ -34,12 +34,12 @@
             [routerLinkActiveOptions]="{ exact: true }"
             data-cy="entity"
           >
-            <a class="nav-link dropdown-toggle" ngbDropdownToggle href="javascript:void(0);" id="entity-menu">
+            <button type="button" class="nav-link dropdown-toggle" ngbDropdownToggle id="entity-menu">
               <span>
                 <fa-icon icon="th-list" />
                 <span jhiTranslate="global.menu.entities.main">Entities</span>
               </span>
-            </a>
+            </button>
             <ul class="dropdown-menu" ngbDropdownMenu aria-labelledby="entity-menu">
               <!-- jhipster-needle-add-entity-to-menu - JHipster will add entities to the menu here -->
             </ul>
@@ -54,12 +54,12 @@
           [routerLinkActiveOptions]="{ exact: true }"
           data-cy="adminMenu"
         >
-          <a class="nav-link dropdown-toggle" ngbDropdownToggle href="javascript:void(0);" id="admin-menu">
+          <button type="button" class="nav-link dropdown-toggle" ngbDropdownToggle id="admin-menu">
             <span>
               <fa-icon icon="users-cog" />
               <span jhiTranslate="global.menu.admin.main">Administration</span>
             </span>
-          </a>
+          </button>
           <ul class="dropdown-menu" ngbDropdownMenu aria-labelledby="admin-menu">
             <li>
               <a
@@ -122,22 +122,23 @@
         </li>
         @if (languages.length > 1) {
           <li ngbDropdown class="nav-item dropdown pointer" display="static">
-            <a class="nav-link dropdown-toggle" ngbDropdownToggle href="javascript:void(0);" id="languagesnavBarDropdown">
+            <button type="button" class="nav-link dropdown-toggle" ngbDropdownToggle id="languagesnavBarDropdown">
               <span>
                 <fa-icon icon="flag" />
                 <span jhiTranslate="global.menu.language">Language</span>
               </span>
-            </a>
+            </button>
             <ul class="dropdown-menu dropdown-menu-end" ngbDropdownMenu aria-labelledby="languagesnavBarDropdown">
               @for (language of languages; track $index) {
                 <li>
-                  <a
+                  <button
+                    type="button"
                     class="dropdown-item"
                     [jhiActiveMenu]="language"
-                    href="javascript:void(0);"
                     (click)="changeLanguage(language); collapseNavbar()"
-                    >{{ language | findLanguageFromKey }}</a
                   >
+                    {{ language | findLanguageFromKey }}
+                  </button>
                 </li>
               }
             </ul>
@@ -152,7 +153,7 @@
           data-cy="accountMenu"
         >
           @let accountRef = account();
-          <a class="nav-link dropdown-toggle" ngbDropdownToggle href="javascript:void(0);" id="account-menu">
+          <button type="button" class="nav-link dropdown-toggle" ngbDropdownToggle id="account-menu">
             @if (!accountRef?.imageUrl) {
               <span>
                 <fa-icon icon="user" />
@@ -163,7 +164,7 @@
                 <img [src]="accountRef.imageUrl" class="profile-image rounded-circle" alt="Avatar" />
               </span>
             }
-          </a>
+          </button>
           <ul class="dropdown-menu dropdown-menu-end" ngbDropdownMenu aria-labelledby="account-menu">
             @if (accountRef !== null) {
               <li>
