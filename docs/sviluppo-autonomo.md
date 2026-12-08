@@ -57,11 +57,11 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B2d1 — Dependabot e JHipster | Spring Boot, JHipster e generatore solo in patch da Dependabot; minor e major con un aggiornamento di JHipster | 🔜 in review | `claude/dreamy-hamilton-a5adm7` | — |
 | B6 — Aggiornamento a JHipster 9.5 | JHipster 9.5 con Spring Boot 4.2: rigenerazione, conflitti, verifica; chiude lo scostamento di patch di B2d | ⬜ | — | — |
 | B4a — Verifica reale dei deploy | verifica su istanza reale dei due target preparati in B4 (server Oracle A1, cloud Cloud Run + Neon) | 🔒 account | — | — |
-| B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` su Maven Central | 🔜 in review | `claude/dreamy-hamilton-a5adm7` | — |
+| B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` su Maven Central | ✅ | `claude/dreamy-hamilton-a5adm7` | #29, #30 (mergiate), tag `starter-v0.1.0` |
 | B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
 | B4d — Pagine admin in produzione | decidere cosa mostrare di Metrics, Configuration, Logs e API docs con l'actuator ridotto di B2 | ⬜ | — | — |
 | B4e — Difetti minori del frontend generato | errori in console e versione "vunknown" trovati nella prova di B4 | ⬜ | — | — |
-| B5 — Archetype/create-app | ricetta ripetibile per avviare un consumer | 🔒 B4b | — | — |
+| B5 — Archetype/create-app | ricetta ripetibile per avviare un consumer | ⬜ (sbloccato da B4b) | — | — |
 
 ### 2.1 Prossimi passi, in ordine
 
@@ -77,7 +77,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    Caddy e Postgres; cloud: Cloud Run + Neon), immagine multi-arch pubblicata su GHCR, entrambi
    **verificati solo in CI** (D9: niente account con carta per ora). La verifica su istanza reale è
    B4a, bloccata dalla decisione dell'utente sull'account (§2.2).
-4. **B4b — Publishing dello starter**: in review (spec `specs/B4b-publishing-starter/`, decisioni
+4. ~~**B4b — Publishing dello starter**~~: ✅ `0.1.0` su Maven Central il 2026-12-08 (spec `specs/B4b-publishing-starter/`, decisioni
    D1–D7 del 2026-12-06). Lo starter si pubblica su **Maven Central** da GitHub Actions
    (`starter-release.yml`, tag `starter-vX.Y.Z`, environment `maven-central` con approvazione) con le
    coordinate `io.github.salvatorevallone.basewebapp:ai-ml-integration-starter`; nella PR la release
@@ -311,6 +311,7 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-08 | B4b | `claude/dreamy-hamilton-a5adm7` | ✅ release | PR #29 (publishing) e #30 (data nel CHANGELOG) mergiate; tag `starter-v0.1.0` su `43a42a0`. Run `starter-release` 48089814721: `checks` verde; primo tentativo di `publish` fermo alla firma **prima di qualsiasi caricamento** (`No pinentry`: mancava il segreto `GPG_PASSPHRASE` nell'environment), aggiunto dall'utente e rilanciato: firma, caricamento e stato `PUBLISHED` su Central (AC8), `verify-published` verde con consumer da `.m2` vuoto e senza `settings.xml` (AC9). AC10 (versione già pubblicata) verificato solo in locale e su `checks`, non con un tentativo reale. AC12: l'API di GitHub riconosce la licenza `Apache-2.0`. Ruleset `starter-tag-immutabili` trovato *Disabled*, poi attivato dall'utente. T9: pom a `0.1.1-SNAPSHOT`, sezione `Unreleased` nel CHANGELOG (AC13 sul run della PR). B5 sbloccato. |
 | 2026-12-06 | B4b | `claude/dreamy-hamilton-a5adm7` | in review | Spec `specs/B4b-publishing-starter/` approvata con D1–D7: **Maven Central** al posto di GitHub Packages per lo starter (il consumer non configura repository né token), groupId `io.github.salvatorevallone.basewebapp` con package Java invariato, licenza **Apache-2.0** (`LICENSE` in radice), release solo dal tag `starter-vX.Y.Z` con la versione già nel pom, environment `maven-central` con l'utente come revisore e ruleset sui tag, CHANGELOG senza GitHub Release, sviluppatore senza email. Pom dello starter a `0.1.0` con metadati propri (non più quelli di Spring Boot), javadoc a ogni build, profilo `release` (GPG, `central-publishing-maven-plugin`, `central.skipUpload=true` per default). Script `release-check.sh`, `release-dry-run.sh` e `consumer-check.sh`; job `Starter AI/ML (prova della release)` in `ci.yml` senza segreti; workflow `starter-release.yml` (`checks`, `publish`, `verify-published` con attesa fino a 45 minuti, `dry-run`). Documentazione: README dello starter (§*Build, release e publishing* con la procedura per l'utente), `piattaforma-base.md` §1, §3, §4, `sicurezza.md` §5. Release reale (AC8–AC10) dopo il merge e le azioni dell'utente U2–U6; chiusura con T9. |
 | 2026-12-06 | B2d1 | `claude/dreamy-hamilton-a5adm7` | in review | `dependabot.yml`: per `org.springframework.boot:*`, `tech.jhipster:*` (app e starter) e `generator-jhipster` solo patch; minor e major con un aggiornamento di JHipster (nuovo step **B6**, JHipster 9.5 con Spring Boot 4.2). Nata dalla PR #18 di Dependabot (starter 4.1.1 → 4.2.0), da chiudere senza merge. Triage delle prime PR di Dependabot: **#19** (31 minor/patch npm, Angular 22.3, typescript-eslint 8.74, prettier 3.10) portata qui, con 6 file riformattati da prettier 3.10/prettier-plugin-java 2.12 e la nuova regola `no-unsafe-class-instance-assignment` disattivata (26 punti nel codice generato da JHipster, da rivalutare in B6): lint, 298 test e build verdi con Node 24, `npm audit` completo 37 → 36, produzione 0; **#20, #23** (vitest 5) e **#21** (`@types/node` 26) da chiudere, major ora ignorate in `dependabot.yml`; **#22** (jsdom 31) verde, mergiabile. |
 | 2026-12-06 | B2d | `claude/dreamy-hamilton-a5adm7` | ✅ mergiata (PR #17, squash) | Mergiata su `main` (commit `962b605`): `ci` e `security` verdi, immagine `sha-962b605` pubblicata e scansionata da `publish-scan` (Trivy 0, AC9). Dependabot attivo al primo giro (run `maven` dell'app fallito per un 429 di Maven Central). Chiave NVD in attivazione (U1). |
