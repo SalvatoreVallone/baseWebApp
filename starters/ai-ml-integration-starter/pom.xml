@@ -4,9 +4,13 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.basewebapp.platform</groupId>
+    <!--
+        groupId del namespace verificato su Maven Central (B4b, D2). Il package Java resta
+        `com.basewebapp.platform.ai`: Central non chiede che coincida col groupId.
+    -->
+    <groupId>io.github.salvatorevallone.basewebapp</groupId>
     <artifactId>ai-ml-integration-starter</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <packaging>jar</packaging>
 
     <name>AI/ML Integration Starter</name>
@@ -14,6 +18,7 @@
         Contratto per provider di inferenza AI/ML pluggable, adapter REST e provider mock, come
         Spring Boot starter riusabile dalle applicazioni della piattaforma base.
     </description>
+    <url>https://github.com/SalvatoreVallone/baseWebApp</url>
 
     <!--
         Progetto INDIPENDENTE: non è un modulo del pom dell'applicazione JHipster, che resta
@@ -26,9 +31,46 @@
         <relativePath/>
     </parent>
 
+    <!--
+        Metadati del pom pubblicato (B4b, R1). Sovrascrivono TUTTI quelli dichiarati dal parent di
+        Spring Boot (url, licenses, developers, scm), che altrimenti attribuirebbero l'artefatto a
+        Spring. Su Maven Central un artefatto pubblicato è immutabile: si controllano con
+        `help:effective-pom` e nel job di prova della release (ci.yml).
+    -->
+    <licenses>
+        <license>
+            <name>Apache-2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <!-- Nessuna email (D7): l'artefatto pubblicato è pubblico e non si può più correggere. -->
+    <developers>
+        <developer>
+            <id>SalvatoreVallone</id>
+            <name>Salvatore Vallone</name>
+            <url>https://github.com/SalvatoreVallone</url>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/SalvatoreVallone/baseWebApp.git</connection>
+        <developerConnection>scm:git:https://github.com/SalvatoreVallone/baseWebApp.git</developerConnection>
+        <url>https://github.com/SalvatoreVallone/baseWebApp</url>
+    </scm>
+
+    <issueManagement>
+        <system>GitHub Issues</system>
+        <url>https://github.com/SalvatoreVallone/baseWebApp/issues</url>
+    </issueManagement>
+
     <properties>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Plugin della release (profilo `release`), non gestiti dal parent di Spring Boot -->
+        <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
+        <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
     </properties>
 
     <dependencies>
@@ -60,19 +102,6 @@
         </dependency>
     </dependencies>
 
-    <!--
-        Publishing: per ora lo starter si consuma dal repository Maven LOCALE (`./mvnw install`).
-        La pubblicazione su GitHub Packages è predisposta qui sotto ma NON ancora attiva: va
-        abilitata quando esisterà un token con scope `write:packages` (vedi README.md §Publishing).
-
-    <distributionManagement>
-        <repository>
-            <id>github</id>
-            <name>GitHub Packages</name>
-            <url>https://maven.pkg.github.com/SalvatoreVallone/baseWebApp</url>
-        </repository>
-    </distributionManagement>
-    -->
 
     <build>
         <plugins>
@@ -88,6 +117,75 @@
                     </execution>
                 </executions>
             </plugin>
+            <!--
+                Jar del javadoc a ogni build (R2), richiesto da Maven Central: il doclint segnala gli
+                errori già nel CI delle PR invece che alla release.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-javadoc-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>attach-javadocs</id>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+            Release su Maven Central (B4b, R3). Si attiva SOLO dal workflow `starter-release.yml`; il
+            job di prova di ci.yml lo usa con una chiave effimera e senza caricare nulla.
+            - firma GPG di tutti gli artefatti: la passphrase arriva dalla variabile d'ambiente
+              MAVEN_GPG_PASSPHRASE (default del plugin), mai da un argomento o da settings.xml
+              (`bestPractices`);
+            - bundle per il Central Portal; per default NON viene caricato (`central.skipUpload`):
+              lo carica solo il workflow, con `-Dcentral.skipUpload=false`, e attende la pubblicazione.
+              Credenziali nel server `central` di settings.xml (scritto da setup-java).
+        -->
+        <profile>
+            <id>release</id>
+            <properties>
+                <central.skipUpload>true</central.skipUpload>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>${maven-gpg-plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                                <configuration>
+                                    <bestPractices>true</bestPractices>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>${central-publishing-maven-plugin.version}</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <skipUpload>${central.skipUpload}</skipUpload>
+                            <autoPublish>true</autoPublish>
+                            <waitUntil>PUBLISHED</waitUntil>
+                            <deploymentName>${project.artifactId}-${project.version}</deploymentName>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
