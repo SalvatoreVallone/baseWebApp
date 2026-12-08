@@ -30,21 +30,21 @@ Nessun agente può farle. Il dettaglio passo per passo finisce nel README dello 
 | Id | Azione | Serve a | Stato |
 |----|--------|---------|-------|
 | U1 | Decidere D1–D7 e la conferma su `piattaforma-base.md` §1, poi approvare la spec | tutto | [x] 2026-12-06 |
-| U2 | Creare l'account sul Central Portal (`central.sonatype.com`) **accedendo con GitHub**, così il namespace `io.github.<account>` risulta verificato. Controllare sul portale com'è scritto esattamente (maiuscole e minuscole) e comunicarlo, perché fissa il groupId di D2. Generare uno **user token** del portale | T2, T7 | [ ] |
-| U3 | Generare una chiave GPG dedicata (RSA 4096, con passphrase e scadenza) e pubblicare la chiave pubblica su un keyserver che Central consulta (es. `keyserver.ubuntu.com`, `keys.openpgp.org`). Conservare offline il certificato di revoca | T7 | [ ] |
-| U4 | Nel repository, creare l'environment `maven-central`: regola di deployment limitata ai tag `starter-v*`, te come revisore obbligatorio (D5), e i segreti `CENTRAL_TOKEN_USERNAME`, `CENTRAL_TOKEN_PASSWORD`, `GPG_PRIVATE_KEY` (export ASCII-armored della chiave privata) e `GPG_PASSPHRASE`. **Non** come segreti del repository | T7 | [ ] |
-| U5 | Ruleset sui tag `starter-v*`: creazione riservata agli amministratori, nessun aggiornamento né cancellazione | AC10 | [ ] |
-| U6 | Dopo il merge: creare e pushare il tag `starter-v0.1.0` sul commit di merge in `main`, poi approvare il deployment nell'environment | AC8, AC9 | [ ] |
+| U2 | Creare l'account sul Central Portal (`central.sonatype.com`) **accedendo con GitHub**, così il namespace `io.github.<account>` risulta verificato. Controllare sul portale com'è scritto esattamente (maiuscole e minuscole) e comunicarlo, perché fissa il groupId di D2. Generare uno **user token** del portale | T2, T7 | [x] |
+| U3 | Generare una chiave GPG dedicata (RSA 4096, con passphrase e scadenza) e pubblicare la chiave pubblica su un keyserver che Central consulta (es. `keyserver.ubuntu.com`, `keys.openpgp.org`). Conservare offline il certificato di revoca | T7 | [x] |
+| U4 | Nel repository, creare l'environment `maven-central`: regola di deployment limitata ai tag `starter-v*`, te come revisore obbligatorio (D5), e i segreti `CENTRAL_TOKEN_USERNAME`, `CENTRAL_TOKEN_PASSWORD`, `GPG_PRIVATE_KEY` (export ASCII-armored della chiave privata) e `GPG_PASSPHRASE`. **Non** come segreti del repository | T7 | [x] |
+| U5 | Ruleset sui tag `starter-v*`: creazione riservata agli amministratori, nessun aggiornamento né cancellazione | AC10 | [x] |
+| U6 | Dopo il merge: creare e pushare il tag `starter-v0.1.0` sul commit di merge in `main`, poi approvare il deployment nell'environment | AC8, AC9 | [x] |
 
 ## (c) Dopo la release — coder
 
 | Id | Task | Proprietario | AC | Dipende da | Stato | Nota |
 |----|------|--------------|----|------------|-------|------|
-| T9 | PR di chiusura: pom dello starter a `0.1.1-SNAPSHOT` e sezione `Unreleased` nel CHANGELOG. Registro di `sviluppo-autonomo.md` §6 con l'esito di AC8–AC10 e i link ai run. Verificare AC12 con l'API di GitHub. `piattaforma-base.md` §4: B4b chiuso e B5 sbloccato | coder | AC8, AC9, AC10, AC12, AC13 | U6, T7, T8 | [ ] | Dire esplicitamente cosa è stato verificato sul run reale e cosa no (AC10) |
+| T9 | PR di chiusura: pom dello starter a `0.1.1-SNAPSHOT` e sezione `Unreleased` nel CHANGELOG. Registro di `sviluppo-autonomo.md` §6 con l'esito di AC8–AC10 e i link ai run. Verificare AC12 con l'API di GitHub. `piattaforma-base.md` §4: B4b chiuso e B5 sbloccato | coder | AC8, AC9, AC10, AC12, AC13 | U6, T7, T8 | [x] | Dire esplicitamente cosa è stato verificato sul run reale e cosa no (AC10) |
 
 ## Verifica finale
 
 - [ ] Comandi della skill `verifica` per le aree toccate (starter, workflow, documentazione), con esito riportato
 - [ ] Controllo i18n senza chiavi mancanti: non applicabile, nessuna chiave nuova
 - [ ] Revisione del `revisore` senza punti bloccanti, con particolare attenzione a AC2, AC3 e AC7
-- [ ] AC8 e AC9 verdi sul run reale dopo U6 (chiusura con T9)
+- [x] AC8 e AC9 verdi sul run reale dopo U6 (run 48089814721, 2026-12-08)
