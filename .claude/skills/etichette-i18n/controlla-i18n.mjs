@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Controllo deterministico delle etichette i18n, senza dipendenze.
 //
-//   node controlla-i18n.mjs [radice-progetto] [--inutilizzate]
+//   node controlla-i18n.mjs [radice-progetto] [--inutilizzate] [--rigoroso]
 //
 // Riporta, in forma compatta:
 //   1. chiavi usate nel frontend ma assenti in qualche lingua (src/main/webapp/i18n/<lingua>/*.json)
@@ -10,18 +10,21 @@
 //   4. chiavi dinamiche ('prefisso.' + variabile): non verificabili staticamente, vanno controllate a mano
 //   5. con --inutilizzate: chiavi mai usate staticamente (rumoroso: JHipster ne usa molte in modo dinamico)
 //
-// Le lingue si leggono da .yo-rc.json. Exit code 1 se manca almeno una chiave: usabile anche in CI.
+// Le lingue si leggono da .yo-rc.json. Exit code 1 se manca almeno una chiave.
 //
-// Eccezioni motivate all'avviso sui valori identici: eccezioni-i18n.json, accanto a questo script,
-// nella forma { "<lingua>": { "<chiave>": "<motivo>" } }. Le voci senza motivo sono rifiutate, quelle
-// con chiave sparita o valore non più identico sono segnalate. Nessuna delle due cambia l'exit code.
+// Eccezioni motivate all'avviso sui valori identici: <radice>/src/main/webapp/i18n/eccezioni-i18n.json,
+// cioè nel progetto analizzato, nella forma { "<lingua>": { "<chiave>": "<motivo>" } }. Le voci senza
+// motivo sono rifiutate, quelle con chiave sparita o valore non più identico sono segnalate.
+// Senza opzioni nessuna delle due, né l'avviso sui valori identici, cambia l'exit code; con --rigoroso
+// (usato in CI) sì: exit code 1 anche se l'avviso, le eccezioni rifiutate o quelle non più valide non
+// sono vuoti. Le chiavi dinamiche non incidono mai sull'exit code.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, relative } from 'node:path';
 
 const args = process.argv.slice(2);
 const root = args.find(a => !a.startsWith('--')) ?? process.cwd();
 const showUnused = args.includes('--inutilizzate');
+const strict = args.includes('--rigoroso');
 const rel = p => relative(root, p);
 
 const jhipster = JSON.parse(readFileSync(join(root, '.yo-rc.json'), 'utf8'))['generator-jhipster'];
@@ -163,8 +166,9 @@ section(
     return `${prefix}…   ← ${where}   [chiavi col prefisso → ${covered}]`;
   }),
 );
-// Valori probabilmente non tradotti: stessa frase in tutte le lingue. Si considerano solo i testi di
-// almeno 3 parole, perché "ID", "Email" o "Password" identici sono legittimi. Non incide sull'exit code.
+// Valori probabilmente non tradotti: stesso testo in tutte le lingue, di qualunque lunghezza. Quelli
+// legittimi ("ID", "Email", "p95") si dichiarano fra le eccezioni motivate. Incide sull'exit code solo
+// con --rigoroso.
 const values = Object.fromEntries(
   langs.map(lang => {
     const map = new Map();
@@ -182,7 +186,7 @@ const values = Object.fromEntries(
 const native = jhipster.nativeLanguage ?? langs[0];
 
 // Eccezioni motivate: voci lasciate identiche di proposito (termini tecnici), con il motivo scritto.
-const exceptionsFile = join(dirname(fileURLToPath(import.meta.url)), 'eccezioni-i18n.json');
+const exceptionsFile = join(webapp, 'i18n', 'eccezioni-i18n.json');
 const exceptions = new Map(); // "lingua chiave" -> motivo
 const rejected = [];
 const obsolete = [];
@@ -213,14 +217,7 @@ const untranslated = langs
   .flatMap(l =>
     [...values[l]]
       .filter(([k]) => !k.includes('jhipster-needle')) // segnaposto del generatore: "do not translate!"
-      .filter(
-        ([k, v]) =>
-          values[native].get(k) === v &&
-          v
-            .replace(/\{\{[^}]*\}\}|<[^>]+>/g, ' ')
-            .trim()
-            .split(/\s+/).length >= 3,
-      )
+      .filter(([k, v]) => values[native].get(k) === v)
       .filter(([k]) => !(exceptions.has(`${l} ${k}`) && applied.push(`[${l}] ${k}`)))
       .map(([k, v]) => `[${l}] ${k} = "${v.length > 70 ? `${v.slice(0, 67)}...` : v}"`),
   );
@@ -240,4 +237,13 @@ console.log(
 );
 if (applied.length) console.log(`Eccezioni motivate applicate all'avviso sui valori identici: ${applied.length} (${applied.join(', ')})`);
 console.log(out.length ? out.join('\n') : '\nNessuna chiave mancante.');
-process.exit(missing > 0 ? 1 : 0);
+
+const failed = [];
+if (missing > 0) failed.push(`${missing} chiavi mancanti o in disparità`);
+if (strict) {
+  if (untranslated.length) failed.push(`${untranslated.length} valori identici a '${native}' senza eccezione motivata`);
+  if (rejected.length) failed.push(`${rejected.length} eccezioni rifiutate`);
+  if (obsolete.length) failed.push(`${obsolete.length} eccezioni non più valide`);
+}
+if (failed.length) console.log(`\nControllo fallito${strict ? ' (--rigoroso)' : ''}: ${failed.join('; ')}.`);
+process.exit(failed.length ? 1 : 0);

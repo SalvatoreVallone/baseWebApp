@@ -71,6 +71,7 @@ applicabile.
 | CSP prod | Rimossi `'unsafe-eval'` e allowlist `storage.googleapis.com` da `script-src`; aggiunti `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'self'` | `config/application-prod.yml` (`jhipster.security.content-security-policy`) |
 | Actuator | In prod esposti solo `health,info,prometheus,metrics,jhimetrics` (B4d: `jhimetrics`, sola lettura e sotto ADMIN, aggrega gli stessi dati di `prometheus`/`metrics` per la pagina Metrics). Niente `env`/`configprops`/`liquibase`/`threaddump`/`loggers`. Riesporre un endpoint è una scelta del deploy, con i rischi sotto | `config/application-prod.yml` |
 | Metriche | `/management/prometheus` non più pubblico: ricade sotto ADMIN | `config/SecurityConfiguration.java` |
+| Info pubblico *(B4f)* | In prod `/management/info` resta pubblico ma non pubblica `git` (commit, branch, describe) né `build` (artifact, group, versione, data): solo `activeProfiles` e `display-ribbon-on-profiles`, che il frontend legge anche da anonimo | `config/application-prod.yml` (`management.info.*`) |
 | Dipendenze | Profilo Maven `security` (OWASP dependency-check) + script `npm audit` + workflow CI | `pom.xml`, `package.json`, `.github/workflows/security.yml` |
 | Brute-force login *(B2b)* | Rate limit dei tentativi di autenticazione falliti per client: oltre soglia `429` con `Retry-After` | `security/LoginRateLimiter.java`, `web/filter/LoginRateLimitFilter.java` (§4.1) |
 
@@ -95,6 +96,22 @@ dei thread) e Health. Un deploy può riesporre un endpoint con `MANAGEMENT_ENDPO
   a un safepoint. Serve di rado (deadlock).
 - **`jhiopenapigroups`** con il profilo `api-docs` (pagina API): l'intero contratto API, inclusi gli
   endpoint di management. Escluso in prod ([`deploy.md`](deploy.md) §1.2).
+
+**`/management/info` in prod (B4f).** L'endpoint resta `permitAll` perché il frontend lo chiama
+all'avvio anche da anonimo (nastro dei profili, voce API della navbar). La risposta in prod è
+`{"display-ribbon-on-profiles":"dev","activeProfiles":["prod"]}`: niente commit né branch, che
+permetterebbero di confrontare il codice pubblico e capire quali correzioni mancano. La versione
+mostrata nella navbar non viene da qui (è fissata nel bundle a compile-time) ed è comunque pubblica.
+Rischi residui, accettati:
+
+- **Profili attivi pubblici.** Un deploy che aggiunge profili (es. `api-docs`, sconsigliato in
+  [`deploy.md`](deploy.md) §1.2) li rende visibili a chiunque.
+- **Ogni proprietà `info.*` è pubblica** (`management.info.env.enabled: true`, che serve a
+  `display-ribbon-on-profiles`), comprese le variabili d'ambiente `INFO_*`: mai segreti né dati
+  interni sotto `info.*`.
+- **Riattivazione dal deploy.** `MANAGEMENT_INFO_GIT_ENABLED=true` o `MANAGEMENT_INFO_BUILD_ENABLED=true`
+  rendono di nuovo pubblici commit e dati di build: sconsigliato. La versione in esecuzione si
+  ricava dal tag `sha-<7>` o dal digest dell'immagine ([`deploy.md`](deploy.md) §1.1).
 
 > **Nota di verifica (aggiornata il 2026-12-05, step B4):** gli hardening sono verificati
 > **solo in CI e in locale**, non ancora su un'istanza pubblica (i due target di

@@ -29,6 +29,9 @@
   `main` **dopo** che il workflow `ci` è verde sullo stesso commit:
   - `ghcr.io/<owner>/basewebapp:sha-<7 caratteri>` — il tag da usare nei deploy;
   - `ghcr.io/<owner>/basewebapp:main` — mobile, solo per comodità: **mai** nei deploy.
+- **Versione in esecuzione:** il commit si legge dal tag `sha-<7>` dell'immagine o dal suo digest
+  (sulla VM `docker inspect --format '{{.Config.Image}}' <container>` dà `ghcr.io/<owner>/basewebapp:sha-<7>`,
+  `docker image inspect --format '{{index .RepoDigests 0}}' <immagine>` il digest; revisione del servizio su Cloud Run), non da `/management/info`, che in prod non pubblica `git` né `build` (B4f, `sicurezza.md` §4).
 - Pacchetto **pubblico** (D3): l'immagine non contiene segreti. La visibilità si imposta una volta
   dalle impostazioni del pacchetto su GitHub (azione U5). Se diventerà privato: sulla VM serve un
   token `read:packages` (`docker login ghcr.io`), su Cloud Run va rivista l'origine (§3.4).
@@ -66,6 +69,7 @@ di `application-prod.yml`; quelle del solo compose servono a `compose.yml` e a C
 | `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | — (Caddy è su rete privata, già fidata) | Fac., da decidere in B4a | default di Tomcat: loopback, link-local, reti private | No | Proxy fidati: elenco CIDR separato da virgole (es. `203.0.113.0/24`) oppure espressione regolare; **sostituisce** il default |
 | `SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES` | — | Fac., da decidere in B4a | vuota | No | Proxy intermedi fidati quando compaiono in `X-Forwarded-For`: **espressione regolare**, non CIDR (es. `203\.0\.113\.\d+`) (§3.7) |
 | `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE` | Fac. (\*) | Fac. | `health,info,prometheus,metrics,jhimetrics` (`application-prod.yml`) | No | Endpoint dell'actuator esposti (sotto ADMIN, salvo health e info). **Sostituisce** la lista: va ripetuta per intero, altrimenti spariscono health (healthcheck del compose) e prometheus. Es. per la pagina Logs: `health,info,prometheus,metrics,jhimetrics,loggers`. Rischi e endpoint da non esporre mai (`env`, `configprops`): `sicurezza.md` §4 |
+| `MANAGEMENT_INFO_GIT_ENABLED`, `MANAGEMENT_INFO_BUILD_ENABLED` | Fac. (\*), sconsigliate | Fac., sconsigliate | `false` (`application-prod.yml`) | No | Con `true` `/management/info`, pubblico, torna a mostrare a chiunque commit e branch (`git`) o artifact e versione (`build`). La versione in esecuzione si ricava dall'immagine (§1.1). Rischi: `sicurezza.md` §4 |
 | `JAVA_OPTS` | Fac. | Fac. | compose: `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` | No | Letta dall'entrypoint |
 | `PORT` | — | Impostata da Cloud Run (`--port=8080`) | — | No | L'app ascolta comunque su `8080` (`server.port`) |
 | `APP_IMAGE` | Obbl. (`.env`) | — | — | No | `ghcr.io/<owner>/basewebapp:sha-<7>` |
@@ -143,7 +147,9 @@ Controlla, una riga per controllo, fermandosi al primo fallimento (exit code ≠
 - `Strict-Transport-Security` uguale a `max-age=31536000 ; includeSubDomains` (niente `preload`);
 - redirect `http://` → `https://` (salvo `--no-http-redirect`, per `run.app`);
 - `index.html` e `swagger-ui/index.html` senza script inline (la CSP li bloccherebbe);
-- `/management/health` 200, `UP`, senza dettagli; `/management/prometheus` 401;
+- `/management/health` 200, `UP`, senza dettagli;
+- `/management/info` 200 senza token, con `activeProfiles` e senza `git` né `build` (B4f);
+- `/management/prometheus` 401;
   `/management/env`, `/v3/api-docs`, `/management` (discovery), `/management/jhimetrics` e
   `/management/loggers` 401 o 404 senza token;
 - con `--default-accounts`: login `admin`/`admin` e `user`/`user` rifiutati (401);

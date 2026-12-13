@@ -57,6 +57,17 @@ management:
         #   SOSTITUISCE questa lista e va quindi ripetuta per intero (health serve all'healthcheck).
         #   Rischi in docs/sicurezza.md §4 e §7, procedura in docs/deploy.md §1.2.
         include: 'health,info,prometheus,metrics,jhimetrics'
+  info:
+    # B4f: /management/info è pubblico (lo legge il frontend anche da anonimo), quindi in prod non
+    # pubblica git (commit, branch, describe) né build (artifact, group, versione, time). Restano
+    # activeProfiles e display-ribbon-on-profiles, gli unici campi che il frontend usa (nastro, navbar).
+    # La versione in esecuzione si ricava dal tag sha-<7> o dal digest dell'immagine (docs/deploy.md).
+    # Riattivarli da deploy (MANAGEMENT_INFO_GIT_ENABLED, MANAGEMENT_INFO_BUILD_ENABLED) li rende di
+    # nuovo pubblici a chiunque: sconsigliato, vedi docs/sicurezza.md §4.
+    git:
+      enabled: false
+    build:
+      enabled: false
   prometheus:
     metrics:
       export:

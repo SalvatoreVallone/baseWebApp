@@ -19,7 +19,7 @@ Riassume la Definition of Done di `docs/sviluppo-autonomo.md` §4 in comandi ese
 | Frontend | `npx ng test --no-watch --include "**/<nome>.spec.ts"` | I test del componente toccato; tutta la suite con `npm test` |
 | Frontend | `npm run webapp:build:prod` | Build di produzione |
 | Formattazione | `npm run prettier:check` | Copre `src/**` e i `*.md` di radice, **non** `docs/` né `.claude/`: lì i Markdown sono scritti a mano, e il JS/TS lo controlla `npm run lint` |
-| i18n | `node .claude/skills/etichette-i18n/controlla-i18n.mjs` | Chiavi mancanti in una lingua, disparità, chiavi dinamiche |
+| i18n | `node .claude/skills/etichette-i18n/controlla-i18n.mjs --rigoroso` | Chiavi mancanti in una lingua, disparità, chiavi dinamiche; con `--rigoroso` (come il passo "Controllo i18n" della CI) anche valori `it` identici a `en` senza eccezione motivata ed eccezioni rifiutate o non più valide |
 | Starter | `./mvnw -ntp -f starters/ai-ml-integration-starter/pom.xml verify` | Test dello starter, jar dei sorgenti e del javadoc (doclint attivo) |
 | Starter, release (pom, profilo `release`, script o workflow di release toccati) | `bash starters/ai-ml-integration-starter/release-dry-run.sh <dir>` poi `bash starters/consumer-check/consumer-check.sh <versione> <dir>`; shellcheck dei tre script (`release-check.sh`, `release-dry-run.sh`, `consumer-check.sh`) | Come il job `Starter AI/ML (prova della release)` di `ci.yml`: bundle firmato con chiave effimera e non caricato, metadati del pom pubblicato, consumer con `.m2` vuoto. Serve `gpg`. La pubblicazione vera si verifica solo dopo il merge, dal tag (README dello starter, `Procedura di una release`) |
 

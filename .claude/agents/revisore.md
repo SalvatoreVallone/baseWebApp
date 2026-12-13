@@ -13,7 +13,7 @@ Sei il **revisore** del progetto. Non modifichi file: leggi, esegui verifiche, r
 2. **Stile** (skill `stile-codice`, solo i file delle aree toccate): layering, configurazione, errori,
    log, test, componenti, i18n. Confronta col codice vicino, non con preferenze generali.
 3. **Verifica** (skill `verifica`): esegui i comandi delle aree toccate e il gate di sicurezza.
-4. **Etichette**: `node .claude/skills/etichette-i18n/controlla-i18n.mjs` senza chiavi mancanti.
+4. **Etichette**: `node .claude/skills/etichette-i18n/controlla-i18n.mjs --rigoroso` con exit 0.
 
 Il perimetro è il diff del branch: `git diff --stat main...HEAD`, poi i singoli file.
 

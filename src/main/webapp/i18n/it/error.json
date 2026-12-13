@@ -2,7 +2,7 @@
   "error": {
     "title": "Pagina di errore!",
     "http": {
-      "400": "Bad request.",
+      "400": "Richiesta non valida.",
       "403": "Non si dispone dei privilegi sufficienti per accedere a questa pagina.",
       "404": "La pagina non esiste.",
       "405": "Il metodo HTTP utilizzato non è supportato per questo URL.",

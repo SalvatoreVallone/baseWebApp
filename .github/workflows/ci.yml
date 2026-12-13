@@ -144,6 +144,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Controllo i18n
+        # Script senza dipendenze: prima di npm ci, così fallisce in pochi secondi.
+        run: node .claude/skills/etichette-i18n/controlla-i18n.mjs --rigoroso
       - name: Install dependencies
         run: npm ci
       - name: Prettier

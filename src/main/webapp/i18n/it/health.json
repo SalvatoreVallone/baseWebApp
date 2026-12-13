@@ -14,9 +14,9 @@
       "diskSpace": "Spazio su disco",
       "ssl": "SSL",
       "mail": "Email",
-      "livenessState": "Liveness state",
-      "readinessState": "Readiness state",
-      "ping": "Application",
+      "livenessState": "Stato di liveness",
+      "readinessState": "Stato di readiness",
+      "ping": "Applicazione",
       "db": "Database"
     },
     "table": {
@@ -24,9 +24,9 @@
       "status": "Stato"
     },
     "status": {
-      "UNKNOWN": "UNKNOWN",
+      "UNKNOWN": "SCONOSCIUTO",
       "UP": "DISPONIBILE",
-      "OUT_OF_SERVICE": "OUT_OF_SERVICE",
+      "OUT_OF_SERVICE": "FUORI SERVIZIO",
       "DOWN": "NON DISPONIBILE"
     }
   }
