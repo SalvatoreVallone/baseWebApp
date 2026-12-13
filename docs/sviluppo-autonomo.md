@@ -59,7 +59,8 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B4a — Verifica reale dei deploy | verifica su istanza reale dei due target preparati in B4 (server Oracle A1, cloud Cloud Run + Neon) | 🔒 account | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` su Maven Central | ✅ | `claude/dreamy-hamilton-a5adm7` | #29, #30 (mergiate), tag `starter-v0.1.0` |
 | B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
-| B4d — Pagine admin in produzione | decidere cosa mostrare di Metrics, Configuration, Logs e API docs con l'actuator ridotto di B2 | ⬜ | — | — |
+| B4d — Pagine admin in produzione | decidere cosa mostrare di Metrics, Configuration, Logs e API docs con l'actuator ridotto di B2 | 🔜 in corso | `claude/dreamy-hamilton-a5adm7` | — |
+| B4f — `/management/info` pubblico | oggi mostra a chiunque commit, branch e profili attivi: ridurre i dati o limitarlo agli admin, valutando la versione mostrata nella navbar | ⬜ | — | — |
 | B4e — Difetti minori del frontend generato | errori in console e versione "vunknown" trovati nella prova di B4 | 🔜 in review | `claude/dreamy-hamilton-a5adm7` | — |
 | B5 — Archetype/create-app | ricetta ripetibile per avviare un consumer | ⬜ (sbloccato da B4b) | — | — |
 
