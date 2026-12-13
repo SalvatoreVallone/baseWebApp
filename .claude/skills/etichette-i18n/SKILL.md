@@ -20,17 +20,37 @@ description: "Controllo e installazione delle etichette e dei messaggi i18n di b
 ```bash
 node .claude/skills/etichette-i18n/controlla-i18n.mjs            # mancanti, parità, dinamiche, non tradotte
 node .claude/skills/etichette-i18n/controlla-i18n.mjs --inutilizzate   # in più: chiavi mai usate (rumoroso)
+node .claude/skills/etichette-i18n/controlla-i18n.mjs --rigoroso       # come in CI: blocca anche gli avvisi
 ```
 
 Exit code 1 se manca qualcosa. L'avviso "valori identici a 'en'" segnala testi probabilmente non
-tradotti (frasi di almeno 3 parole uguali in due lingue): non blocca, va valutato.
+tradotti: **ogni** valore uguale in due lingue, di qualunque lunghezza ("Refresh list" come "ID").
+Senza opzioni non blocca, va valutato: o si traduce, o si registra un'eccezione motivata.
 
-Le voci lasciate identiche di proposito (termini tecnici) vanno in
-[`eccezioni-i18n.json`](eccezioni-i18n.json), nella forma `{ "<lingua>": { "<chiave>": "<motivo>" } }`,
-con un motivo scritto. Lo script le esclude dall'avviso e dichiara quante ne ha applicate. Rifiuta,
-con un errore, le voci senza motivo (che quindi restano nell'avviso), e segnala in un avviso le
-eccezioni non più valide: chiave sparita o valore non più identico a `en`, da rimuovere dal file.
-Nessuno dei due casi cambia l'exit code.
+Le voci lasciate identiche di proposito vanno nel file di eccezioni **del progetto analizzato**,
+`src/main/webapp/i18n/eccezioni-i18n.json` (accanto ai testi, non finisce nel bundle), nella forma
+`{ "<lingua>": { "<chiave>": "<motivo>" } }`, nell'ordine dei file `it`. Lo script le esclude
+dall'avviso e dichiara quante ne ha applicate. Rifiuta, con un errore, le voci senza motivo (che quindi
+restano nell'avviso), e segnala in un avviso le eccezioni non più valide: chiave sparita o valore non
+più identico a `en`, da rimuovere dal file. Un progetto senza il file non ha eccezioni: vede l'avviso
+completo.
+
+Motivi standard (stesso testo per tutte le voci dello stesso gruppo, da
+`specs/B3e2-testi-brevi/analisi.md`):
+
+- Nome proprio di prodotto o servizio
+- Sigla o abbreviazione uguale in italiano
+- Parola inglese d'uso corrente in italiano, già usata negli altri testi italiani
+- Termine tecnico lasciato in inglese, coerente con le voci vicine dello stesso blocco
+- Termine di dominio di Spring Security, lasciato in inglese e al maschile come deciso in B3e
+- Nome di uno stato o di un campo dei thread della JVM (Thread.State, ThreadInfo)
+- Percentile, notazione statistica uguale in italiano
+
+Con `--rigoroso` l'exit code è 1 anche se l'avviso sui valori identici, le eccezioni rifiutate o
+quelle non più valide non sono vuoti; l'ultima riga dice quale regola ha fallito. Le chiavi dinamiche
+non incidono mai sull'exit code. La CI (job `frontend` di `.github/workflows/ci.yml`, passo
+"Controllo i18n") lo esegue con `--rigoroso`: una chiave nuova con valore identico a `en` va tradotta
+o registrata prima della PR.
 
 ## Come si aggiunge una chiave
 
