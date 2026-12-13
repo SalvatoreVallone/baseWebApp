@@ -29,7 +29,8 @@
           "stacktrace": "Stacktrace",
           "show": "Show Stacktrace",
           "hide": "Hide Stacktrace"
-        }
+        },
+        "unavailable": "Thread dump is not available in this environment."
       },
       "gc": {
         "title": "Garbage collections"

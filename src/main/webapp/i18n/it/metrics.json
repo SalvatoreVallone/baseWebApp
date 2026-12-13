@@ -29,7 +29,8 @@
           "stacktrace": "Stacktrace",
           "show": "Show",
           "hide": "Hide"
-        }
+        },
+        "unavailable": "Il dump dei thread non è disponibile in questo ambiente."
       },
       "gc": {
         "title": "Garbage collections"
