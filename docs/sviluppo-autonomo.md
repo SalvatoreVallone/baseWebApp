@@ -59,7 +59,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B4a — Verifica reale dei deploy | verifica su istanza reale dei due target preparati in B4 (server Oracle A1, cloud Cloud Run + Neon) | 🔒 account | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` su Maven Central | ✅ | `claude/dreamy-hamilton-a5adm7` | #29, #30 (mergiate), tag `starter-v0.1.0` |
 | B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ⬜ | — | — |
-| B4d — Pagine admin in produzione | decidere cosa mostrare di Metrics, Configuration, Logs e API docs con l'actuator ridotto di B2 | 🔜 in corso | `claude/dreamy-hamilton-a5adm7` | — |
+| B4d — Pagine admin in produzione | decidere cosa mostrare di Metrics, Configuration, Logs e API docs con l'actuator ridotto di B2 | 🔜 in review | `claude/dreamy-hamilton-a5adm7` | — |
 | B4f — `/management/info` pubblico | oggi mostra a chiunque commit, branch e profili attivi: ridurre i dati o limitarlo agli admin, valutando la versione mostrata nella navbar | ⬜ | — | — |
 | B4e — Difetti minori del frontend generato | errori in console e versione "vunknown" trovati nella prova di B4 | 🔜 in review | `claude/dreamy-hamilton-a5adm7` | — |
 | B5 — Archetype/create-app | ricetta ripetibile per avviare un consumer | ⬜ (sbloccato da B4b) | — | — |
@@ -96,9 +96,10 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 6. **B4d — Pagine admin in produzione** (🔜 in review, spec `specs/B4d-pagine-admin-prod/`: menu e rotte admin guidati dagli endpoint esposti, `jhimetrics` riesposto in prod, `loggers` attivabile dal deploy, niente `javascript:` né script inline in Swagger UI) (decisione dell'utente in B4, step a parte). Con
    l'esposizione minima dell'actuator di B2 (`health,info,prometheus,metrics`) e OpenAPI disattivato in
    prod, le pagine *Metrics*, *Configuration*, *Logs* e *API* dell'amministrazione restano vuote (404 su
-   `jhimetrics`, `threaddump`, `env`, `configprops`, `loggers`, `/v3/api-docs`). Opzioni da decidere:
-   lasciarle così, nasconderle in prod, oppure riesporre solo alcuni endpoint ai soli `ROLE_ADMIN`
-   (es. `loggers`) valutando il rischio con `sicurezza.md` §4. Parte dall'`analista`. Da B4e: il
+   `jhimetrics`, `threaddump`, `env`, `configprops`, `loggers`, `/v3/api-docs`). Deciso dall'utente
+   il 2026-12-13 (`specs/B4d-pagine-admin-prod/analisi.md`, "Decisioni dell'utente"): pagine e voci
+   di menu mostrate solo se l'endpoint è esposto, `jhimetrics` riesposto ai soli `ROLE_ADMIN`,
+   `loggers` attivabile dal deploy valutando il rischio con `sicurezza.md` §4. Da B4e: il
    pulsante *Show Stacktrace* di `metrics-modal-threads.html` usa ancora `href="javascript:…"` (bloccato
    dalla CSP) e `swagger-ui/index.html` ha script inline.
 7. **B4e — Difetti minori del frontend generato** (🔜 in review: corretti NG0951 e link `javascript:`, versione di riserva da `package.json`; i 401 di `/api/account` da anonimo restano, accettati dall'utente; `metrics-modal-threads` e `swagger-ui` passano a B4d) (fix piccoli del `coder`, emersi dalla prova nel

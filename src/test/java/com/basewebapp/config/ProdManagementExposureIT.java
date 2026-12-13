@@ -2,11 +2,14 @@ package com.basewebapp.config;
 
 import static com.basewebapp.security.jwt.JwtAuthenticationTestUtils.BEARER;
 import static com.basewebapp.security.jwt.JwtAuthenticationTestUtils.createValidToken;
+import static com.basewebapp.security.jwt.JwtAuthenticationTestUtils.createValidTokenForUser;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.basewebapp.security.AuthoritiesConstants;
 import com.basewebapp.security.jwt.JwtAuthenticationTestUtils;
 import java.io.IOException;
 import java.util.List;
@@ -104,7 +107,11 @@ class ProdManagementExposureIT {
 
     @Test
     void adminShouldDiscoverExposedEndpoints() throws Exception {
-        mvc.perform(get("/management").header(AUTHORIZATION, BEARER + createValidToken(jwtKey))).andExpect(status().isOk());
+        mvc.perform(get("/management").header(AUTHORIZATION, BEARER + createValidToken(jwtKey)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$._links.jhimetrics").exists())
+            .andExpect(jsonPath("$._links.env").doesNotExist())
+            .andExpect(jsonPath("$._links.configprops").doesNotExist());
     }
 
     @ParameterizedTest
@@ -113,6 +120,13 @@ class ProdManagementExposureIT {
         mvc.perform(get("/management/" + endpoint).header(AUTHORIZATION, BEARER + createValidToken(jwtKey))).andExpect(
             status().isNotFound()
         );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "/management", "/management/jhimetrics" })
+    void userWithoutAdminShouldBeForbidden(String path) throws Exception {
+        String token = createValidTokenForUser(jwtKey, "user", List.of(AuthoritiesConstants.USER));
+        mvc.perform(get(path).header(AUTHORIZATION, BEARER + token)).andExpect(status().isForbidden());
     }
 
     @ParameterizedTest
