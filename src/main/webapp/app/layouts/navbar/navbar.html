@@ -86,31 +86,38 @@
               </a>
             </li>
             <!-- jhipster-needle-add-element-to-admin-menu - JHipster will add entities to the admin menu here -->
-            <li>
-              <a class="dropdown-item" routerLink="/admin/metrics" routerLinkActive="active" (click)="collapseNavbar()">
-                <fa-icon icon="tachometer-alt" [fixedWidth]="true" />
-                <span jhiTranslate="global.menu.admin.metrics">Metrics</span>
-              </a>
-            </li>
+            <!-- B4d: Metrics, Configuration, Logs e API solo se il deploy espone i loro endpoint (adminPages) -->
+            @if (adminPages().metrics) {
+              <li>
+                <a class="dropdown-item" routerLink="/admin/metrics" routerLinkActive="active" (click)="collapseNavbar()">
+                  <fa-icon icon="tachometer-alt" [fixedWidth]="true" />
+                  <span jhiTranslate="global.menu.admin.metrics">Metrics</span>
+                </a>
+              </li>
+            }
             <li>
               <a class="dropdown-item" routerLink="/admin/health" routerLinkActive="active" (click)="collapseNavbar()">
                 <fa-icon icon="heart" [fixedWidth]="true" />
                 <span jhiTranslate="global.menu.admin.health">Health</span>
               </a>
             </li>
-            <li>
-              <a class="dropdown-item" routerLink="/admin/configuration" routerLinkActive="active" (click)="collapseNavbar()">
-                <fa-icon icon="cogs" [fixedWidth]="true" />
-                <span jhiTranslate="global.menu.admin.configuration">Configuration</span>
-              </a>
-            </li>
-            <li>
-              <a class="dropdown-item" routerLink="/admin/logs" routerLinkActive="active" (click)="collapseNavbar()">
-                <fa-icon icon="tasks" [fixedWidth]="true" />
-                <span jhiTranslate="global.menu.admin.logs">Logs</span>
-              </a>
-            </li>
-            @if (openAPIEnabled()) {
+            @if (adminPages().configuration) {
+              <li>
+                <a class="dropdown-item" routerLink="/admin/configuration" routerLinkActive="active" (click)="collapseNavbar()">
+                  <fa-icon icon="cogs" [fixedWidth]="true" />
+                  <span jhiTranslate="global.menu.admin.configuration">Configuration</span>
+                </a>
+              </li>
+            }
+            @if (adminPages().logs) {
+              <li>
+                <a class="dropdown-item" routerLink="/admin/logs" routerLinkActive="active" (click)="collapseNavbar()">
+                  <fa-icon icon="tasks" [fixedWidth]="true" />
+                  <span jhiTranslate="global.menu.admin.logs">Logs</span>
+                </a>
+              </li>
+            }
+            @if (adminPages().docs) {
               <li>
                 <a class="dropdown-item" routerLink="/admin/docs" routerLinkActive="active" (click)="collapseNavbar()">
                   <fa-icon icon="book" [fixedWidth]="true" />

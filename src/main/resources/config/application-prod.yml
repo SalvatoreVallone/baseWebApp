@@ -47,8 +47,16 @@ management:
     web:
       exposure:
         # Hardening B2: in prod esponi solo gli endpoint necessari (niente env/configprops/liquibase/
-        # threaddump ecc., che sono info-leak anche se protetti da ADMIN). Vedi docs/sicurezza.md.
-        include: 'health,info,prometheus,metrics'
+        # threaddump ecc., che sono info-leak anche se protetti da ADMIN). Vedi docs/sicurezza.md §4.
+        # B4d: + jhimetrics (sola lettura, sotto ROLE_ADMIN), che aggrega gli stessi dati di
+        # prometheus/metrics e alimenta la pagina Metrics. Il menu Amministrazione mostra solo le
+        # pagine i cui endpoint sono esposti (discovery di /management).
+        # - Mai da esporre in prod: env, configprops (nomi di tutte le variabili d'ambiente; con
+        #   show-values, segreti in chiaro).
+        # - Riesporre altro (es. loggers) da deploy: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE, che
+        #   SOSTITUISCE questa lista e va quindi ripetuta per intero (health serve all'healthcheck).
+        #   Rischi in docs/sicurezza.md §4 e §7, procedura in docs/deploy.md §1.2.
+        include: 'health,info,prometheus,metrics,jhimetrics'
   prometheus:
     metrics:
       export:

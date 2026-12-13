@@ -1,12 +1,15 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, Signal, computed, inject, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { NgbCollapse } from '@ng-bootstrap/ng-bootstrap/collapse';
 import { NgbDropdown, NgbDropdownMenu, NgbDropdownToggle } from '@ng-bootstrap/ng-bootstrap/dropdown';
 import { TranslateService } from '@ngx-translate/core';
+import { switchMap } from 'rxjs';
 import { environment } from 'environments/environment';
 
+import { ManagementEndpointsService, isAdminPageAvailable } from 'app/admin/management-endpoints.service';
 import { LANGUAGES } from 'app/config';
 import { AccountService, StateStorageService } from 'app/core/auth';
 import { ProfileService } from 'app/layouts/profiles/profile.service';
@@ -41,12 +44,25 @@ export default class Navbar implements OnInit {
   readonly openAPIEnabled = signal(false);
   readonly version: string;
   readonly account = inject(AccountService).account;
+  // B4d: voci di Amministrazione mostrate solo se il deploy espone gli endpoint dell'actuator che
+  // usano (discovery di /management, letta solo per ROLE_ADMIN e di nuovo a ogni cambio di account).
+  readonly managementEndpoints: Signal<ReadonlySet<string>>;
+  readonly adminPages = computed(() => {
+    const endpoints = this.managementEndpoints();
+    return {
+      metrics: isAdminPageAvailable('metrics', endpoints),
+      configuration: isAdminPageAvailable('configuration', endpoints),
+      logs: isAdminPageAvailable('logs', endpoints),
+      docs: this.openAPIEnabled() && isAdminPageAvailable('docs', endpoints),
+    };
+  });
 
   private readonly loginService = inject(LoginService);
   private readonly translateService = inject(TranslateService);
   private readonly stateStorageService = inject(StateStorageService);
   private readonly profileService = inject(ProfileService);
   private readonly router = inject(Router);
+  private readonly managementEndpointsService = inject(ManagementEndpointsService);
 
   constructor() {
     const { VERSION } = environment;
@@ -55,6 +71,12 @@ export default class Navbar implements OnInit {
     } else {
       this.version = '';
     }
+    this.managementEndpoints = toSignal(
+      toObservable(this.account).pipe(switchMap(() => this.managementEndpointsService.exposedEndpoints())),
+      {
+        initialValue: new Set<string>(),
+      },
+    );
   }
 
   ngOnInit(): void {

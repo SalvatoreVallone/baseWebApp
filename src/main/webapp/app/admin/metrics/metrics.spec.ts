@@ -4,6 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
+import { ManagementEndpointsService } from 'app/admin/management-endpoints.service';
+
 import Metrics from './metrics';
 import { MetricsModel, Thread } from './metrics.model';
 import { MetricsService } from './metrics.service';
@@ -12,6 +14,7 @@ describe('Metrics', () => {
   let comp: Metrics;
   let fixture: ComponentFixture<Metrics>;
   let service: MetricsService;
+  let managementEndpointsService: ManagementEndpointsService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -23,6 +26,7 @@ describe('Metrics', () => {
     fixture = TestBed.createComponent(Metrics);
     comp = fixture.componentInstance;
     service = TestBed.inject(MetricsService);
+    managementEndpointsService = TestBed.inject(ManagementEndpointsService);
   });
 
   describe('ngOnInit', () => {
@@ -42,6 +46,7 @@ describe('Metrics', () => {
       } as unknown as MetricsModel;
       const threadDump = { threads: [{ threadName: 'thread 1' } as Thread] };
 
+      vi.spyOn(managementEndpointsService, 'exposedEndpoints').mockReturnValue(of(new Set(['jhimetrics', 'threaddump'])));
       vi.spyOn(service, 'getMetrics').mockReturnValue(of(metrics));
       vi.spyOn(service, 'threadDump').mockReturnValue(of(threadDump));
 
@@ -50,8 +55,26 @@ describe('Metrics', () => {
 
       // THEN
       expect(service.getMetrics).toHaveBeenCalled();
+      expect(service.threadDump).toHaveBeenCalled();
       expect(comp.metrics()).toEqual(metrics);
       expect(comp.threads()).toEqual(threadDump.threads);
+      expect(comp.updatingMetrics()).toBeFalsy();
+    });
+
+    it('should show the metrics without calling threaddump when it is not exposed (B4d)', () => {
+      // GIVEN
+      const metrics = { garbageCollector: {} } as unknown as MetricsModel;
+      vi.spyOn(managementEndpointsService, 'exposedEndpoints').mockReturnValue(of(new Set(['jhimetrics'])));
+      vi.spyOn(service, 'getMetrics').mockReturnValue(of(metrics));
+      vi.spyOn(service, 'threadDump');
+
+      // WHEN
+      comp.ngOnInit();
+
+      // THEN
+      expect(service.threadDump).not.toHaveBeenCalled();
+      expect(comp.metrics()).toEqual(metrics);
+      expect(comp.threads()).toBeUndefined();
       expect(comp.updatingMetrics()).toBeFalsy();
     });
   });
