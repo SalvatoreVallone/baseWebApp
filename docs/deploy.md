@@ -30,8 +30,8 @@
   - `ghcr.io/<owner>/basewebapp:sha-<7 caratteri>` — il tag da usare nei deploy;
   - `ghcr.io/<owner>/basewebapp:main` — mobile, solo per comodità: **mai** nei deploy.
 - **Versione in esecuzione:** il commit si legge dal tag `sha-<7>` dell'immagine o dal suo digest
-  (`docker inspect --format '{{.Image}}' <container>` sulla VM, revisione del servizio su Cloud
-  Run), non da `/management/info`, che in prod non pubblica `git` né `build` (B4f, `sicurezza.md` §4).
+  (sulla VM `docker inspect --format '{{.Config.Image}}' <container>` dà `ghcr.io/<owner>/basewebapp:sha-<7>`,
+  `docker image inspect --format '{{index .RepoDigests 0}}' <immagine>` il digest; revisione del servizio su Cloud Run), non da `/management/info`, che in prod non pubblica `git` né `build` (B4f, `sicurezza.md` §4).
 - Pacchetto **pubblico** (D3): l'immagine non contiene segreti. La visibilità si imposta una volta
   dalle impostazioni del pacchetto su GitHub (azione U5). Se diventerà privato: sulla VM serve un
   token `read:packages` (`docker login ghcr.io`), su Cloud Run va rivista l'origine (§3.4).
