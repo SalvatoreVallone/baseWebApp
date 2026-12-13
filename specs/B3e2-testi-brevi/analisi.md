@@ -217,7 +217,9 @@ male, trovati classificando i 71 valori. Tutti in `metrics.json`:
 - **AC10** — Dato il diff dello step, quando lo si guarda per file, allora tocca solo
   `src/main/webapp/i18n/it/**`, `src/main/webapp/i18n/eccezioni-i18n.json`,
   `.claude/skills/etichette-i18n/**`, `.claude/skills/verifica/SKILL.md`, `.github/workflows/ci.yml`
-  e `specs/B3e2-testi-brevi/**`. Nessun file `en` modificato, nessuna chiave rinominata o rimossa.
+  e `specs/B3e2-testi-brevi/**`; in più, dopo la revisione (2026-12-13), le righe B3e2 di
+  `docs/sviluppo-autonomo.md` e `.claude/agents/etichette.md` e `revisore.md` allineati a `--rigoroso`.
+  Nessun file `en` modificato, nessuna chiave rinominata o rimossa.
 - **AC11** — Dati i file modificati, quando si eseguono `npm run prettier:check` e `npm run lint`,
   allora passano entrambi.
 - **AC12** — (se D5 = sì) Dato `it/metrics.json`, quando si leggono le 4 chiavi di *Testi non

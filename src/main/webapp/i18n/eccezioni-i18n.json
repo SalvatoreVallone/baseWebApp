@@ -1,7 +1,5 @@
 {
   "it": {
-    "metrics.cache.hitPercent": "Termine tecnico delle cache, coerente con Hits/Misses/Cache Gets lasciati in inglese nello stesso blocco",
-    "metrics.cache.missPercent": "Termine tecnico delle cache, coerente con Hits/Misses/Cache Gets lasciati in inglese nello stesso blocco",
     "baseWebApp.adminAuthority.home.title": "Termine di dominio di Spring Security, lasciato in inglese e al maschile come deciso in B3e",
     "baseWebApp.adminAuthority.detail.title": "Termine di dominio di Spring Security, lasciato in inglese e al maschile come deciso in B3e",
     "global.title": "Nome proprio di prodotto o servizio",
@@ -39,6 +37,8 @@
     "metrics.cache.gets": "Termine tecnico lasciato in inglese, coerente con le voci vicine dello stesso blocco",
     "metrics.cache.puts": "Termine tecnico lasciato in inglese, coerente con le voci vicine dello stesso blocco",
     "metrics.cache.removals": "Termine tecnico lasciato in inglese, coerente con le voci vicine dello stesso blocco",
+    "metrics.cache.hitPercent": "Termine tecnico delle cache, coerente con Hits/Misses/Cache Gets lasciati in inglese nello stesso blocco",
+    "metrics.cache.missPercent": "Termine tecnico delle cache, coerente con Hits/Misses/Cache Gets lasciati in inglese nello stesso blocco",
     "metrics.datasource.min": "Sigla o abbreviazione uguale in italiano",
     "metrics.datasource.max": "Sigla o abbreviazione uguale in italiano",
     "metrics.datasource.p50": "Percentile, notazione statistica uguale in italiano",
