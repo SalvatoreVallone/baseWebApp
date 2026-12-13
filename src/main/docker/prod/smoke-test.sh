@@ -179,6 +179,15 @@ if grep -q -e '"components"' -e '"details"' "$tmp/body"; then
 fi
 ok "/management/health 200, UP, senza dettagli"
 
+# B4f: info pubblico (lo legge il frontend), ma senza commit, branch né dati di build.
+request GET "$base_url/management/info"
+[ "$status" = 200 ] || fail "/management/info risponde 200 (ricevuto $status)"
+grep -q '"activeProfiles"' "$tmp/body" || fail "/management/info contiene \"activeProfiles\""
+if grep -q -e '"git"' -e '"build"' "$tmp/body"; then
+    fail "/management/info senza \"git\" né \"build\" per un client anonimo"
+fi
+ok "/management/info 200, con activeProfiles, senza git né build"
+
 # 4. Endpoint di management e documentazione API non accessibili senza token.
 request GET "$base_url/management/prometheus"
 [ "$status" = 401 ] || fail "/management/prometheus senza token risponde 401 (ricevuto $status)"
