@@ -1,6 +1,6 @@
 # B3e2 — Testi brevi non tradotti
 
-**Stato:** bozza · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-13
+**Stato:** approvata (2026-12-13: D1–D5 come raccomandato) · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-13
 
 ## Contesto e obiettivo
 

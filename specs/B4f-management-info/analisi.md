@@ -1,6 +1,6 @@
 # B4f — `/management/info` pubblico
 
-**Stato:** bozza · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-13
+**Stato:** approvata (2026-12-13: D1 opzione A, D2 e D3 come raccomandato) · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-13
 
 ## Contesto e obiettivo
 
