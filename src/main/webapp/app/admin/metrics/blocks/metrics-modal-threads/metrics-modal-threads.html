@@ -49,10 +49,11 @@
 
         &nbsp;{{ thread.threadName }} (ID {{ thread.threadId }})
 
-        <a (click)="thread.showThreadDump = !thread.showThreadDump" href="javascript:void(0);">
+        <!-- B4d: pulsante con aspetto di link al posto di un URL javascript (bloccato dalla CSP di produzione) -->
+        <button type="button" class="btn btn-link p-0 align-baseline" (click)="thread.showThreadDump = !thread.showThreadDump">
           <span [hidden]="thread.showThreadDump" jhiTranslate="metrics.jvm.threads.dump.show">Show Stacktrace</span>
           <span [hidden]="!thread.showThreadDump" jhiTranslate="metrics.jvm.threads.dump.hide">Hide Stacktrace</span>
-        </a>
+        </button>
       </h6>
 
       <div class="card" [hidden]="!thread.showThreadDump">

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { FaIconLibrary } from '@fortawesome/angular-fontawesome';
+import { faCheck } from '@fortawesome/free-solid-svg-icons';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal';
 import { provideTranslateService } from '@ngx-translate/core';
 
@@ -155,6 +157,40 @@ describe('MetricsModalThreads', () => {
 
       // THEN
       expect(threadsFiltered).toEqual([]);
+    });
+  });
+
+  describe('stacktrace toggle', () => {
+    it('should show and hide the stacktrace with a button, without javascript: URLs', () => {
+      // GIVEN
+      const thread = createThread(ThreadState.Runnable, 1);
+      comp.threads = [thread];
+      TestBed.inject(FaIconLibrary).addIcons(faCheck);
+      fixture.detectChanges();
+      const element: HTMLElement = fixture.nativeElement;
+      const toggle = element.querySelector<HTMLButtonElement>('h6 button.btn-link');
+      const stack = element.querySelector<HTMLElement>('.card');
+
+      // THEN
+      expect(element.querySelector('a[href^="javascript:"]')).toBeNull();
+      expect(toggle?.type).toEqual('button');
+      expect(stack?.hidden).toBe(true);
+
+      // WHEN
+      toggle?.click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(thread.showThreadDump).toBe(true);
+      expect(stack?.hidden).toBe(false);
+
+      // WHEN
+      toggle?.click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(thread.showThreadDump).toBe(false);
+      expect(stack?.hidden).toBe(true);
     });
   });
 

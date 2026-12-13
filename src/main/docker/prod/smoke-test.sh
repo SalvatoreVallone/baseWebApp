@@ -110,6 +110,13 @@ header() {
     ' "$tmp/headers"
 }
 
+# has_inline_script: vero se il corpo dell'ultima risposta contiene un <script> senza src.
+has_inline_script() {
+    local script_tags
+    script_tags="$(grep -Eio '<script([[:space:]][^>]*)?>' "$tmp/body" || true)"
+    [ -n "$script_tags" ] && grep -viq 'src=' <<<"$script_tags"
+}
+
 # CSP attesa: letta da application-prod.yml, non duplicata qui.
 [ -f "$csp_file" ] || {
     echo "file della CSP non trovato: $csp_file (usare --csp-file)" >&2
@@ -133,8 +140,7 @@ csp="$(header content-security-policy)"
 ok "Content-Security-Policy uguale a quella di application-prod.yml"
 # La CSP (script-src 'self') blocca gli script inline: nella pagina non devono essercene, né fogli di
 # stile che aspettano uno script inline per attivarsi (inlining del CSS critico di Angular, B4).
-script_tags="$(grep -Eio '<script([[:space:]][^>]*)?>' "$tmp/body" || true)"
-if [ -n "$script_tags" ] && grep -viq 'src=' <<<"$script_tags"; then
+if has_inline_script; then
     fail "index.html senza script inline (bloccati dalla CSP)"
 fi
 if grep -Eiq '<link[^>]*media="print"[^>]*>' "$tmp/body"; then
@@ -144,6 +150,13 @@ ok "index.html senza script inline né CSS in attesa di uno script"
 hsts="$(header strict-transport-security)"
 [ "$hsts" = "$expected_hsts" ] || fail "Strict-Transport-Security = '$expected_hsts' (ricevuto: '${hsts}')"
 ok "Strict-Transport-Security = '$expected_hsts' (senza preload)"
+# Swagger UI è un asset di ogni build, prod compresa (B4d): anche lì nessuno script inline.
+request GET "$base_url/swagger-ui/index.html"
+[ "$status" = 200 ] || fail "GET /swagger-ui/index.html risponde 200 (ricevuto $status)"
+if has_inline_script; then
+    fail "swagger-ui/index.html senza script inline (bloccati dalla CSP)"
+fi
+ok "swagger-ui/index.html senza script inline"
 
 # 2. Redirect HTTP -> HTTPS, sulla porta standard 80.
 if $check_redirect; then
@@ -170,7 +183,8 @@ ok "/management/health 200, UP, senza dettagli"
 request GET "$base_url/management/prometheus"
 [ "$status" = 401 ] || fail "/management/prometheus senza token risponde 401 (ricevuto $status)"
 ok "/management/prometheus senza token: 401"
-for path in /management/env /v3/api-docs; do
+# B4d: anche la discovery di /management, jhimetrics (esposto ad ADMIN) e loggers (non esposto di default).
+for path in /management/env /v3/api-docs /management /management/jhimetrics /management/loggers; do
     request GET "$base_url$path"
     [[ "$status" =~ ^40[14]$ ]] || fail "$path senza token risponde 401 o 404 (ricevuto $status)"
     ok "$path senza token: $status"

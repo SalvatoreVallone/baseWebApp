@@ -3,13 +3,18 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 
+import { FaIconLibrary } from '@fortawesome/angular-fontawesome';
+import { fas } from '@fortawesome/free-solid-svg-icons';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
+
+import { ManagementEndpointsService } from 'app/admin/management-endpoints.service';
 
 import { Account, AccountService } from 'app/core/auth';
 import { ProfileInfo } from 'app/layouts/profiles/profile-info.model';
 import { ProfileService } from 'app/layouts/profiles/profile.service';
 import { LoginService } from 'app/login/login.service';
+import { Authority } from 'app/shared/jhipster/constants';
 
 import Navbar from './navbar';
 
@@ -96,5 +101,59 @@ describe('Navbar Component', () => {
 
     // THEN
     expect(comp.account()).toBeNull();
+  });
+
+  describe('admin menu (B4d)', () => {
+    const PROD_ENDPOINTS = ['self', 'health', 'info', 'prometheus', 'metrics', 'jhimetrics'];
+    const DEV_ENDPOINTS = [...PROD_ENDPOINTS, 'configprops', 'env', 'loggers', 'threaddump', 'jhiopenapigroups'];
+
+    function renderAdminMenu(endpoints: string[], activeProfiles: string[]): string[] {
+      const managementEndpointsService = TestBed.inject(ManagementEndpointsService);
+      const exposedEndpoints = vi.spyOn(managementEndpointsService, 'exposedEndpoints').mockReturnValue(of(new Set(endpoints)));
+      vi.spyOn(profileService, 'getProfileInfo').mockReturnValue(
+        of(new ProfileInfo(activeProfiles, undefined, activeProfiles.includes('prod'), activeProfiles.includes('api-docs'))),
+      );
+      TestBed.inject(FaIconLibrary).addIconPacks(fas);
+      accountService.authenticate({ ...account, authorities: [Authority.ADMIN] });
+
+      fixture.detectChanges();
+
+      expect(exposedEndpoints).toHaveBeenCalled();
+      const links = fixture.nativeElement.querySelectorAll('[data-cy="adminMenu"] a.dropdown-item');
+      return Array.from(links as NodeListOf<HTMLAnchorElement>).map(link => link.getAttribute('href') ?? '');
+    }
+
+    it('should show only Metrics and Health among the management pages with the prod exposure', () => {
+      const links = renderAdminMenu(PROD_ENDPOINTS, ['prod']);
+
+      expect(links).toEqual(['/user-management', '/authority', '/admin/metrics', '/admin/health']);
+    });
+
+    it('should show every page with the dev exposure and the api-docs profile', () => {
+      const links = renderAdminMenu(DEV_ENDPOINTS, ['dev', 'api-docs']);
+
+      expect(links).toEqual([
+        '/user-management',
+        '/authority',
+        '/admin/metrics',
+        '/admin/health',
+        '/admin/configuration',
+        '/admin/logs',
+        '/admin/docs',
+      ]);
+    });
+
+    it('should show Logs when the deploy exposes loggers', () => {
+      const links = renderAdminMenu([...PROD_ENDPOINTS, 'loggers'], ['prod']);
+
+      expect(links).toContain('/admin/logs');
+      expect(links).not.toContain('/admin/configuration');
+    });
+
+    it('should hide API without the api-docs profile even if jhiopenapigroups is exposed', () => {
+      const links = renderAdminMenu(DEV_ENDPOINTS, ['dev']);
+
+      expect(links).not.toContain('/admin/docs');
+    });
   });
 });

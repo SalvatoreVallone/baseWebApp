@@ -65,6 +65,7 @@ di `application-prod.yml`; quelle del solo compose servono a `compose.yml` e a C
 | `LOGIN_RATE_LIMIT_MAX_TRACKED_CLIENTS` | Fac. (\*) | Fac. | `10000` | No | |
 | `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | — (Caddy è su rete privata, già fidata) | Fac., da decidere in B4a | default di Tomcat: loopback, link-local, reti private | No | Proxy fidati: elenco CIDR separato da virgole (es. `203.0.113.0/24`) oppure espressione regolare; **sostituisce** il default |
 | `SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES` | — | Fac., da decidere in B4a | vuota | No | Proxy intermedi fidati quando compaiono in `X-Forwarded-For`: **espressione regolare**, non CIDR (es. `203\.0\.113\.\d+`) (§3.7) |
+| `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE` | Fac. (\*) | Fac. | `health,info,prometheus,metrics,jhimetrics` (`application-prod.yml`) | No | Endpoint dell'actuator esposti (sotto ADMIN, salvo health e info). **Sostituisce** la lista: va ripetuta per intero, altrimenti spariscono health (healthcheck del compose) e prometheus. Es. per la pagina Logs: `health,info,prometheus,metrics,jhimetrics,loggers`. Rischi e endpoint da non esporre mai (`env`, `configprops`): `sicurezza.md` §4 |
 | `JAVA_OPTS` | Fac. | Fac. | compose: `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` | No | Letta dall'entrypoint |
 | `PORT` | — | Impostata da Cloud Run (`--port=8080`) | — | No | L'app ascolta comunque su `8080` (`server.port`) |
 | `APP_IMAGE` | Obbl. (`.env`) | — | — | No | `ghcr.io/<owner>/basewebapp:sha-<7>` |
@@ -141,8 +142,10 @@ Controlla, una riga per controllo, fermandosi al primo fallimento (exit code ≠
   duplicata: lo script va lanciato da una copia del repository, oppure con `--csp-file`);
 - `Strict-Transport-Security` uguale a `max-age=31536000 ; includeSubDomains` (niente `preload`);
 - redirect `http://` → `https://` (salvo `--no-http-redirect`, per `run.app`);
+- `index.html` e `swagger-ui/index.html` senza script inline (la CSP li bloccherebbe);
 - `/management/health` 200, `UP`, senza dettagli; `/management/prometheus` 401;
-  `/management/env` e `/v3/api-docs` 401 o 404;
+  `/management/env`, `/v3/api-docs`, `/management` (discovery), `/management/jhimetrics` e
+  `/management/loggers` 401 o 404 senza token;
 - con `--default-accounts`: login `admin`/`admin` e `user`/`user` rifiutati (401);
 - rate limit: i primi tentativi falliti (utente inesistente, password casuale) rispondono 401, il
   successivo **429** con `Retry-After` e `application/problem+json`, anche se ogni tentativo porta

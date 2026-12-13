@@ -69,10 +69,32 @@ applicabile.
 |------|----------|------|
 | HSTS | `Strict-Transport-Security` esplicito (1 anno, includeSubDomains); attivo su HTTPS | `config/SecurityConfiguration.java` |
 | CSP prod | Rimossi `'unsafe-eval'` e allowlist `storage.googleapis.com` da `script-src`; aggiunti `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'self'` | `config/application-prod.yml` (`jhipster.security.content-security-policy`) |
-| Actuator | In prod esposti solo `health,info,prometheus,metrics` (niente `env`/`configprops`/`liquibase`/`threaddump`) | `config/application-prod.yml` |
+| Actuator | In prod esposti solo `health,info,prometheus,metrics,jhimetrics` (B4d: `jhimetrics`, sola lettura e sotto ADMIN, aggrega gli stessi dati di `prometheus`/`metrics` per la pagina Metrics). Niente `env`/`configprops`/`liquibase`/`threaddump`/`loggers`. Riesporre un endpoint è una scelta del deploy, con i rischi sotto | `config/application-prod.yml` |
 | Metriche | `/management/prometheus` non più pubblico: ricade sotto ADMIN | `config/SecurityConfiguration.java` |
 | Dipendenze | Profilo Maven `security` (OWASP dependency-check) + script `npm audit` + workflow CI | `pom.xml`, `package.json`, `.github/workflows/security.yml` |
 | Brute-force login *(B2b)* | Rate limit dei tentativi di autenticazione falliti per client: oltre soglia `429` con `Retry-After` | `security/LoginRateLimiter.java`, `web/filter/LoginRateLimitFilter.java` (§4.1) |
+
+**Endpoint dell'actuator e pagine di amministrazione (B4d).** Il menu *Amministrazione* mostra
+Metrics, Configuration, Logs e API solo se il deploy espone i loro endpoint: il frontend legge, solo
+per un `ROLE_ADMIN`, la discovery `GET /management` (sotto ADMIN come tutto `/management/**`) e le
+rotte digitate a mano portano a `/404`. Con il default di prod si vedono Metrics (senza il blocco
+dei thread) e Health. Un deploy può riesporre un endpoint con `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE`
+([`deploy.md`](deploy.md) §1.2), sapendo che:
+
+- **`env` e `configprops`: mai in prod.** Anche con i valori mascherati elencano i nomi di tutte le
+  proprietà e di **tutte le variabili d'ambiente** del processo (la mappa dell'infrastruttura); con
+  `show-values` attivo Spring Boot non maschera per parola chiave, e segreto JWT e password del DB
+  comparirebbero in chiaro.
+- **`loggers`** (pagina Logs): utile per diagnosticare senza riavvio, ma permette di cambiare i
+  livelli a runtime senza traccia di audit. `DEBUG`/`TRACE` su `org.hibernate.orm.jdbc.bind`,
+  `org.springframework.security` o sul codice applicativo può scrivere nei log parametri SQL, dati
+  personali e header, e molto volume di log. Le modifiche si perdono al riavvio. Per i consumer con
+  dati sensibili vedi §7.
+- **`threaddump`** (blocco *Threads* di Metrics): nomi dei thread e stack trace con classi e
+  librerie interne, utili a chi ruba un token admin per la ricognizione; ogni chiamata porta la JVM
+  a un safepoint. Serve di rado (deadlock).
+- **`jhiopenapigroups`** con il profilo `api-docs` (pagina API): l'intero contratto API, inclusi gli
+  endpoint di management. Escluso in prod ([`deploy.md`](deploy.md) §1.2).
 
 > **Nota di verifica (aggiornata il 2026-12-05, step B4):** gli hardening sono verificati
 > **solo in CI e in locale**, non ancora su un'istanza pubblica (i due target di
@@ -419,6 +441,10 @@ Controlli **aggiuntivi** che un consumer deve implementare quando tratta dati pe
   categorie particolari (art. 9: salute, biometria, ...) obblighi rafforzati.
 - **Domini regolati** (es. sanità, finanza): nessuna funzionalità che ricada nella regolamentazione
   senza le verifiche che essa richiede.
+- **Livelli di log a runtime** (B4d): l'endpoint `loggers` resta **chiuso** (default di prod).
+  Riesporlo per usare la pagina Logs può portare dati personali nei log (§4, *Endpoint
+  dell'actuator*): si fa solo accettando il rischio per iscritto, con la retention dei log
+  adeguata.
 
 ---
 
