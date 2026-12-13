@@ -35,8 +35,8 @@
     "form": {
       "username.label": "Utente",
       "username.placeholder": "Il tuo nome utente",
-      "currentpassword.label": "Current password",
-      "currentpassword.placeholder": "Current password",
+      "currentpassword.label": "Password attuale",
+      "currentpassword.placeholder": "Password attuale",
       "newpassword.label": "Nuova password",
       "newpassword.placeholder": "Nuova password",
       "confirmpassword.label": "Conferma nuova password",
@@ -83,7 +83,7 @@
       "id": "ID"
     },
     "ribbon": {
-      "dev": "Development"
+      "dev": "Sviluppo"
     },
     "item-count": "Mostra {{first}} - {{second}} di {{total}} articoli."
   },
@@ -95,10 +95,10 @@
       "cancel": "Annulla",
       "delete": "Elimina",
       "edit": "Modifica",
-      "open": "Open",
+      "open": "Apri",
       "save": "Salva",
       "view": "Visualizza",
-      "show": "Show {{otherEntity}}"
+      "show": "Mostra {{otherEntity}}"
     },
     "detail": {
       "field": "Campo",
@@ -122,7 +122,7 @@
     },
     "filters": {
       "set": "Sono attivi i seguenti filtri",
-      "clear": "Clear filter",
+      "clear": "Rimuovi filtro",
       "clearAll": "Rimuovi tutti i filtri"
     }
   },
@@ -134,7 +134,7 @@
     "userexists": "Il nome utente è già in uso!",
     "emailexists": "L'email è già in uso!",
     "idexists": "Un(a) nuovo/a {{entityName}} non può già avere un ID",
-    "idnull": "Invalid ID",
+    "idnull": "ID non valido",
     "idinvalid": "Invalid Id",
     "idnotfound": "ID non trovato",
     "file": {

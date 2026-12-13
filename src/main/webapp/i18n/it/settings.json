@@ -6,8 +6,8 @@
       "firstname.placeholder": "Il tuo nome",
       "lastname": "Cognome",
       "lastname.placeholder": "Il tuo cognome",
-      "button": "Salva",
-      "language": "Lingua"
+      "language": "Lingua",
+      "button": "Salva"
     },
     "messages": {
       "error": {

@@ -2,7 +2,7 @@
   "userManagement": {
     "home": {
       "title": "Utenti",
-      "refreshListLabel": "Refresh list",
+      "refreshListLabel": "Aggiorna lista",
       "createLabel": "Crea un nuovo utente",
       "createOrEditLabel": "Crea o modifica un utente",
       "notFound": "Nessun utente trovato"
@@ -17,7 +17,7 @@
       "title": "Utente"
     },
     "id": "ID",
-    "login": "Login",
+    "login": "Nome utente",
     "firstName": "Nome",
     "lastName": "Cognome",
     "email": "Email",

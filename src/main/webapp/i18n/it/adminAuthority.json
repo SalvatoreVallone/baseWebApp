@@ -3,7 +3,7 @@
     "adminAuthority": {
       "home": {
         "title": "Authorities",
-        "refreshListLabel": "Refresh list",
+        "refreshListLabel": "Aggiorna lista",
         "createLabel": "Genera un nuovo Authority",
         "createOrEditLabel": "Genera o modifica un Authority",
         "notFound": "Nessun Authority trovato"
@@ -17,7 +17,7 @@
       "detail": {
         "title": "Authority"
       },
-      "name": "Name"
+      "name": "Nome"
     }
   }
 }

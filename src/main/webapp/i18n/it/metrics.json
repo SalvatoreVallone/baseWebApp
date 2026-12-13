@@ -12,23 +12,23 @@
         "nonheap": "Memoria Non-Heap"
       },
       "threads": {
-        "title": "Threads",
+        "title": "Thread",
         "all": "Tutti",
         "runnable": "Runnable",
         "timedwaiting": "Timed waiting",
         "waiting": "Waiting",
         "blocked": "Blocked",
         "dump": {
-          "title": "Threads dump",
+          "title": "Dump dei thread",
           "id": "Id: ",
           "blockedtime": "Blocked Time",
           "blockedcount": "Blocked Count",
           "waitedtime": "Waited Time",
           "waitedcount": "Waited Count",
-          "lockname": "Lock name",
+          "lockname": "Nome del lock",
           "stacktrace": "Stacktrace",
-          "show": "Show",
-          "hide": "Hide"
+          "show": "Mostra stacktrace",
+          "hide": "Nascondi stacktrace"
         },
         "unavailable": "Il dump dei thread non è disponibile in questo ambiente."
       },
@@ -36,13 +36,13 @@
         "title": "Garbage collections"
       },
       "http": {
-        "title": "Richieste HTTP (eventi al secondo)",
+        "title": "Richieste HTTP (tempo in millisecondi)",
         "active": "Richieste attive:",
         "total": "Richieste totali:",
         "table": {
           "code": "Codice",
           "count": "Numero",
-          "mean": "Mediana",
+          "mean": "Media",
           "average": "Media",
           "max": "Massima"
         },
@@ -57,8 +57,8 @@
       "title": "Statistiche Servizi (in millisecondi)",
       "table": {
         "name": "Nome servizio",
-        "count": "Count",
-        "mean": "Mean",
+        "count": "Numero",
+        "mean": "Media",
         "min": "Min",
         "max": "Max",
         "p50": "p50",
@@ -85,9 +85,9 @@
     "datasource": {
       "usage": "Utilizzo",
       "title": "Statistiche DataSource (in millisecondi)",
-      "name": "Pool usage",
-      "count": "Count",
-      "mean": "Mean",
+      "name": "Utilizzo del pool",
+      "count": "Numero",
+      "mean": "Media",
       "min": "Min",
       "max": "Max",
       "p50": "p50",
