@@ -22,7 +22,7 @@ const IDENTITA = ['-c', 'user.name=create-app', '-c', 'user.email=create-app@loc
 
 function leggiArgomenti(argv) {
   const opzioni = {};
-  const conValore = new Set(['--consumer', '--to', '--genera-vecchio-con', '--base']);
+  const conValore = new Set(['--consumer', '--to', '--genera-vecchio-con', '--base', '--node-modules']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!conValore.has(a)) throw new ErroreCreateApp(`opzione sconosciuta: ${a}`);
@@ -51,8 +51,8 @@ function estraiScript(repoBase, ref, cartella) {
 }
 
 /** Genera un lato del delta con lo script indicato. */
-function generaLato({ script, repoBase, commit, consumer, cartella, residuiComeAvviso }) {
-  const args = [script, '--base', repoBase, '--ref', commit, '--da-consumer', consumer, '--senza-git'];
+function generaLato({ script, repoBase, nodeModules, commit, consumer, cartella, residuiComeAvviso }) {
+  const args = [script, '--base', repoBase, '--node-modules', nodeModules, '--ref', commit, '--da-consumer', consumer, '--senza-git'];
   if (residuiComeAvviso) args.push('--residui-come-avviso');
   args.push(cartella);
   const r = spawnSync(process.execPath, args, { encoding: 'utf8' });
@@ -71,6 +71,8 @@ function committa(gitDir, cartella, messaggio) {
 export function aggiorna(opzioni) {
   const consumer = resolve(opzioni.consumer);
   const repoBase = opzioni.base ? resolve(opzioni.base) : git(QUI, ['rev-parse', '--show-toplevel']).trim();
+  // Prettier della base per entrambi i lati (create-app.mjs, formatta): stessa versione, stesso formato.
+  const nodeModules = resolve(opzioni['node-modules'] ?? join(repoBase, 'node_modules'));
   const fileManifest = join(consumer, REGOLE.manifest);
   if (!existsSync(fileManifest))
     throw new ErroreCreateApp(`--consumer "${consumer}": manca ${REGOLE.manifest} (docs/create-app.md, "Agganciare")`);
@@ -97,7 +99,7 @@ export function aggiorna(opzioni) {
     const scriptNuovo = estraiScript(repoBase, commitNuovo, join(tmp, 'script-nuovo'));
     const lato = (script, commit, nome, residuiComeAvviso) => {
       const cartella = join(tmp, nome);
-      generaLato({ script, repoBase, commit, consumer, cartella, residuiComeAvviso });
+      generaLato({ script, repoBase, nodeModules, commit, consumer, cartella, residuiComeAvviso });
       return cartella;
     };
     // Il lato vecchio generato con uno script più recente (--genera-vecchio-con) può avere residui:

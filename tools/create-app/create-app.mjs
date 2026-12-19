@@ -9,7 +9,7 @@
 // Regole, esclusioni, aree e token protetti stanno in regole.json. Guida: docs/create-app.md.
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { riscrivi } from './riscritture.mjs';
@@ -101,7 +101,16 @@ function validaCartella(cartella) {
 
 function leggiArgomenti(argv) {
   const opzioni = { posizionali: [] };
-  const conValore = new Set(['--base-name', '--package', '--repo', '--ref', '--da-consumer', '--base', '--verifica-residui']);
+  const conValore = new Set([
+    '--base-name',
+    '--package',
+    '--repo',
+    '--ref',
+    '--da-consumer',
+    '--base',
+    '--node-modules',
+    '--verifica-residui',
+  ]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (conValore.has(a)) {
@@ -243,7 +252,42 @@ export function togliBlocchiSoloBase(testo, percorso) {
   }
   if (dentro) throw new ErroreCreateApp(`${percorso}: marcatore "${inizio}" senza fine`);
   // Una sola riga vuota dove c'era il blocco.
-  return uscita.join('\n').replace(/\n{3,}/g, '\n\n');
+  return uscita
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/\n+$/, testo.endsWith('\n') ? '\n' : '');
+}
+
+/** Il file è fra quelli di `npm run prettier:check` (radice, `src/**`, `build-plugins/**`). */
+function formattabile(percorso) {
+  const { cartelle, estensioni } = REGOLE.formattazione;
+  const nellaRadice = !percorso.includes('/');
+  return (nellaRadice || cartelle.some(c => percorso.startsWith(c))) && estensioni.some(est => percorso.endsWith(est));
+}
+
+/**
+ * Riformatta con il Prettier della base i file cambiati dalla rinomina: un nome più lungo può
+ * allungare una riga oltre `printWidth`. Prettier e i suoi plugin si risolvono dalla cartella del
+ * consumer, quindi `node_modules` della base vi è collegato solo per la durata del comando.
+ */
+function formatta(cartella, file, nodeModules) {
+  if (file.length === 0) return;
+  const prettier = join(nodeModules, 'prettier', 'bin', 'prettier.cjs');
+  if (!existsSync(prettier)) {
+    throw new ErroreCreateApp(`Prettier non trovato in ${nodeModules}: eseguire npm ci nella base (o indicare --node-modules <cartella>)`);
+  }
+  const collegamento = join(cartella, 'node_modules');
+  symlinkSync(nodeModules, collegamento, 'junction');
+  try {
+    const r = spawnSync(process.execPath, [prettier, '--write', '--log-level', 'warn', '--', ...file], {
+      cwd: cartella,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    if (r.status !== 0) throw new ErroreCreateApp(`Prettier: ${(r.stderr || r.stdout).trim()}`);
+  } finally {
+    rmSync(collegamento, { force: true });
+  }
 }
 
 /** Segreto JWT nuovo: base64 di 64 byte casuali (512 bit, il minimo per HS512). */
@@ -277,14 +321,16 @@ export function generaAlbero({ repoBase, commit, baseName, packageName, repo, se
     const parziale = inAreaParziale(percorso);
     const destinazione = rinomina(percorso, false);
     let dati = contenuto;
+    let cambiato = false;
     if (!binario(percorso, contenuto)) {
-      let testo = contenuto.toString('utf8');
-      testo = togliBlocchiSoloBase(testo, percorso);
+      const originale = contenuto.toString('utf8');
+      let testo = togliBlocchiSoloBase(originale, percorso);
       testo = rinomina(testo, parziale);
       testo = testo.replaceAll(segretoBase, segretoJwt);
+      cambiato = testo !== originale;
       dati = Buffer.from(testo, 'utf8');
     }
-    albero.set(destinazione, { eseguibile: modo === '100755', contenuto: dati });
+    albero.set(destinazione, { eseguibile: modo === '100755', contenuto: dati, daFormattare: cambiato && formattabile(destinazione) });
   }
 
   const contesto = {
@@ -303,7 +349,11 @@ export function generaAlbero({ repoBase, commit, baseName, packageName, repo, se
     } catch (e) {
       throw new ErroreCreateApp(`${e.message}: aggiornare tools/create-app/riscritture.mjs`);
     }
-    albero.set(percorso, { eseguibile: attuale?.eseguibile ?? false, contenuto: Buffer.from(testo, 'utf8') });
+    albero.set(percorso, {
+      eseguibile: attuale?.eseguibile ?? false,
+      contenuto: Buffer.from(testo, 'utf8'),
+      daFormattare: formattabile(percorso),
+    });
   }
 
   const manifest = {
@@ -313,7 +363,11 @@ export function generaAlbero({ repoBase, commit, baseName, packageName, repo, se
     packageName,
     repo,
   };
-  albero.set(REGOLE.manifest, { eseguibile: false, contenuto: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8') });
+  albero.set(REGOLE.manifest, {
+    eseguibile: false,
+    contenuto: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'),
+    daFormattare: formattabile(REGOLE.manifest),
+  });
 
   // Fine riga come al checkout (.gitattributes: eol=crlf per gli script di Windows).
   for (const [percorso, voce] of albero) {
@@ -377,6 +431,8 @@ export function creaConsumer(opzioni) {
   const albero = generaAlbero({ repoBase, commit, baseName, packageName, repo, segretoJwt });
   mkdirSync(cartella, { recursive: true });
   scriviAlbero(albero, cartella);
+  const nodeModules = resolve(opzioni['node-modules'] ?? join(repoBase, 'node_modules'));
+  formatta(resolve(cartella), [...albero.keys()].filter(p => albero.get(p).daFormattare).sort(), nodeModules);
 
   const residui = trovaResidui(cartella);
   if (residui.length > 0) {
@@ -466,7 +522,8 @@ const USO = `Uso:
   node tools/create-app/create-app.mjs --base-name <nome>App --package <package> --repo <owner>/<repo> [--ref <ref>] <cartella>
   node tools/create-app/create-app.mjs --da-consumer <consumer> [--ref <ref>] <cartella>
   node tools/create-app/create-app.mjs --verifica-residui <cartella>
-Opzioni interne (update-from-base): --base <repo della base>, --senza-git, --residui-come-avviso`;
+Prettier (per le righe che la rinomina allunga) viene da node_modules della base: eseguire prima npm ci nella base.
+Altre opzioni: --base <repo della base>, --node-modules <cartella>, --senza-git, --residui-come-avviso`;
 
 export function main(argv) {
   const opzioni = leggiArgomenti(argv);

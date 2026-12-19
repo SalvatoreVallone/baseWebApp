@@ -14,6 +14,7 @@
       ".github/workflows/starter-ci.yml",
       ".github/workflows/starter-release.yml",
       ".github/workflows/create-app.yml",
+      "docs/create-app.md",
       "LICENSE"
     ],
     "eccezioni": ["specs/README.md"]
@@ -22,7 +23,7 @@
     "inizio": "create-app:inizio-solo-base",
     "fine": "create-app:fine-solo-base"
   },
-  "areeParziali": [".claude/", "docs/piattaforma-base.md", "docs/create-app.md"],
+  "areeParziali": [".claude/", "docs/piattaforma-base.md"],
   "sostituzioniPreliminari": [
     {
       "da": "https://github.com/SalvatoreVallone/baseWebApp/compare/",
@@ -72,6 +73,10 @@
     "README.md": "readme",
     ".claude/skills/leggi-docs/indice.md": "indiceConsumer",
     "entities.jdl": "entitiesJdl"
+  },
+  "formattazione": {
+    "cartelle": ["src/", "build-plugins/", ".blueprint/"],
+    "estensioni": [".md", ".json", ".yml", ".js", ".cjs", ".mjs", ".ts", ".cts", ".mts", ".java", ".html", ".css", ".scss"]
   },
   "residui": {
     "parole": ["basewebapp", "base-web-app", "base web app"],

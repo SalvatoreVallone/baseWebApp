@@ -32,7 +32,9 @@ function git(cwd, ...args) {
 
 /** Esegue uno script della base temporanea (quello committato, non quello di questa cartella). */
 function script(nome, ...args) {
-  return esegui(process.execPath, [join(base, 'tools', 'create-app', nome), ...args], tmp);
+  // Prettier della base vera: quella temporanea non ha node_modules.
+  const opzioni = args[0] === '--verifica-residui' ? [] : ['--node-modules', join(RADICE, 'node_modules')];
+  return esegui(process.execPath, [join(base, 'tools', 'create-app', nome), ...opzioni, ...args], tmp);
 }
 
 function creaConsumer(nome, ...extra) {
@@ -176,7 +178,11 @@ describe('creazione', () => {
     assert.deepEqual(readdirSync(join(consumer, 'specs')), ['README.md']);
     assert.doesNotMatch(leggi(consumer, '.github/dependabot.yml'), /starters\//);
     assert.doesNotMatch(leggi(consumer, '.github/workflows/ci.yml'), /tools\/create-app|starters\//);
-    assert.match(leggi(consumer, 'docs/piattaforma-base.md'), /baseWebApp/);
+    // Rinomina parziale: descrive il framework, cambia solo il package Java dell'app.
+    const piattaforma = leggi(base, 'docs/piattaforma-base.md');
+    const solaRinominaPackage = piattaforma.replace(/com\.basewebapp(?!\.platform\.ai)/g, 'it.example.shop');
+    assert.equal(leggi(consumer, 'docs/piattaforma-base.md'), solaRinominaPackage);
+    assert.match(leggi(consumer, '.claude/README.md'), /baseWebApp/);
     assert.ok(existsSync(join(consumer, 'entities.jdl')));
     assert.match(leggi(consumer, 'README.md'), /^# shopOnlineApp\n/);
     const sviluppo = leggi(consumer, 'docs/sviluppo-autonomo.md');
