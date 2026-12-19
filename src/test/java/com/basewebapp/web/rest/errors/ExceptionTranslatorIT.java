@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.basewebapp.IntegrationTest;
+import com.basewebapp.security.AuthoritiesConstants;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -17,7 +18,8 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * Integration tests {@link ExceptionTranslator} controller advice.
  */
-@WithMockUser
+// B7: il controller di test è sotto /api/**, che di default è riservato agli admin.
+@WithMockUser(authorities = AuthoritiesConstants.ADMIN)
 @AutoConfigureMockMvc
 @IntegrationTest
 class ExceptionTranslatorIT {

@@ -31,8 +31,15 @@
 - Ogni nuovo collaboratore di `SecurityConfiguration` va aggiunto anche all'elenco dei contesti a
   fette, `SecurityConfigurationSlice` (test, `com.basewebapp.config`), che è condiviso da
   `@AuthenticationIntegrationTest` e da `ForwardedHeadersIT` (lezione di B2c1: 9 IT rotti).
-- Ogni endpoint nuovo ha un controllo d'accesso esplicito (matcher in `SecurityConfiguration` o
-  `@PreAuthorize`); il default è autenticato.
+- Ogni endpoint nuovo ha un controllo d'accesso esplicito (B7): default `ROLE_ADMIN` su `/api/**`
+  (CRUD generati compresi) e autenticato su `/api/v1/**`; aperture con un bean
+  `ApiAuthorizationCustomizer`, regole fini con `@PreAuthorize`. Ogni apertura va dichiarata fra le
+  eccezioni del test della matrice (`AbstractApiAuthorizationMatrixIT`). `SecurityConfiguration` si
+  tocca solo per le regole di framework.
+- Ogni entità del JDL ha `@EntityAuthority(ROLE_ADMIN)` (B7, controllato da `JdlEntityAuthorityTest`):
+  senza, `<Entità>ResourceIT` generato gira come `ROLE_USER` e riceve `403`. Per aprirne le letture
+  servono `@EntityReadAuthority(<ruolo>)` nel JDL **e** un `ApiAuthorizationCustomizer`
+  (`docs/guida-entita-jdl.md` §4).
 - Niente query native o concatenate: Spring Data o parametri `:param`.
 
 ## Errori

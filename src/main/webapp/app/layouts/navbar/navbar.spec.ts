@@ -103,6 +103,30 @@ describe('Navbar Component', () => {
     expect(comp.account()).toBeNull();
   });
 
+  describe('entities menu (B7)', () => {
+    function entitiesMenuShown(authorities: string[] | null): boolean {
+      vi.spyOn(profileService, 'getProfileInfo').mockReturnValue(of(new ProfileInfo()));
+      TestBed.inject(FaIconLibrary).addIconPacks(fas);
+      accountService.authenticate(authorities ? { ...account, authorities } : null);
+
+      fixture.detectChanges();
+
+      return fixture.nativeElement.querySelector('[data-cy="entity"]') !== null;
+    }
+
+    it('should hide the entities menu from anonymous visitors', () => {
+      expect(entitiesMenuShown(null)).toBe(false);
+    });
+
+    it('should hide the entities menu from users without ROLE_ADMIN', () => {
+      expect(entitiesMenuShown([Authority.USER])).toBe(false);
+    });
+
+    it('should show the entities menu to admins', () => {
+      expect(entitiesMenuShown([Authority.ADMIN, Authority.USER])).toBe(true);
+    });
+  });
+
   describe('admin menu (B4d)', () => {
     const PROD_ENDPOINTS = ['self', 'health', 'info', 'prometheus', 'metrics', 'jhimetrics'];
     const DEV_ENDPOINTS = [...PROD_ENDPOINTS, 'configprops', 'env', 'loggers', 'threaddump', 'jhiopenapigroups'];
