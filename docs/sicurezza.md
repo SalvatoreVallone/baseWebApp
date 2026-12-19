@@ -278,8 +278,8 @@ non è vuota.
 
 **Release dello starter su Maven Central (B4b).** Un artefatto pubblicato su Central è pubblico e
 **immutabile**, quindi la pubblicazione ha una barriera propria
-([`starter-release.yml`](../.github/workflows/starter-release.yml), procedura nel
-[README dello starter](../starters/ai-ml-integration-starter/README.md), §*Build, release e publishing*):
+([`starter-release.yml`](https://github.com/SalvatoreVallone/baseWebApp/blob/main/.github/workflows/starter-release.yml), procedura nel
+[README dello starter](https://github.com/SalvatoreVallone/baseWebApp/blob/main/starters/ai-ml-integration-starter/README.md), §*Build, release e publishing*):
 
 - gli artefatti (pom, jar, sources, javadoc) sono **firmati con GPG** con una chiave dedicata
   dell'utente, RSA 4096 con passphrase e scadenza, pubblicata su keys.openpgp.org; il certificato di
@@ -352,7 +352,7 @@ integrazione (che richiedono Docker) non girando né in locale né in CI non ver
 | `cross-spawn` (lockfile) | 7.0.6 → 7.1.2 | Advisory **Critical** in una dipendenza di sviluppo; aggiornamento mirato, diff del lockfile di 3 righe |
 | `dependency-check-maven` | 12.1.9 → 12.2.2 | Corregge gli errori di aggiornamento del database NVD che facevano fallire il job (§5) |
 
-**B6 (2026-12-19)** — aggiornamento a JHipster 9.5.0 ([`specs/B6-jhipster-9.5/`](../specs/B6-jhipster-9.5/analisi.md))
+**B6 (2026-12-19)** — aggiornamento a JHipster 9.5.0 ([`specs/B6-jhipster-9.5/`](https://github.com/SalvatoreVallone/baseWebApp/blob/main/specs/B6-jhipster-9.5/analisi.md))
 
 | Dipendenza | Da → a | Motivo |
 |------------|--------|--------|

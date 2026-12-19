@@ -200,3 +200,10 @@ application:
       max-attempts: ${LOGIN_RATE_LIMIT_MAX_ATTEMPTS:5}
       window: ${LOGIN_RATE_LIMIT_WINDOW:5m}
       max-tracked-clients: ${LOGIN_RATE_LIMIT_MAX_TRACKED_CLIENTS:10000}
+
+# Starter AI/ML (B5, D7-B): il provider mock è attivo per default e in produzione va spento
+# (README dello starter, "Configurazione"). I provider reali si dichiarano sotto platform.ai.rest.*.
+platform:
+  ai:
+    mock:
+      enabled: false

@@ -1,0 +1,228 @@
+# create-app — creare e aggiornare un consumer della base
+
+> Deliverable dello step **B5 — Archetype/create-app** (`specs/B5-create-app/`). Due comandi Node,
+> senza dipendenze npm proprie, che girano da un checkout della base dopo `npm ci` (per la
+> formattazione usano il Prettier della base, §1):
+>
+> - `create-app.mjs` crea in una cartella nuova una webapp **consumer** con nome, package e immagine
+>   propri, che compila e passa le verifiche della base senza ritocchi;
+> - `update-from-base.mjs` porta nel consumer le modifiche della base fra due versioni, con un merge a
+>   3 vie (come l'aggiornamento di JHipster in B6).
+>
+> Gli script restano in `tools/create-app/` della base e non vengono copiati nel consumer. Regole di
+> rinomina, esclusioni e token protetti: [`tools/create-app/regole.json`](../tools/create-app/regole.json).
+
+---
+
+## 1. Prerequisiti
+
+- Un checkout della base con la storia dei commit che servono (`git fetch` prima di aggiornare).
+- Node 24 (`engines` di `package.json`), `git` e `tar` nel PATH. Gli script non hanno dipendenze npm
+  proprie: importano solo moduli di Node.
+- **`npm ci` eseguito nella base, prima di create-app e di update-from-base** (D2 rivista della spec):
+  create-app riformatta con il **Prettier della base** i file che la rinomina ha cambiato (un nome più
+  lungo può portare una riga oltre i 140 caratteri di `printWidth`, e il consumer non passerebbe
+  `npm run prettier:check` né `npm run lint`). Senza `node_modules/prettier` lo script esce con codice
+  2 prima di creare la cartella; se la versione installata differisce da quella del `package-lock.json`
+  del ref stampa un avviso (rieseguire `npm ci`). Si formattano solo i file coperti da
+  `prettier:check` (radice, `src/**`, `build-plugins/**`); `node_modules` della base viene collegato
+  alla cartella del consumer solo per la durata del comando. Un'altra cartella si indica con
+  `--node-modules <cartella>`.
+- Per verificare il consumer creato: Java 21, Docker (IT con Testcontainers, compose), come per la
+  base (skill `verifica`).
+
+## 2. Creare un consumer
+
+```bash
+node tools/create-app/create-app.mjs --base-name shopOnlineApp --package it.example.shop \
+  --repo acme/shop-online [--ref <ref della base>] ../shop-online
+```
+
+| Parametro     | Regola                                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `--base-name` | camelCase, solo lettere e cifre, con il suffisso `App` (es. `ristoWebApp`, `shopOnlineApp`); diverso da `baseWebApp`        |
+| `--package`   | package Java con segmenti minuscoli (es. `it.example.shop`), diverso da `com.basewebapp` e non sotto di esso                 |
+| `--repo`      | `owner/nome` del repository GitHub del consumer: entra nei documenti (URL di compare delle PR) e nel manifest              |
+| `--ref`       | commit, branch o tag della base da cui partire; default `HEAD`. Entrano solo i **file committati** di quel ref             |
+| `<cartella>`  | nuova o vuota                                                                                                              |
+
+Il suffisso `App` è obbligatorio (D4 della spec): così ogni forma del nome che JHipster usa
+(`frontendAppName`, `mainClass`, `capitalizedBaseName`, …) corrisponde a una sola stringa e la
+rinomina non ha ambiguità. Il titolo visibile si cambia dopo, in `global.json`.
+
+Lo script valida i parametri e la presenza di Prettier prima di scrivere (un errore nomina il
+parametro ed esce con codice 2, senza creare file; `--base-name` e i segmenti di `--package` non
+possono contenere il nome della base, un ref non può iniziare con `-`), poi:
+
+1. legge i file tracciati del ref dagli oggetti git;
+2. toglie le parti della sola base (§3), rinomina contenuti e percorsi, sposta il codice Java nella
+   cartella del package nuovo, conserva i permessi di esecuzione e copia i file binari senza toccarli;
+   poi riformatta con Prettier i file cambiati (§1);
+3. genera un segreto JWT nuovo (64 byte casuali in base64) al posto di quello della base, in
+   `.yo-rc.json` e in tutti i file di sviluppo e test che lo ripetono;
+4. scrive il manifest `.basewebapp.json` (repository e commit della base, versione delle regole,
+   `baseName`, `packageName`, `repo`; nessun segreto);
+5. esegue il controllo dei residui (§3.3) ed esce con codice 1 se ne trova (la cartella resta, per
+   leggere i file segnalati; per ogni altro errore dopo la scrittura la cartella torna com'era);
+6. esegue `git init -b main` **senza commit** e stampa i passi successivi (§4).
+
+Stessi parametri, stesso ref e stesso segreto producono gli stessi file, byte per byte:
+`--da-consumer <consumer>` rilegge parametri e segreto di un consumer esistente (è quello che usa
+`update-from-base`).
+
+## 3. Cosa si rinomina e cosa si esclude
+
+### 3.1 Rinomina
+
+| Area                                                                                    | Rinomina                                                                                                                 |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Codice, configurazione, workflow, i18n, `docs/` del framework (`convenzioni-api`, `sicurezza`, `guida-entita-jdl`, `deploy`, `sviluppo-autonomo`) | Completa: `baseWebApp`, `BaseWebApp`, `base-web-app`, `Base Web App`, `basewebapp`, `BASEWEBAPP`, `com.basewebapp` e `com/basewebapp` |
+| `.claude/**`, `docs/piattaforma-base.md`                                                 | Solo package e percorso Java: la parola *baseWebApp* lì indica il framework                                              |
+| Token protetti, ovunque                                                                 | Mai: coordinate dello starter `io.github.salvatorevallone.basewebapp`, suo package `com.basewebapp.platform.ai`, URL del repository della base, nome del manifest |
+
+Esempi sul consumer `shopOnlineApp`: classe `ShopOnlineApp`, `artifactId` `shop-online-app`,
+immagine `ghcr.io/<owner>/shoponlineapp`, database `shopOnlineApp`, chiavi i18n delle entità
+`shopOnlineApp.*`.
+
+### 3.2 Esclusioni e riscritture
+
+Non arrivano nel consumer: `starters/`, `tools/create-app/`, `specs/` (tranne `specs/README.md`),
+i workflow `starter-ci.yml`, `starter-release.yml` e `create-app.yml`, questo documento (i comandi
+girano dal checkout della base: il README del consumer lo cita con il link alla base), `LICENSE`, e i blocchi fra i
+marcatori `create-app:inizio-solo-base` e `create-app:fine-solo-base` (il blocco dello starter in
+`dependabot.yml`, il job leggero di create-app in `ci.yml`). In `security.yml` i passi dello starter
+hanno la condizione `hashFiles` sul suo pom e nel consumer si saltano da soli.
+
+Riscritti per il consumer:
+
+- `README.md`: intestazione del consumer (con l'attribuzione alla base, licenza Apache-2.0) seguita
+  dalle sezioni generate da JHipster;
+- `docs/sviluppo-autonomo.md`: §2 (tabella, §2.1, §2.2) e §6 vuoti con gli stessi titoli; il resto del
+  processo resta, rinominato;
+- `.claude/skills/leggi-docs/indice.md`: sezione *Consumer* pronta da compilare;
+- `entities.jdl`: solo commenti, con il rimando a `guida-entita-jdl.md` §2 e all'obbligo di
+  `@EntityAuthority(ROLE_ADMIN)`.
+
+La base dichiara già la dipendenza dallo starter AI/ML (`0.1.0` da Maven Central, mock spento in
+`prod`): il consumer la riceve con il pom.
+
+### 3.3 Controllo dei residui
+
+```bash
+node tools/create-app/create-app.mjs --verifica-residui <cartella>
+```
+
+Elenca, con file e riga, ogni occorrenza di `basewebapp`, `base-web-app`, `base web app` (senza
+distinzione di maiuscole) fuori dai token protetti, e nelle aree a rinomina parziale ogni
+`com.basewebapp` non protetto; esce con codice 1 se ce n'è almeno una. Ignora `.git`,
+`node_modules`, `target`. Il job *Create-app (consumer di prova)* di `ci.yml` lo esegue a ogni PR
+della base: un identificatore nuovo con il nome della base fa fallire la PR che lo introduce, e si
+corregge aggiungendo la regola in `regole.json`.
+
+## 4. Dopo la creazione (azioni dell'utente)
+
+Lo script non fa commit e non tocca GitHub: autore, firma e impostazioni del repository sono
+dell'utente (`sviluppo-autonomo.md` §3.2).
+
+- [ ] Primo commit, con il proprio nome e la propria firma:
+      `git add -A && git commit -m "Creazione di <baseName> da baseWebApp <commit>"`.
+- [ ] Repository GitHub vuoto `<owner>/<repo>`, poi `git remote add origin … && git push -u origin main`.
+- [ ] Ruleset di `main`: PR obbligatoria, *Squash and merge*, check richiesti
+      `Backend (unit + integration)` e `Frontend (prettier, lint, test, build)`.
+- [ ] Pacchetto GHCR: dopo la prima pubblicazione è **pubblico** (`deploy.md` §1); renderlo privato,
+      se serve, dalle impostazioni del pacchetto.
+- [ ] Environment e segreti di deploy (`deploy.md`), mai nel repository.
+- [ ] Verifica locale: `npm ci`, poi `./mvnw -ntp -Dskip.installnodenpm -Dskip.npm verify` (con Docker).
+- [ ] Licenza del consumer: `LICENSE` non è copiata; il README riporta l'attribuzione alla base.
+- [ ] `.claude/`: compilare la sezione *Consumer* di `skills/leggi-docs/indice.md` e, se servono, le
+      *Convenzioni aggiunte* di `skills/stile-codice/SKILL.md`; roadmap del consumer in
+      `docs/sviluppo-autonomo.md` §2.
+- [ ] Prime entità in `entities.jdl`, ognuna con `@EntityAuthority(ROLE_ADMIN)` (`guida-entita-jdl.md` §2–§3).
+- [ ] Dati sensibili: `sicurezza.md` §7 prima di trattare dati reali.
+
+## 5. Aggiornare un consumer dalla base
+
+```bash
+# dal checkout della base, aggiornato con git fetch
+node tools/create-app/update-from-base.mjs --consumer ../shop-online --to origin/main
+```
+
+Il working tree del consumer deve essere pulito (altrimenti esce con codice 2 senza toccare nulla).
+Lo script genera, ciascuno con il `create-app` del proprio ref, il consumer "vuoto" del commit nel
+manifest e quello del ref nuovo, con i parametri e il segreto del consumer; li committa in un
+repository temporaneo e applica il secondo al consumer con `git cherry-pick --no-commit`: base del
+merge = generato vecchio, nostro = consumer, loro = generato nuovo. Poi aggiorna il commit della base
+nel manifest e cancella i file temporanei.
+
+- Uscita `0`: delta applicato senza conflitti; uscita `1`: elenco dei file in conflitto, con i
+  marcatori `<<<<<<<` nel working tree; uscita `2`: errore.
+- Il `base.commit` del manifest deve essere uno sha completo (40 caratteri esadecimali) e `--to` deve
+  discendere da quel commit: un ref sbagliato o un ritorno a una versione precedente si rifiuta con
+  codice 2, salvo `--forza`.
+- **Nessun commit**: le modifiche restano nell'indice e nel working tree. Si verifica, si risolvono
+  i conflitti (`git add <file>`), si committa e si apre la PR di aggiornamento con il flusso normale.
+- Le modifiche della base a `starters/`, `specs/`, alla sua roadmap (§2 e §6 di
+  `sviluppo-autonomo.md`) e al suo README non arrivano mai: sono escluse o riscritte su entrambi i
+  lati del delta.
+- Un cambiamento delle regole di rinomina arriva nel consumer come parte del delta, perché ogni lato
+  si genera con lo script del proprio ref.
+- Un aggiornamento di JHipster nella base porta i file generici, non rigenera le entità del
+  consumer: dopo il merge il consumer le rigenera con `jhipster jdl entities.jdl` (`guida-entita-jdl.md` §3).
+
+### 5.1 Conflitti ricorrenti
+
+| File | Come si risolve |
+| ---- | --------------- |
+| `package-lock.json` | Si tiene la versione della base (`git checkout --theirs package-lock.json`) e si rigenera con `npm install` |
+| `.yo-rc.json` | Si tiene l'elenco `entities` del consumer e il resto della base |
+| `src/main/resources/config/liquibase/master.xml` | Changelog della base e del consumer, in coda: mai riscrivere quelli già applicati (append-only) |
+| File di framework modificati dal consumer | Meglio non modificarli: il consumer estende con i punti previsti (`ApiAuthorizationCustomizer`, `@ApiV1`, documenti propri). Se capita, si riporta la propria modifica sopra quella della base |
+
+## 6. Agganciare un consumer copiato a mano
+
+Per un consumer nato copiando la base a mano (come ristoWebApp), che non ha il manifest:
+
+1. Individuare il commit della base da cui è stato copiato (`git log` della base alla data della copia).
+2. Scrivere nel consumer `.basewebapp.json` con quel commit e i parametri del consumer, e committarlo:
+
+   ```json
+   {
+     "base": { "repository": "https://github.com/SalvatoreVallone/baseWebApp", "commit": "<sha completo>" },
+     "versioneRegole": 1,
+     "baseName": "ristoWebApp",
+     "packageName": "<package del consumer>",
+     "repo": "<owner>/ristoWebApp"
+   }
+   ```
+
+3. Il commit vecchio non ha ancora `create-app`: si usa lo script del ref nuovo anche per generare il
+   lato vecchio.
+
+   ```bash
+   node tools/create-app/update-from-base.mjs --consumer ../ristoWebApp --to origin/main --genera-vecchio-con origin/main
+   ```
+
+Il primo delta è più grande del normale: contiene anche le differenze fra la rinomina fatta a mano e
+quella dello script, e il README e la §2/§6 di `sviluppo-autonomo.md` riscritti. Gli aggiornamenti
+successivi partono dal manifest aggiornato e non serve più `--genera-vecchio-con`.
+
+**Se il lato vecchio non si genera** (update-from-base esce con codice 2 e *generazione del lato …
+fallita*: per esempio lo script del ref nuovo si aspetta un file che il commit vecchio non ha ancora):
+
+- scegliere come `--genera-vecchio-con` il commit **più vecchio** della base per cui la generazione
+  funziona (il primo che contiene `tools/create-app/`, poi via via più recenti), lasciando nel
+  manifest il commit da cui il consumer è stato copiato; oppure
+- aggiornare prima il consumer **a mano** fino a un commit della base per cui la generazione funziona
+  (riportando le modifiche della base fino a quel punto), scrivere quel commit nel manifest e da lì
+  usare update-from-base come sopra.
+
+## 7. Verifica nella base
+
+| Dove | Cosa | Quando |
+| ---- | ---- | ------ |
+| `node --test tools/create-app/*.test.mjs` | Validazione, residui, segreti, determinismo, aggiornamento pulito e con conflitto, esclusioni, aggancio | In locale e nel job leggero |
+| Job *Create-app (consumer di prova)* di `ci.yml` | Test degli script, creazione di `shopOnlineApp` con il controllo dei residui, compilazione e test unitari, i18n `--rigoroso`, lint del consumer | A ogni PR della base |
+| Workflow `create-app.yml` | `tools/create-app/verifica-consumer.sh`: verify completo con IT, frontend, immagine Jib con compose e smoke test, prima entità con `@EntityAuthority(ROLE_ADMIN)` | A mano, ogni lunedì, sulle PR che toccano `tools/create-app/**` |
+
+In locale, con Docker: `bash tools/create-app/verifica-consumer.sh <cartella>` (fasi scelte con
+`FASI="ac8 ac9 ac11 ac10"`).

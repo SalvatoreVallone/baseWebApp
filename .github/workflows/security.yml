@@ -110,8 +110,9 @@ jobs:
           2>&1 | tee "$RUNNER_TEMP/dc-app.log"
       - name: OWASP dependency-check (starter AI/ML)
         # Stessa versione e soglia del profilo security del pom.xml; il DB NVD è quello appena aggiornato.
+        # Solo dove c'è lo starter (B5, D5-A): nei consumer creati con create-app il passo si salta da solo.
         id: dc-starter
-        if: steps.config.outputs.versione != ''
+        if: steps.config.outputs.versione != '' && hashFiles('starters/ai-ml-integration-starter/pom.xml') != ''
         continue-on-error: true
         timeout-minutes: 20
         shell: bash # -eo pipefail: l'esito del passo è quello di Maven, non di tee
@@ -144,6 +145,8 @@ jobs:
         env:
           ESITO_APP: ${{ steps.dc-app.outcome }}
           ESITO_STARTER: ${{ steps.dc-starter.outcome }}
+          # Lo starter c'è solo nella base (B5, D5-A): nei consumer il suo riepilogo non si scrive.
+          CON_STARTER: ${{ hashFiles('starters/ai-ml-integration-starter/pom.xml') != '' }}
           SOGLIA: ${{ steps.config.outputs.soglia }}
           VERSIONE: ${{ steps.config.outputs.versione }}
         run: |
@@ -200,8 +203,10 @@ jobs:
               echo
             fi
             riepiloga "App" "$ESITO_APP" "$RUNNER_TEMP/dc-app.log" target/dependency-check-report.json
-            riepiloga "Starter AI/ML" "$ESITO_STARTER" "$RUNNER_TEMP/dc-starter.log" \
-              starters/ai-ml-integration-starter/target/dependency-check-report.json
+            if [ "$CON_STARTER" = true ]; then
+              riepiloga "Starter AI/ML" "$ESITO_STARTER" "$RUNNER_TEMP/dc-starter.log" \
+                starters/ai-ml-integration-starter/target/dependency-check-report.json
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload report
         if: always()
@@ -252,8 +257,9 @@ jobs:
         if: matrix.language == 'java-kotlin'
         run: ./mvnw -ntp -DskipTests -Dskip.installnodenpm -Dskip.npm compile
       - name: Build (starter AI/ML)
-        # Progetto Maven indipendente: va compilato a parte perché CodeQL lo analizzi.
-        if: matrix.language == 'java-kotlin'
+        # Progetto Maven indipendente: va compilato a parte perché CodeQL lo analizzi. Solo dove c'è lo
+        # starter (B5, D5-A): nei consumer creati con create-app il passo si salta da solo.
+        if: matrix.language == 'java-kotlin' && hashFiles('starters/ai-ml-integration-starter/pom.xml') != ''
         run: ./mvnw -ntp -f starters/ai-ml-integration-starter/pom.xml -DskipTests compile
       - name: Analyze
         uses: github/codeql-action/analyze@v4

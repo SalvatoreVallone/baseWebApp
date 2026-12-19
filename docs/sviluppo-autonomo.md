@@ -56,7 +56,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B2d — Verifica delle vulnerabilità | dependency-check backend funzionante, npm audit high/critical, scansione dell'immagine, alert CodeQL e Dependabot | ✅ | `claude/dreamy-hamilton-a5adm7` | #17 (mergiata) |
 | B2d1 — Dependabot e JHipster | Spring Boot, JHipster e generatore solo in patch da Dependabot; minor e major con un aggiornamento di JHipster | ✅ | `claude/dreamy-hamilton-a5adm7` | #24 (mergiata) |
 | B6 — Aggiornamento a JHipster 9.5 | JHipster 9.5 con Spring Boot 4.2: rigenerazione, conflitti, verifica; chiude lo scostamento di patch di B2d | ✅ | `claude/dreamy-hamilton-a5adm7` | #40 (mergiata) |
-| B7 — Autorizzazioni dei CRUD generati | CRUD generati e loro pagine riservati a `ROLE_ADMIN` di default, punto di estensione `ApiAuthorizationCustomizer`, test della matrice degli accessi; `@EntityAuthority(ROLE_ADMIN)` su ogni entità del JDL; spec scritta dal consumer ristoWebApp; dopo B6, prima di B5 | 🔜 in review | `claude/B7-autorizzazioni-crud` | — |
+| B7 — Autorizzazioni dei CRUD generati | CRUD generati e loro pagine riservati a `ROLE_ADMIN` di default, punto di estensione `ApiAuthorizationCustomizer`, test della matrice degli accessi; `@EntityAuthority(ROLE_ADMIN)` su ogni entità del JDL; spec scritta dal consumer ristoWebApp; dopo B6, prima di B5 | ✅ | `claude/B7-autorizzazioni-crud` | #42 (mergiata) |
 | B4a — Verifica reale dei deploy | verifica su istanza reale dei due target preparati in B4 (server Oracle A1, cloud Cloud Run + Neon) | 🔒 account | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` su Maven Central | ✅ | `claude/dreamy-hamilton-a5adm7` | #29, #30 (mergiate), tag `starter-v0.1.0` |
 | B3e2 — Testi brevi non tradotti | ~70 valori brevi `it` identici a `en` da tradurre o motivare | ✅ | `claude/dreamy-hamilton-a5adm7` | #34 (mergiata) |
@@ -64,7 +64,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B2d2 — CVE dell'immagine base Temurin | CVE dell'immagine base `eclipse-temurin:25-jre-noble`. CVE-2026-136270 (HIGH) della glibc (`libc6`, `libc-bin`, `locales` 2.39-0ubuntu8.12, corretta in 8.13): non più rilevata da Trivy locale (da confermare nel run della PR di B6). Nuova CVE-2026-150246 (HIGH) in `login`/`passwd` 1:4.13+dfsg1-4ubuntu3.2 (pacchetto `shadow`), corretta in 3.4: in attesa dell'immagine Temurin aggiornata | ⬜ | — | — |
 | B4f — `/management/info` pubblico | oggi mostra a chiunque commit, branch e profili attivi: ridurre i dati o limitarlo agli admin, valutando la versione mostrata nella navbar | ✅ | `claude/dreamy-hamilton-a5adm7` | #34 (mergiata) |
 | B4e — Difetti minori del frontend generato | errori in console e versione "vunknown" trovati nella prova di B4 | ✅ | `claude/dreamy-hamilton-a5adm7` | #32 (mergiata) |
-| B5 — Archetype/create-app | ricetta ripetibile per avviare un consumer | ⬜ (sbloccato da B4b) | — | — |
+| B5 — Archetype/create-app | `create-app` crea un consumer rinominato da un ref della base, `update-from-base` lo aggiorna con un merge a 3 vie; starter AI/ML `0.1.0` dipendenza della base; job dello starter in `starter-ci.yml` | 🔜 in review | `claude/B7-autorizzazioni-crud` | — |
 
 ### 2.1 Prossimi passi, in ordine
 
@@ -117,7 +117,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    4.2 e generatore 9.5 insieme, con rigenerazione e verifica completa. Dependabot non propone queste
    minor (B2d1), quindi va pianificato a mano. Fatto con il delta 9.4 → 9.5 applicato a 3 vie; il
    parent è **4.2.1** invece della 4.2.0 di JHipster (scostamento di patch, `sicurezza.md` §5.1).
-9. **B7 — Autorizzazioni dei CRUD generati** (🔜 in review, `specs/B7-autorizzazioni-crud/`, spec
+9. **B7 — Autorizzazioni dei CRUD generati** (✅ PR #42, `specs/B7-autorizzazioni-crud/`, spec
    scritta dal consumer ristoWebApp, D1–D4 approvate il 2026-12-19): i controller CRUD generati da
    JHipster non hanno controlli di ruolo, quindi bastava registrarsi per scrivere su qualunque entità.
    Ora `/api/**` non di framework richiede `ROLE_ADMIN` (letture comprese), `GET /api/users` è admin,
@@ -126,9 +126,15 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    porta `@EntityAuthority(ROLE_ADMIN)`, così i test generati girano come admin
    (`JdlEntityAuthorityTest`). **Dopo B6** (mergiata prima, #40) **e prima di B5** (deciso dall'utente
    il 2026-12-19), così l'archetype nasce col default sicuro.
-10. **B5 — Archetype/create-app**: ricetta per avviare un consumer (JDL iniziale, dipendenza dallo
-   starter, copia della `.claude` con l'indice adattato). Da fare subito prima di avviare l'app di
-   esperimento, **quando l'utente dà il via**: è lui a decidere quando e come iniziarla.
+10. **B5 — Archetype/create-app** (in review, `specs/B5-create-app/`, D1–D10 approvate il
+   2026-12-19): `node tools/create-app/create-app.mjs` crea un consumer da un ref della base (rinomina
+   con le forme del nome di JHipster, esclusioni delle parti della sola base, segreto JWT nuovo,
+   manifest `.basewebapp.json`, `entities.jdl` con l'obbligo di `@EntityAuthority(ROLE_ADMIN)`, copia
+   della `.claude` con la sezione *Consumer* dell'indice pronta), `update-from-base.mjs` lo aggiorna
+   con un merge a 3 vie. La base dichiara lo starter `0.1.0` con il mock spento in `prod`. Guida:
+   [`create-app.md`](create-app.md). Dopo il merge: valutare il job *Create-app (consumer di prova)*
+   fra i check richiesti di `main` e agganciare ristoWebApp con la procedura di `create-app.md` §6
+   (azioni dell'utente).
 
 ### 2.2 Decisioni aperte (spettano all'utente)
 
@@ -327,6 +333,8 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-19 | B5 | `claude/B7-autorizzazioni-crud` | in review | Spec `specs/B5-create-app/` approvata con D1–D10 come raccomandato (D5: il job "Starter AI/ML (test)" mantiene il nome e parte a ogni PR, perché è un check richiesto). `tools/create-app/` con `create-app.mjs`, `update-from-base.mjs`, `regole.json`, test `node --test` e `verifica-consumer.sh`; job leggero in `ci.yml` e workflow `create-app.yml`; job dello starter in `starter-ci.yml`; starter `0.1.0` nel pom della base. Scostamenti dalla spec: create-app riformatta i file rinominati con il Prettier della base (serve `npm ci` nella base), `docs/create-app.md` resta solo nella base, `node --test tools/create-app/*.test.mjs` al posto della cartella (Node 24 non accetta una cartella). Verifica sul consumer di prova `shopOnlineApp` in sessione cloud con Docker: vedi `specs/B5-create-app/tasks.md`, T12. |
+| 2026-12-19 | B7 | `claude/B7-autorizzazioni-crud` | ✅ mergiata | PR #42 mergiata dall'utente (squash). Prossimo step: B5. |
 | 2026-12-19 | B7 | `claude/B7-autorizzazioni-crud` | in review | Spec `specs/B7-autorizzazioni-crud/` scritta dalla sessione di ristoWebApp, approvata con D1–D4 come raccomandato; ordine deciso dall'utente: dopo B6 (mergiata prima, #40) e prima di B5. `SecurityConfiguration`: `/api/account/**` autenticato e `GET /api/users` admin espliciti, poi i bean `ApiAuthorizationCustomizer` (`orderedStream()`), poi `GET /api/v1/version` pubblico, `/api/v1/**` autenticato e `/api/**` da `authenticated()` a `ROLE_ADMIN`. Test: IT a fette (default, customizer, `/api/admin/**` non scavalcabile, avvio che fallisce con `anyRequest()`), `AbstractApiAuthorizationMatrixIT` con sottoclasse della base (contesto completo) e prova che un'apertura non dichiarata fa fallire la matrice. `ExceptionTranslatorIT` (generato) ora con utente admin: il suo controller di test è sotto `/api/**`. Frontend: `canActivate` con `ROLE_ADMIN` sul ramo delle entità in `app.routes.ts` (non `canMatch`, che sul path `''` interferisce con le rotte di errore) e menu *Entities* con `*jhiHasAnyAuthority`. Allineato con `main` dopo il merge di B6 (merge senza conflitti). **Revisione** (decisioni dell'utente): `@EntityAuthority(ROLE_ADMIN)` obbligatoria su ogni entità del JDL, perché i `<Entità>ResourceIT` generati girano come `ROLE_USER` e con il default admin ricevono 403 (17/17 sulla prova di T8); `JdlEntityAuthorityTest` legge `.jhipster/*.json` (AC12); rigenerazione di `Customer` annotato sulla copia: `CustomerResourceIT` 17/17 e matrice verdi (AC13); letture aperte con `@EntityReadAuthority` più customizer. `/v3/api-docs/**` e `/management/**` spostati prima dei customizer (un consumer non può aprire l'actuator); la matrice azzera il rate limiter di login e chiede `WWW-Authenticate` sui 401 da anonimo. |
 | 2026-12-19 | B6 | `claude/dreamy-hamilton-a5adm7` | ✅ mergiata | PR #40 mergiata dall'utente. |
 | 2026-12-19 | B2d2 | `claude/dreamy-hamilton-a5adm7` | ⬜ allargato | Decisione dell'utente durante la revisione di B6: B2d2 diventa "CVE dell'immagine base Temurin". Trivy locale non rileva più CVE-2026-136270 della glibc (da confermare nel run della PR di B6); rileva invece CVE-2026-150246 (HIGH) in `login`/`passwd` 1:4.13+dfsg1-4ubuntu3.2, corretta in 3.4, in attesa della nuova immagine Temurin. |

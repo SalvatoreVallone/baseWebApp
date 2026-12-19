@@ -61,10 +61,13 @@ sessione ciascuna.
 
 ## Consumer
 
-Una webapp che usa la base copia questa cartella e adatta solo:
-`skills/leggi-docs/indice.md` (i suoi documenti di dominio) e, se servono, le *Convenzioni aggiunte*
-di `stile-codice`. Agenti, script e regole del framework restano gli stessi. Lo step B5 (archetype)
-renderà la copia automatica.
+Una webapp che usa la base nasce con `tools/create-app/create-app.mjs` (B5), che copia anche questa
+cartella (rinominando solo il package Java) e prepara la sezione *Consumer* di
+`skills/leggi-docs/indice.md`. Il consumer adatta poi solo quella sezione (i suoi documenti di
+dominio) e, se servono, le *Convenzioni aggiunte* di `stile-codice`. Agenti, script e regole del
+framework restano gli stessi, e i loro aggiornamenti arrivano con
+`tools/create-app/update-from-base.mjs`, lanciato dal checkout della base. Procedura:
+[`docs/create-app.md`](https://github.com/SalvatoreVallone/baseWebApp/blob/main/docs/create-app.md) della base.
 
 ## Limiti noti
 
