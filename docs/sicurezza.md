@@ -25,7 +25,7 @@
 
 | Categoria | Stato base | Note |
 |-----------|-----------|------|
-| A01 Broken Access Control | ✅ buono | `/api/**` default `authenticated()`; admin via `hasAuthority(ADMIN)`; endpoint pubblici solo con matcher esplicito; `@PreAuthorize` sui resource sensibili. Isolamento per-utente: responsabilità del dominio (vedi §7). |
+| A01 Broken Access Control | ✅ buono | Dallo step B7: CRUD generati e ogni altro `/api/**` non di framework riservati a `ROLE_ADMIN` (default sicuro: un'entità nuova nasce chiusa), `/api/v1/**` autenticato, `/api/account/**` autenticato, `GET /api/users` admin; aperture solo con un bean `ApiAuthorizationCustomizer` del consumer, valutato dopo le regole di framework (che comprendono `/management/**` e `/v3/api-docs/**`: il consumer non può aprirli); entità del JDL annotate `@EntityAuthority(ROLE_ADMIN)`, quindi anche con `@PreAuthorize` admin sul controller generato; endpoint pubblici solo con matcher esplicito; `@PreAuthorize` per regole fini. Il test della matrice degli accessi (`AbstractApiAuthorizationMatrixIT`) verifica anonimo/utente/admin su ogni endpoint registrato. Dettaglio in [`convenzioni-api.md`](convenzioni-api.md) §7. Isolamento per-utente: responsabilità del dominio (vedi §7). |
 | A02 Cryptographic Failures | ✅/⚠️ | Password con BCrypt; JWT firmato. TLS: demandato al reverse proxy/host (HSTS ora forzato, §4). Cifratura at-rest dati sensibili: a carico del consumer. |
 | A03 Injection (SQLi/XSS) | ✅ buono | Solo Spring Data JPA parametrizzato (nessuna query nativa/concatenata). XSS: API JSON + auto-escaping Angular + CSP. Vedi §3. |
 | A04 Insecure Design | ✅ | Stateless, separazione ruoli, principio del minimo privilegio sugli endpoint. |
@@ -481,7 +481,12 @@ Controlli **aggiuntivi** che un consumer deve implementare quando tratta dati pe
 Da verificare a **ogni** step (vedi [`sviluppo-autonomo.md`](sviluppo-autonomo.md) §4):
 
 - [ ] Nessuna query nativa/concatenata non parametrizzata introdotta.
-- [ ] Ogni nuovo endpoint ha access control esplicito (matcher o `@PreAuthorize`); default autenticato.
+- [ ] Ogni nuovo endpoint ha access control esplicito (matcher, `ApiAuthorizationCustomizer` o
+      `@PreAuthorize`); default `ROLE_ADMIN` su `/api/**`, autenticato su `/api/v1/**`.
+- [ ] Test della matrice degli accessi verde; ogni endpoint con accesso diverso dal default (aperto
+      con un customizer o chiuso con `@PreAuthorize`) è dichiarato fra le eccezioni della sottoclasse
+      di `AbstractApiAuthorizationMatrixIT` (B7).
+- [ ] Ogni entità del JDL ha `@EntityAuthority(ROLE_ADMIN)` (`JdlEntityAuthorityTest` verde, B7).
 - [ ] Nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente.
 - [ ] Nessun segreto committato (chiavi, password, token).
 - [ ] `npm audit` di produzione senza High/Critical (gate bloccante in CI) e Trivy sull'immagine della
