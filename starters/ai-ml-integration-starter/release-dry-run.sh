@@ -27,9 +27,9 @@ starter_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$starter_dir/../.." && pwd)"
 file_repo="${1:-}"
 artifact="ai-ml-integration-starter"
-# Versioni dei plugin invocati da riga di comando, le stesse gestite dal parent di Spring Boot 4.1.3.
+# Versioni dei plugin invocati da riga di comando, le stesse gestite dal parent di Spring Boot 4.2.1.
 help_plugin="org.apache.maven.plugins:maven-help-plugin:3.5.2"
-versions_plugin="org.codehaus.mojo:versions-maven-plugin:2.21.0"
+versions_plugin="org.codehaus.mojo:versions-maven-plugin:2.23.0"
 
 fail() {
   echo "::error::release-dry-run: $1" >&2
