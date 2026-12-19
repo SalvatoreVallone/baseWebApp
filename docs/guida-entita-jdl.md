@@ -23,7 +23,9 @@ jhipster --version   # 9.x
 
 ## 2. Scrivere il JDL
 
-Crea un file, es. `entities.jdl` (separato da `app.jdl`, che descrive l'applicazione):
+Le entità stanno in `entities.jdl`, separato da `app.jdl` (che descrive l'applicazione). In un
+consumer creato con `create-app` il file c'è già, con soli commenti che rimandano qui (`create-app.md`
+§3.2 della base); nella base non esiste, perché la base non ha entità. Esempio:
 
 ```jdl
 @EntityAuthority(ROLE_ADMIN)
