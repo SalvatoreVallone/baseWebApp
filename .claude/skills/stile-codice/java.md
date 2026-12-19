@@ -31,8 +31,11 @@
 - Ogni nuovo collaboratore di `SecurityConfiguration` va aggiunto anche all'elenco dei contesti a
   fette, `SecurityConfigurationSlice` (test, `com.basewebapp.config`), che è condiviso da
   `@AuthenticationIntegrationTest` e da `ForwardedHeadersIT` (lezione di B2c1: 9 IT rotti).
-- Ogni endpoint nuovo ha un controllo d'accesso esplicito (matcher in `SecurityConfiguration` o
-  `@PreAuthorize`); il default è autenticato.
+- Ogni endpoint nuovo ha un controllo d'accesso esplicito (B7): default `ROLE_ADMIN` su `/api/**`
+  (CRUD generati compresi) e autenticato su `/api/v1/**`; aperture con un bean
+  `ApiAuthorizationCustomizer`, regole fini con `@PreAuthorize`. Ogni apertura va dichiarata fra le
+  eccezioni del test della matrice (`AbstractApiAuthorizationMatrixIT`). `SecurityConfiguration` si
+  tocca solo per le regole di framework.
 - Niente query native o concatenate: Spring Data o parametri `:param`.
 
 ## Errori

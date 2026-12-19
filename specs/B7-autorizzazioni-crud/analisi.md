@@ -259,4 +259,4 @@ Nessuna chiave nuova attesa: si riusano la pagina e i messaggi di accesso negato
 - [x] D2: `GET /api/users` riservato a `ROLE_ADMIN` — approvato il 2026-12-19.
 - [x] D3: punto di estensione come bean Java `ApiAuthorizationCustomizer` — approvato il 2026-12-19.
 - [x] D4: anche le letture dei CRUD generati riservate a `ROLE_ADMIN` — approvato il 2026-12-19.
-- [ ] Ordine: B7 prima o dopo B6 (comunque prima di B5)?
+- [x] Ordine: B7 prima di B6 e B5, deciso dall'utente il 2026-12-19.

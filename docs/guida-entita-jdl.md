@@ -98,7 +98,14 @@ public class InvoiceApi {
 ```
 
 In alternativa, per CRUD interni/admin si può lasciare l'endpoint generato su `/api/<entità>`
-(coperto dai matcher di sicurezza esistenti) ed esporre via `/api/v1` solo l'API pubblica curata.
+ed esporre via `/api/v1` solo l'API pubblica curata.
+
+**Accesso (B7).** L'endpoint generato `/api/<entità>` nasce **riservato a `ROLE_ADMIN`** per tutti i
+metodi, e così la sua pagina Angular e la voce nel menu *Entities*: non serve fare nulla perché
+un'entità nuova sia chiusa. Per aprirla (es. letture a `ROLE_USER`) si dichiara un bean
+`ApiAuthorizationCustomizer`, senza modificare il generato né `SecurityConfiguration`; regole ed
+esempio in [`convenzioni-api.md`](convenzioni-api.md) §7. Una pagina generata da mostrare ai non
+admin va esposta con una rotta propria, fuori dal ramo delle entità di `app.routes.ts`.
 
 ---
 
@@ -114,6 +121,10 @@ Come da [`sviluppo-autonomo.md`](sviluppo-autonomo.md) §4:
 
 - Verifica che i nuovi changelog Liquibase siano **append** e applichino puliti su un DB vuoto.
 - Verifica le nuove rotte (`/api/<entità>` o la facciata `/api/v1/...`).
+- Il test della matrice degli accessi (`ApiAuthorizationMatrixIT` o la sottoclasse del consumer di
+  `AbstractApiAuthorizationMatrixIT`) copre da solo il nuovo `/api/<entità>` come admin-only. Se un
+  customizer lo apre, dichiara l'apertura in `exceptions()` della sottoclasse
+  ([`convenzioni-api.md`](convenzioni-api.md) §7).
 - Aggiorna la documentazione se l'entità introduce convenzioni nuove.
 
 > Limite noto su questa macchina: i test JHipster usano **Testcontainers** (Docker) e potrebbero non

@@ -55,6 +55,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B4 — Deploy costo-zero | primo deploy reale su free tier, hardening di produzione verificato | ✅ (verificato solo in CI) | `claude/dreamy-hamilton-a5adm7` | #14, #15, #16 (mergiate) |
 | B2d — Verifica delle vulnerabilità | dependency-check backend funzionante, npm audit high/critical, scansione dell'immagine, alert CodeQL e Dependabot | ✅ | `claude/dreamy-hamilton-a5adm7` | #17 (mergiata) |
 | B2d1 — Dependabot e JHipster | Spring Boot, JHipster e generatore solo in patch da Dependabot; minor e major con un aggiornamento di JHipster | ✅ | `claude/dreamy-hamilton-a5adm7` | #24 (mergiata) |
+| B7 — Autorizzazioni dei CRUD generati | CRUD generati e loro pagine riservati a `ROLE_ADMIN` di default, punto di estensione `ApiAuthorizationCustomizer`, test della matrice degli accessi; spec scritta dal consumer ristoWebApp | 🔜 in review | `claude/B7-autorizzazioni-crud` | — |
 | B6 — Aggiornamento a JHipster 9.5 | JHipster 9.5 con Spring Boot 4.2: rigenerazione, conflitti, verifica; chiude lo scostamento di patch di B2d | 🔜 in review | `claude/dreamy-hamilton-a5adm7` | — |
 | B4a — Verifica reale dei deploy | verifica su istanza reale dei due target preparati in B4 (server Oracle A1, cloud Cloud Run + Neon) | 🔒 account | — | — |
 | B4b — Publishing dello starter | starter risolvibile fuori da questa macchina; release `0.1.0` su Maven Central | ✅ | `claude/dreamy-hamilton-a5adm7` | #29, #30 (mergiate), tag `starter-v0.1.0` |
@@ -112,10 +113,17 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    - `swagger-ui/index.html` con script inline (irrilevante finché OpenAPI resta spento in prod: da
      rivedere insieme a B4d).
    **Fatto quando:** nessun errore in console navigando l'app con la CSP di produzione e versione corretta.
-8. **B5 — Archetype/create-app**: ricetta per avviare un consumer (JDL iniziale, dipendenza dallo
+8. **B7 — Autorizzazioni dei CRUD generati** (🔜 in review, `specs/B7-autorizzazioni-crud/`, spec
+   scritta dal consumer ristoWebApp, D1–D4 approvate il 2026-12-19): i controller CRUD generati da
+   JHipster non hanno controlli di ruolo, quindi bastava registrarsi per scrivere su qualunque entità.
+   Ora `/api/**` non di framework richiede `ROLE_ADMIN` (letture comprese), `GET /api/users` è admin,
+   il consumer apre con bean `ApiAuthorizationCustomizer` e il test della matrice degli accessi
+   verifica ogni endpoint; rotte e menu delle entità nel frontend sono admin-only. **Prima di B6 e di
+   B5** (deciso dall'utente il 2026-12-19), così l'archetype nasce col default sicuro.
+9. **B5 — Archetype/create-app**: ricetta per avviare un consumer (JDL iniziale, dipendenza dallo
    starter, copia della `.claude` con l'indice adattato). Da fare subito prima di avviare l'app di
    esperimento, **quando l'utente dà il via**: è lui a decidere quando e come iniziarla.
-9. **B6 — Aggiornamento a JHipster 9.5** (🔜 in review, `specs/B6-jhipster-9.5/`): Spring Boot 4.2 e
+10. **B6 — Aggiornamento a JHipster 9.5** (🔜 in review, `specs/B6-jhipster-9.5/`): Spring Boot 4.2 e
    generatore 9.5 insieme, con rigenerazione e verifica completa. Dependabot non propone queste minor
    (B2d1), quindi va pianificato a mano. Fatto con il delta 9.4 → 9.5 applicato a 3 vie; il parent è
    **4.2.1** invece della 4.2.0 di JHipster (scostamento di patch, `sicurezza.md` §5.1).
@@ -317,6 +325,7 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-19 | B7 | `claude/B7-autorizzazioni-crud` | in review | Spec `specs/B7-autorizzazioni-crud/` scritta dalla sessione di ristoWebApp, approvata con D1–D4 come raccomandato; ordine deciso dall'utente: prima di B6 e di B5. `SecurityConfiguration`: `/api/account/**` autenticato e `GET /api/users` admin espliciti, poi i bean `ApiAuthorizationCustomizer` (`orderedStream()`), poi `GET /api/v1/version` pubblico, `/api/v1/**` autenticato e `/api/**` da `authenticated()` a `ROLE_ADMIN`. Test: IT a fette (default, customizer, `/api/admin/**` non scavalcabile, avvio che fallisce con `anyRequest()`), `AbstractApiAuthorizationMatrixIT` con sottoclasse della base (contesto completo) e prova che un'apertura non dichiarata fa fallire la matrice. `ExceptionTranslatorIT` (generato) ora con utente admin: il suo controller di test è sotto `/api/**`. Frontend: `canActivate` con `ROLE_ADMIN` sul ramo delle entità in `app.routes.ts` (non `canMatch`, che sul path `''` interferisce con le rotte di errore) e menu *Entities* con `*jhiHasAnyAuthority`. Allineato con `main` dopo il merge di B6 (merge senza conflitti). |
 | 2026-12-19 | B2d2 | `claude/dreamy-hamilton-a5adm7` | ⬜ allargato | Decisione dell'utente durante la revisione di B6: B2d2 diventa "CVE dell'immagine base Temurin". Trivy locale non rileva più CVE-2026-136270 della glibc (da confermare nel run della PR di B6); rileva invece CVE-2026-150246 (HIGH) in `login`/`passwd` 1:4.13+dfsg1-4ubuntu3.2, corretta in 3.4, in attesa della nuova immagine Temurin. |
 | 2026-12-19 | B6 | `claude/dreamy-hamilton-a5adm7` | in review | Spec `specs/B6-jhipster-9.5/` approvata con D1 B, D2 B, D3–D7 come raccomandato. **JHipster 9.5.0** applicato come delta fra due generazioni pulite (9.4.0 e 9.5.0 della stessa `.yo-rc.json`) committate in un ramo orfano solo locale, cancellato e mai pushato; la generazione 9.4.0 coincide con B0 salvo `defaultCommand` in `.yo-rc.json`, la nota di B0 nel README e il keystore TLS (casuale a ogni generazione). Conflitti solo in `pom.xml`, `package.json` e `README.md`, risolti con P1, P4, P5 e D6. **Spring Boot 4.2.1** in app, starter e `consumer-check` (Tomcat 11.0.30), senza la proprietà `tomcat.version` 11.0.29 del generatore, che lo farebbe scendere: alla prossima rigenerazione 9.5.x il generatore la rimetterà, va tolta di nuovo (R-2). `commons-text` tolta dal `dependencyManagement` (P2: l'enforcer della convergenza ha `fail=false`). Dal generatore: `ExceptionTranslator` (ogni `AuthenticationException` → 401 "Invalid credentials", "Invalid sort property" come detail in prod), password massima **72 byte** UTF-8, `-XX:-UseBASE64Intrinsics` nell'entrypoint, `serviceWorker` nella build (worker non registrato), icona `trash` e pulsante *Back* nei form admin, script `try-it` (senza sezione nel README, D6), Postgres 18.7 (anche nel compose di produzione e in `image.yml`, D7). Nessun file i18n toccato. **Da chiudere senza merge (R-9):** le PR di Dependabot per Spring Boot 4.1.x. |
 | 2026-12-13 | B4f, B3e2 | `claude/dreamy-hamilton-a5adm7` | ✅ mergiata | PR #34 mergiata dall'utente (squash). |

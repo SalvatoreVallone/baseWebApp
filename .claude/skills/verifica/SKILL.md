@@ -13,7 +13,7 @@ Riassume la Definition of Done di `docs/sviluppo-autonomo.md` §4 in comandi ese
 | Area toccata | Comando | Cosa intercetta |
 |--------------|---------|-----------------|
 | Backend | `./mvnw -ntp -Dskip.installnodenpm -Dskip.npm verify` | Compilazione, test unitari, **modernizer**, enforcer, repackage, IT. Usare `verify`, **non** `test`: modernizer gira solo qui (lezione di B2c1) |
-| Backend, solo IT eseguibili senza Docker | aggiungere `-Dit.test='TokenAuthenticationIT,TokenAuthenticationSecurityMetersIT' -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false` | I contesti a fette, gli unici IT verificabili su questa macchina |
+| Backend, solo IT eseguibili senza Docker | aggiungere `-Dit.test='TokenAuthenticationIT,TokenAuthenticationSecurityMetersIT,ApiAuthorizationDefaultsIT,ApiAuthorizationCustomizerIT,ApiAuthorizationMatrixSelfTestIT' -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false` | I contesti a fette, gli unici IT verificabili su questa macchina |
 | Backend, nohttp | `./mvnw -ntp checkstyle:check` | URL `http://` vietati |
 | Lint (sempre, se si tocca un file JS/TS ovunque nel repo) | `npm run lint` | È `eslint .` sull'**intero repo**, lo stesso che la CI esegue come `pretest`: regole TS strict **e Prettier** sui file JS/TS, anche fuori da `src/` (es. gli script in `.claude/`). Non sostituirlo con `npx eslint <cartella>`: lezione di B3c, la CI è fallita su un file che quel comando non copriva |
 | Frontend | `npx ng test --no-watch --include "**/<nome>.spec.ts"` | I test del componente toccato; tutta la suite con `npm test` |
@@ -43,7 +43,11 @@ Gli IT con Testcontainers (`*IT` con `@IntegrationTest`) richiedono Docker.
 ## Gate di sicurezza (da `docs/sicurezza.md` §8, più le lezioni degli step)
 
 - [ ] Nessuna query nativa o concatenata.
-- [ ] Ogni endpoint nuovo ha un controllo d'accesso esplicito; default autenticato.
+- [ ] Ogni endpoint nuovo ha un controllo d'accesso esplicito; default `ROLE_ADMIN` su `/api/**`,
+      autenticato su `/api/v1/**` (B7). Un endpoint aperto più del default (customizer o
+      `@PreAuthorize`) è dichiarato in `exceptions()` della sottoclasse di
+      `AbstractApiAuthorizationMatrixIT`, e il test della matrice è verde (`ApiAuthorizationMatrixIT`
+      richiede Docker; la prova a fette `ApiAuthorizationMatrixSelfTestIT` no).
 - [ ] Nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente.
 - [ ] Nessun segreto committato; valori di produzione da variabili d'ambiente.
 - [ ] Nessun token, key, password, email o PII nei messaggi di log.

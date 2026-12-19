@@ -37,4 +37,4 @@ motivo, esempio), così coder e revisore la applicano da subito.
 
 | Data | Regola | Motivo | Esempio |
 |------|--------|--------|---------|
-| — | — | — | — |
+| 2026-12-19 | Ogni endpoint nuovo sotto `/api/**` ha una regola esplicita (bean `ApiAuthorizationCustomizer` o `@PreAuthorize`) oppure un'eccezione dichiarata in `exceptions()` della sottoclasse di `AbstractApiAuthorizationMatrixIT`; non si modifica `SecurityConfiguration` per aprire un endpoint di dominio | B7: il default di `/api/**` è `ROLE_ADMIN` e il test della matrice fallisce su ogni apertura non dichiarata, anche nei consumer | `ApiAuthorizationCustomizerIT.TestCustomizers` (customizer), `ApiAuthorizationMatrixSelfTestIT.DeclaredOpening` (eccezione) |
