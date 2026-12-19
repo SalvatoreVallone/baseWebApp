@@ -1,6 +1,6 @@
 # B5 — Archetype/create-app: avvio ripetibile di un consumer
 
-**Stato:** bozza · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-19
+**Stato:** approvata (2026-12-19: D1–D10 come raccomandato; D5 con il job "Starter AI/ML (test)" che mantiene il nome e parte a ogni PR della base, perché è un check richiesto dal ruleset di main; nomi tools/create-app/, .basewebapp.json, docs/create-app.md approvati) · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-19
 
 ## Contesto e obiettivo
 
