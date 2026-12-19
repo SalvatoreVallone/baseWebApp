@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -38,8 +39,8 @@ import org.springframework.web.util.pattern.PathPatternParser;
  * {@code ROLE_ADMIN}).</p>
  *
  * <ul>
- *   <li>Accesso negato atteso: anonimo → {@code 401}; {@code ROLE_USER} su un endpoint admin →
- *   {@code 403}.</li>
+ *   <li>Accesso negato atteso: anonimo → {@code 401} con l'header {@code WWW-Authenticate};
+ *   {@code ROLE_USER} su un endpoint admin → {@code 403}.</li>
  *   <li>Accesso consentito atteso: si verifica solo che la richiesta non sia respinta dalla
  *   sicurezza; la risposta può essere {@code 400}/{@code 404}/{@code 500} per gli argomenti
  *   fittizi. Respinta vuol dire {@code 403}, oppure {@code 401} con l'header
@@ -87,6 +88,9 @@ public abstract class AbstractApiAuthorizationMatrixIT {
 
     private static final String PATH_VARIABLE_VALUE = "1";
 
+    /** Indirizzo del client delle richieste MockMvc, chiave del rate limiter di login. */
+    private static final String MOCK_MVC_CLIENT = "127.0.0.1";
+
     private static final Set<HttpMethod> BODY_METHODS = Set.of(HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH);
 
     private static final List<HttpMethod> ALL_METHODS = List.of(
@@ -124,6 +128,9 @@ public abstract class AbstractApiAuthorizationMatrixIT {
     @Qualifier("requestMappingHandlerMapping")
     private RequestMappingHandlerMapping handlerMapping;
 
+    @Autowired
+    private LoginRateLimiter loginRateLimiter;
+
     /**
      * Eccezioni del consumer: gli endpoint aperti con un {@link ApiAuthorizationCustomizer} (o
      * chiusi più del default con {@code @PreAuthorize}). Valutate dopo le regole di framework e prima
@@ -139,6 +146,16 @@ public abstract class AbstractApiAuthorizationMatrixIT {
      */
     protected List<String> excludedPatterns() {
         return List.of();
+    }
+
+    /**
+     * Le {@code POST /api/authenticate} della matrice falliscono (corpo fittizio) e contano come
+     * tentativi del client di MockMvc: si azzerano, così non consumano il limite degli altri test che
+     * condividono il contesto.
+     */
+    @AfterEach
+    void resetLoginRateLimit() {
+        loginRateLimiter.reset(MOCK_MVC_CLIENT);
     }
 
     @Test
@@ -183,7 +200,7 @@ public abstract class AbstractApiAuthorizationMatrixIT {
         if (expected == Access.PUBLIC) {
             expectAllowed(violations, endpoint, "anonymous", anonymous);
         } else {
-            expectStatus(violations, endpoint, "anonymous", anonymous, HttpStatus.UNAUTHORIZED);
+            expectUnauthenticated(violations, endpoint, anonymous);
         }
 
         MockHttpServletResponse asUser = perform(method, path, AuthoritiesConstants.USER);
@@ -236,6 +253,20 @@ public abstract class AbstractApiAuthorizationMatrixIT {
     ) {
         if (response.getStatus() != expected.value()) {
             violations.add(endpoint + " as " + caller + ": expected " + expected.value() + ", got " + response.getStatus());
+        }
+    }
+
+    /** {@code 401} della sicurezza, con l'header {@code WWW-Authenticate}, come in {@link #deniedBySecurity}. */
+    private static void expectUnauthenticated(List<String> violations, String endpoint, MockHttpServletResponse response) {
+        if (response.getStatus() != HttpStatus.UNAUTHORIZED.value() || response.getHeader(HttpHeaders.WWW_AUTHENTICATE) == null) {
+            violations.add(
+                endpoint +
+                    " as anonymous: expected 401 with " +
+                    HttpHeaders.WWW_AUTHENTICATE +
+                    ", got " +
+                    response.getStatus() +
+                    (response.getHeader(HttpHeaders.WWW_AUTHENTICATE) == null ? " without it" : "")
+            );
         }
     }
 

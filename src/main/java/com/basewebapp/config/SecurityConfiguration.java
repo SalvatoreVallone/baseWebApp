@@ -94,7 +94,16 @@ public class SecurityConfiguration {
                     // GET /api/users (elenco degli utenti) è riservato agli admin.
                     // Vedi docs/sicurezza.md.
                     .requestMatchers("/api/account/**").authenticated()
-                    .requestMatchers(HttpMethod.GET, "/api/users").hasAuthority(AuthoritiesConstants.ADMIN);
+                    .requestMatchers(HttpMethod.GET, "/api/users").hasAuthority(AuthoritiesConstants.ADMIN)
+                    // Hardening B7: documentazione OpenAPI e actuator prima delle regole dei consumer,
+                    // che quindi non possono aprirli. Vedi docs/sicurezza.md.
+                    .requestMatchers("/v3/api-docs/**").hasAuthority(AuthoritiesConstants.ADMIN)
+                    .requestMatchers("/management/health").permitAll()
+                    .requestMatchers("/management/health/**").permitAll()
+                    .requestMatchers("/management/info").permitAll()
+                    // Hardening B2: /management/prometheus NON è più pubblico (evita leak di metriche
+                    // interne); ricade sotto la regola ADMIN seguente. Vedi docs/sicurezza.md.
+                    .requestMatchers("/management/**").hasAuthority(AuthoritiesConstants.ADMIN);
                 // Hardening B7: regole dei consumer (bean ApiAuthorizationCustomizer, in ordine
                 // @Order), dopo quelle di framework, che quindi non possono scavalcare, e prima
                 // dei default. Vedi docs/sicurezza.md.
@@ -103,16 +112,9 @@ public class SecurityConfiguration {
                 authz
                     .requestMatchers(HttpMethod.GET, "/api/v1/version").permitAll()
                     .requestMatchers("/api/v1/**").authenticated()
-                    // Hardening B7: default sicuro per i CRUD generati da JHipster (/api/<entità>),
-                    // che non hanno controlli di ruolo: solo ADMIN. Vedi docs/sicurezza.md.
-                    .requestMatchers("/api/**").hasAuthority(AuthoritiesConstants.ADMIN)
-                    .requestMatchers("/v3/api-docs/**").hasAuthority(AuthoritiesConstants.ADMIN)
-                    .requestMatchers("/management/health").permitAll()
-                    .requestMatchers("/management/health/**").permitAll()
-                    .requestMatchers("/management/info").permitAll()
-                    // Hardening B2: /management/prometheus NON è più pubblico (evita leak di metriche
-                    // interne); ricade sotto la regola ADMIN seguente. Vedi docs/sicurezza.md.
-                    .requestMatchers("/management/**").hasAuthority(AuthoritiesConstants.ADMIN);
+                    // Hardening B7: default sicuro per i CRUD generati da JHipster (/api/<entità>):
+                    // solo ADMIN, anche per un'entità senza @EntityAuthority. Vedi docs/sicurezza.md.
+                    .requestMatchers("/api/**").hasAuthority(AuthoritiesConstants.ADMIN);
             })
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(exceptions ->

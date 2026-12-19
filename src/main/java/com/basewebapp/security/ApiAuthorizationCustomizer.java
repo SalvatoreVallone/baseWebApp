@@ -14,11 +14,18 @@ import org.springframework.security.config.annotation.web.configurers.AuthorizeH
  *
  * <p><strong>Posizione delle regole.</strong> {@code SecurityConfiguration} applica i customizer,
  * nell'ordine dato da {@code @Order}, <em>dopo</em> le regole di framework (risorse statiche ed
- * endpoint pubblici, {@code /api/admin/**}, {@code /api/account/**}, {@code GET /api/users}) e
- * <em>prima</em> dei default ({@code GET /api/v1/version} pubblico, {@code /api/v1/**}
- * autenticato, {@code /api/**} {@code ROLE_ADMIN}). Poiché vince la prima regola che corrisponde,
- * un customizer non può scavalcare le regole di framework: un matcher su {@code /api/admin/**}
- * non ha effetto.</p>
+ * endpoint pubblici, {@code /api/admin/**}, {@code /api/account/**}, {@code GET /api/users},
+ * {@code /v3/api-docs/**}, {@code /management/**}) e <em>prima</em> dei default
+ * ({@code GET /api/v1/version} pubblico, {@code /api/v1/**} autenticato, {@code /api/**}
+ * {@code ROLE_ADMIN}). Poiché vince la prima regola che corrisponde, un customizer non può
+ * scavalcare le regole di framework: un matcher su {@code /api/admin/**} o su
+ * {@code /management/**} non ha effetto.</p>
+ *
+ * <p><strong>Entità generate.</strong> Le entità del JDL si annotano con
+ * {@code @EntityAuthority(ROLE_ADMIN)}, quindi i loro controller hanno anche un
+ * {@code @PreAuthorize} admin: per aprire le letture a {@code ROLE_USER} servono sia
+ * {@code @EntityReadAuthority(ROLE_USER)} nel JDL sia la regola qui (vedi
+ * {@code docs/guida-entita-jdl.md} §4).</p>
  *
  * <p><strong>Divieto di {@code anyRequest()}.</strong> Dopo i customizer {@code SecurityConfiguration}
  * aggiunge altri matcher: un customizer che chiama {@code anyRequest()} fa fallire l'avvio

@@ -19,7 +19,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Punto di estensione {@link ApiAuthorizationCustomizer} (B7): un customizer apre solo i metodi e i
- * percorsi che dichiara (AC5) e non può scavalcare le regole di framework (AC6).
+ * percorsi che dichiara (AC5) e non può scavalcare le regole di framework (AC6), compresi actuator
+ * e documentazione OpenAPI.
  */
 @ApiAuthorizationSliceTest
 @Import(ApiAuthorizationCustomizerIT.TestCustomizers.class)
@@ -55,6 +56,13 @@ class ApiAuthorizationCustomizerIT {
         mockMvc.perform(get("/api/admin/users").with(USER)).andExpect(status().isForbidden());
     }
 
+    @ParameterizedTest
+    @CsvSource({ "/management/env", "/management/prometheus", "/v3/api-docs" })
+    void customizerShouldNotOpenActuatorOrApiDocs(String path) throws Exception {
+        mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(path).with(USER)).andExpect(status().isForbidden());
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     static class TestCustomizers {
 
@@ -75,6 +83,13 @@ class ApiAuthorizationCustomizerIT {
         @Order(20)
         ApiAuthorizationCustomizer tryToOpenAdmin() {
             return authz -> authz.requestMatchers("/api/admin/**").permitAll();
+        }
+
+        /** Tentativo di aprire actuator e documentazione OpenAPI: deve restare senza effetto. */
+        @Bean
+        @Order(30)
+        ApiAuthorizationCustomizer tryToOpenManagement() {
+            return authz -> authz.requestMatchers("/management/**", "/v3/api-docs/**").permitAll();
         }
     }
 }
