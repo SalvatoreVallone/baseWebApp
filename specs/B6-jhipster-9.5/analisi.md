@@ -47,13 +47,16 @@ nessuna entità. Dei 136 file cambiati nel pacchetto, quelli che producono un ou
 | Area | Cambiamento in 9.5 | File generati |
 |------|--------------------|---------------|
 | Spring Boot | 4.1.1 → 4.2.0 e `tomcat.version` 11.0.29 come proprietà del pom | `pom.xml` |
-| Liquibase | plugin Maven con `liquibase-hibernate7` invece di `liquibase-hibernate6` | `pom.xml` |
-| Errori RFC 7807 | `ExceptionTranslator`: ogni `AuthenticationException` → 401 (prima solo `BadCredentialsException`); `PropertyReferenceException` (sort su un campo inesistente) → **400 "Invalid sort property"** invece di 500; filtro dei messaggi con nomi di classe qualificati via regex; per gli errori di binding si usa il codice invece del messaggio | `ExceptionTranslator.java`, `ExceptionTranslatorIT.java`, `ExceptionTranslatorTestController.java` |
+| Liquibase | nessun cambiamento: il plugin Maven resta `liquibase-hibernate6` anche nella generazione 9.5.0 (corretto dopo la revisione) | — |
+| Errori RFC 7807 | `ExceptionTranslator`: ogni `AuthenticationException` → 401 (prima solo `BadCredentialsException`); `PropertyReferenceException` (sort su un campo inesistente) resta **500**, ma nel profilo `prod` il `detail` diventa "Invalid sort property" invece del messaggio tecnico (corretto dopo la revisione: la lettura iniziale del template diceva 400); filtro dei messaggi con nomi di classe qualificati via regex; per gli errori di binding si usa il codice invece del messaggio | `ExceptionTranslator.java`, `ExceptionTranslatorIT.java`, `ExceptionTranslatorTestController.java` |
 | Password | `ManagedUserVM.PASSWORD_MAX_LENGTH` 100 → **72** (limite di BCrypt) e controllo in byte UTF-8 in `AccountResource` | `ManagedUserVM.java`, `AccountResource.java` |
 | Immagine | `entrypoint.sh` di Jib aggiunge `-XX:-UseBASE64Intrinsics` dopo `JAVA_OPTS`, come mitigazione di "Java4Shell" (CVE-2026-114938, secondo il commento del template; non verificata qui) | `src/main/docker/jib/entrypoint.sh` |
 | Frontend | `angular.json`: `"serviceWorker": "ngsw-config.json"` nella configurazione `production` (il service worker resta disattivato in `app.config.ts`, `enabled: false`) | `angular.json` |
 | Lint | `@typescript-eslint/no-unsafe-class-instance-assignment: 'off'` aggiunta dal generatore: è **la stessa riga** che B2d1 ha aggiunto a mano | `eslint.config.ts` |
 | Icone | `faTrash` in `font-awesome-icons.ts` | `src/main/webapp/app/config/font-awesome-icons.ts` |
+| Admin (form e liste) | icona `trash` nei pulsanti e dialoghi di cancellazione; pulsante *Back* nei form e nelle liste di utenti e authority, con la chiave esistente `entity.action.back` (nessuna chiave nuova) | `admin/authority/**`, `admin/user-management/**` (HTML e `*.spec.ts`) |
+| Docker (dev) | immagini `prom/prometheus` v3.16.0, `grafana/grafana` 13.3.2, `sonarqube` 26.11.0.134175-community; in `postgresql.yml` un commento su dove montare i volumi di Postgres 18 (`/var/lib/postgresql/`, vedi nota di T3 in `tasks.md`) | `src/main/docker/monitoring.yml`, `sonar.yml`, `postgresql.yml` |
+| Maven wrapper | Maven 3.9.16 → 3.10.2 nel template: il repo è già a 3.10.2 (Dependabot), nessun cambiamento | `.mvn/wrapper/maven-wrapper.properties` |
 | npm scripts | nuovi `pretry-it` / `try-it` (jar di prod avviato col profilo `secret-samples`, solo locale) | `package.json`, `README.md` |
 | Versioni | Node, npm, Postgres 18.7, `generator-jhipster` 9.5.0, `jhipster-framework` 9.5.0 | `pom.xml`, `package.json`, `.yo-rc.json`, `src/main/docker/*.yml`, `DatabaseTestcontainer.java` |
 | i18n | **nessun template di lingua cambiato** (cambia solo la logica di `languages/generator.js` per `jhipster entity`) | — |
@@ -112,7 +115,7 @@ generato e cambia la sua formattazione o le versioni; **basso** = 9.5 non tocca 
 |---------|------|-----|--------|
 | **A** `jhipster upgrade` | Il comando crea un ramo orfano `jhipster_upgrade`, genera con la versione attuale, lo unisce con `--strategy ours`, rigenera con la nuova e unisce di nuovo | Previsto da JHipster | Lascia nel branch della PR un ramo orfano e due merge commit; per funzionare la volta dopo serve che `jhipster_upgrade` resti e che la sua storia sia antenata di `main`, ma su `main` si fa "Squash and merge" (§3.3), quindi quella storia si perde; rigenera con `--force` nella cartella di lavoro |
 | **B** Delta 9.4 → 9.5 in un ramo locale usa e getta, applicato con merge a 3 vie | Si genera la stessa `.yo-rc.json` con 9.4.0 e con 9.5.0 in due cartelle temporanee, si committano in un ramo orfano **solo locale** (9.4 poi 9.5) e si fa `git cherry-pick --no-commit` del commit 9.5 sul branch dello step | Stessa logica a 3 vie di A, con base esplicita e controllabile (la generazione 9.4 si confronta con B0); il delta da applicare è piccolo e leggibile; nessuna storia estranea nella PR; i file che 9.5 non cambia (i18n compresi) non vengono toccati | Va fatto a mano, con attenzione alle opzioni del generatore; il ramo usa e getta va cancellato |
-| **C** Solo versioni a mano | Si alzano `generator-jhipster`, `jhipster-framework`, parent e poche altre versioni | Diff minimo | Perde i cambiamenti dei template (`ExceptionTranslator`, password a 72 byte, flag dell'entrypoint, `liquibase-hibernate7`, `serviceWorker`, override di Tomcat): la base non sarebbe più "un progetto JHipster 9.5" e la prossima rigenerazione esploderebbe |
+| **C** Solo versioni a mano | Si alzano `generator-jhipster`, `jhipster-framework`, parent e poche altre versioni | Diff minimo | Perde i cambiamenti dei template (`ExceptionTranslator`, password a 72 byte, flag dell'entrypoint, `serviceWorker`, override di Tomcat): la base non sarebbe più "un progetto JHipster 9.5" e la prossima rigenerazione esploderebbe |
 
 **Raccomandazione: B.** Scartata A per la storia estranea e per l'incompatibilità con lo squash
 merge; scartata C perché lascia la base a metà fra 9.4 e 9.5.
@@ -158,7 +161,7 @@ non lo registra.
 
 ### D5 — Cambiamenti di comportamento del backend di 9.5
 
-Sort su un campo inesistente → 400 invece di 500; ogni `AuthenticationException` → 401; password
+Sort su un campo inesistente: resta 500, con `detail` "Invalid sort property" nel profilo `prod` (corretto dopo la revisione, decisione dell'utente 2026-12-19; la prima stesura diceva 400); ogni `AuthenticationException` → 401; password
 oltre 72 byte rifiutate con 400 in registrazione, cambio e reset (le password già salvate restano
 valide al login: BCrypt ne usava comunque solo i primi 72 byte, e `LoginVM` resta a 100).
 
@@ -250,10 +253,18 @@ da quella dei test.
   generatore, senza il commento "da rivalutare in B6".
 - **AC8** — Dato il branch, quando si esegue
   `node .claude/skills/etichette-i18n/controlla-i18n.mjs --rigoroso`, allora l'exit code è 0.
-- **AC9** — Dato un admin autenticato, quando chiama `GET /api/admin/users?sort=inesistente,asc`,
-  allora riceve **400** `application/problem+json` con `detail` "Invalid sort property" (prima 500);
-  dato un client qualsiasi, quando chiama `POST /api/register` o
-  `POST /api/account/change-password` con una password di 73 byte, allora riceve 400. Coperto da IT.
+- **AC9** — Dato un admin autenticato, quando chiama `GET /api/admin/users?sort=inesistente,asc`
+  (lo stesso vale per `GET /api/users`), allora riceve **400** (controllo dei campi ammessi delle
+  risorse generate, comportamento invariato rispetto a prima). Dato un endpoint che passa il
+  `Pageable` direttamente a Spring Data, quando il sort è su un campo inesistente, allora la risposta
+  resta **500** `application/problem+json` con `message` `error.http.500`; nel profilo `prod` il
+  `detail` è `Invalid sort property`, senza nomi di classe (non coperto da test, dichiarato nella PR).
+  Dato un client qualsiasi, quando chiama `POST /api/register` o `POST /api/account/change-password`
+  con una password di 73 byte UTF-8 (37 caratteri), allora riceve 400; con 72 byte il cambio password
+  riesce. Coperto da IT (`UserResourceIT`, `AccountResourceIT`).
+  *Corretto dopo la revisione, decisione dell'utente 2026-12-19: la prima stesura prevedeva 400
+  "Invalid sort property" per ogni sort non valido; nessuna mappatura di `PropertyReferenceException`
+  a 400.*
 - **AC10** — Data l'immagine di produzione avviata col compose di produzione (CSP di
   `application-prod.yml` e Caddy), quando si naviga nel browser login, home, account, password e le
   pagine admin esposte (metrics, health, configurazione se esposta, gestione utenti), allora la
@@ -264,8 +275,9 @@ da quella dei test.
   +20% dei valori di riferimento dell'ultimo run su `main` (server: 8,2 s e 351 MiB; cloud: 7,5 s e
   316 MiB, 5 connessioni TLS su 5).
 - **AC12** — Dato il run della PR, quando termina la scansione Trivy, allora non ci sono
-  vulnerabilità CRITICAL/HIGH correggibili **oltre** a quelle già aperte in B2d2
-  (CVE-2026-136270 su `libc6`, `libc-bin`, `locales`); `npm audit --omit=dev --audit-level=high` dà 0
+  vulnerabilità CRITICAL/HIGH correggibili **oltre** a quelle già aperte in B2d2, ora "CVE
+  dell'immagine base Temurin" (CVE-2026-136270 su `libc6`, `libc-bin`, `locales`; CVE-2026-150246
+  su `login`/`passwd`, aggiunta dopo la revisione, decisione dell'utente 2026-12-19); `npm audit --omit=dev --audit-level=high` dà 0
   e il riepilogo di dependency-check non mostra High/Critical nuove.
 - **AC13** — Dato il container dell'app avviato dall'immagine, quando si legge la riga di comando del
   processo Java (`docker exec … cat /proc/1/cmdline` o `ps`), allora contiene
@@ -285,8 +297,8 @@ da quella dei test.
 
 | Area | Impatto | Riferimento |
 |------|---------|-------------|
-| API (`/api/v1`, errori RFC 7807) | `ExceptionTranslator` di 9.5: sort non valido 400 invece di 500, tutte le `AuthenticationException` 401, filtro dei messaggi tecnici più preciso. Nessun endpoint nuovo né cambio di percorso. Da aggiungere in `convenzioni-api.md` §3 una riga: "sort su un campo inesistente → 400" | `docs/convenzioni-api.md` §2, §3 |
-| Modello dati / JDL | Nessuna entità; Liquibase 5.0.x e Hibernate 7.4 da Spring Boot 4.2: nessun changelog nuovo atteso. Il plugin Maven passa a `liquibase-hibernate7` (solo `liquibase:diff`) | `docs/guida-entita-jdl.md` |
+| API (`/api/v1`, errori RFC 7807) | `ExceptionTranslator` di 9.5: tutte le `AuthenticationException` 401, filtro dei messaggi tecnici più preciso (sort non valido con `Pageable` grezzo: resta 500, `detail` "Invalid sort property" in `prod`; le risorse utenti danno già 400). Nessun endpoint nuovo né cambio di percorso. In `convenzioni-api.md` §3 si descrive il comportamento reale del sort non valido (corretto dopo la revisione, decisione dell'utente 2026-12-19) | `docs/convenzioni-api.md` §2, §3 |
+| Modello dati / JDL | Nessuna entità; Liquibase 5.0.x e Hibernate 7.4 da Spring Boot 4.2: nessun changelog nuovo atteso. Il plugin Maven resta `liquibase-hibernate6` (solo `liquibase:diff`), come nella generazione 9.5.0 | `docs/guida-entita-jdl.md` |
 | Sicurezza (accessi, log, dati sensibili) | Password massima 72 byte (allineata a BCrypt); Tomcat ≥ 11.0.29/30; flag JVM di mitigazione nell'entrypoint; CSP e catena di sicurezza invariate. Nessun dato sensibile nuovo nei log. Dipendenze del generatore: `simple-git` 3.36.0 ancora fissato | `docs/sicurezza.md` §5.1, §6, §8 |
 | Frontend | Nessun salto di Angular (già 22.3); `serviceWorker` nella build di produzione (D4), `faTrash`, regola di lint ora nel generatore | |
 | Starter AI/ML | Parent allineato secondo D3, nessun cambio di API dello starter | README dello starter |
