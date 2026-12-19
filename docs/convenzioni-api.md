@@ -60,12 +60,14 @@ I controller CRUD **generati** da JHipster via JDL nascono su `/api/<entità>` i
 controller/facciate **scritti a mano** in `com.basewebapp.web.rest.api` annotati `@ApiV1`, che
 riusano service/DTO generati. Vedi [`guida-entita-jdl.md`](guida-entita-jdl.md) §4.
 
-**Accesso (B7).** I CRUD generati non hanno controlli di ruolo propri: dallo step B7
-`SecurityConfiguration` li riserva a `ROLE_ADMIN` con il default `/api/** → hasAuthority(ADMIN)`, per
-tutti i metodi HTTP, letture comprese. Un'entità nuova nasce quindi chiusa, senza toccare il
+**Accesso (B7).** Dallo step B7 `SecurityConfiguration` riserva i CRUD generati a `ROLE_ADMIN` con il
+default `/api/** → hasAuthority(ADMIN)`, per tutti i metodi HTTP, letture comprese, senza toccare il
 generato; le pagine Angular delle entità e il menu *Entities* sono a loro volta riservati agli admin.
-Le letture per gli utenti o per il pubblico passano da facciate `/api/v1` con DTO curati; se serve
-aprire un CRUD generato, lo si fa con un `ApiAuthorizationCustomizer` (§7).
+In più ogni entità del JDL si annota `@EntityAuthority(ROLE_ADMIN)`: JHipster genera allora anche
+il `@PreAuthorize` admin sul controller e `<Entità>ResourceIT` autenticato come admin, che altrimenti
+riceverebbe `403` ([`guida-entita-jdl.md`](guida-entita-jdl.md) §2). Le letture per gli utenti o per
+il pubblico passano da facciate `/api/v1` con DTO curati; se serve aprire un CRUD generato servono un
+`ApiAuthorizationCustomizer` e `@EntityReadAuthority` (§7).
 
 ### 1.3 Evoluzione a `/api/v2`
 
@@ -188,8 +190,9 @@ npx @openapitools/openapi-generator-cli generate \
 - [ ] Accesso esplicito: il default di `/api/v1/**` è "autenticato"; regole più fini con
       `@PreAuthorize` sul metodo, aperture (pubblico, un ruolo) con un bean
       `ApiAuthorizationCustomizer` del consumer (§7), **non** modificando `SecurityConfiguration`.
-- [ ] Ogni endpoint aperto più del default è dichiarato fra le eccezioni del test della matrice degli
-      accessi (sottoclasse di `AbstractApiAuthorizationMatrixIT`, §7), altrimenti la CI fallisce.
+- [ ] Ogni endpoint con accesso diverso dal default (aperto con un customizer o chiuso con
+      `@PreAuthorize`) è dichiarato fra le eccezioni del test della matrice degli accessi
+      (sottoclasse di `AbstractApiAuthorizationMatrixIT`, §7), altrimenti la CI fallisce.
 - [ ] Documentazione OpenAPI tramite annotazioni springdoc dove utile.
 
 ---
@@ -210,6 +213,8 @@ Sintesi verificata sulla base (2026-10-04); la review sistematica e l'hardening 
   1. risorse statiche ed endpoint pubblici di framework (`/api/authenticate`, `/api/register`,
      `/api/activate`, reset password) → `permitAll`;
   2. `/api/admin/**` → `ROLE_ADMIN`; `/api/account/**` → autenticato; `GET /api/users` → `ROLE_ADMIN`;
+     `/v3/api-docs/**` → `ROLE_ADMIN`; `/management/health`, `/management/health/**`,
+     `/management/info` → `permitAll`; `/management/**` → `ROLE_ADMIN`;
   3. regole dei bean `ApiAuthorizationCustomizer` del consumer, in ordine `@Order`;
   4. `GET /api/v1/version` → `permitAll`; `/api/v1/**` → autenticato;
   5. `/api/**` → `ROLE_ADMIN` (i CRUD generati, §1.2).
@@ -227,10 +232,15 @@ Sintesi verificata sulla base (2026-10-04); la review sistematica e l'hardening 
   }
   ```
 
-  Le regole del consumer non scavalcano quelle di framework (punto 2: vengono prima). Un customizer
+  Le regole del consumer non scavalcano quelle di framework (punti 1–2: vengono prima), quindi non
+  possono aprire `/api/admin/**`, l'actuator né la documentazione OpenAPI. Un customizer
   non deve chiamare `anyRequest()`: l'avvio fallisce. `hasAuthority(USER)` vale anche per gli admin
   solo perché l'utente admin ha anche `ROLE_USER` (dati iniziali di JHipster); in caso contrario
   usare `hasAnyAuthority(USER, ADMIN)`. Regole fini sul singolo metodo: `@PreAuthorize`.
+
+  **Entità generate.** Ogni entità del JDL porta `@EntityAuthority(ROLE_ADMIN)`, quindi il suo
+  controller ha anche un `@PreAuthorize` admin: per aprirne le letture servono il customizer **e**
+  `@EntityReadAuthority(<ruolo>)` nel JDL ([`guida-entita-jdl.md`](guida-entita-jdl.md) §2 e §4).
 
   **Test della matrice.** `AbstractApiAuthorizationMatrixIT` (test, `com.basewebapp.security`) legge
   tutti gli endpoint registrati sotto `/api/**` e li chiama come anonimo, `ROLE_USER` e `ROLE_ADMIN`:

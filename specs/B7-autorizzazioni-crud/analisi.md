@@ -59,9 +59,11 @@ In ordine (la prima regola che corrisponde vince):
 | `/api/authorities/**` | `AuthorityResource` (generato per l'entità built-in) | `@PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")` su ogni metodo | admin |
 | `/api/v1/**` | facciate `@ApiV1` scritte a mano | autenticato (tranne `version`) | API di dominio |
 
-Nota: `AuthorityResource` è l'unico CRUD generato con `@PreAuthorize`; JHipster lo aggiunge solo per
-l'entità built-in, **non** per le entità del JDL (verificato su `MenuItemResource` generato:
-nessun `@PreAuthorize`, `@RequestMapping("/api/menu-items")`).
+Nota: `AuthorityResource` è l'unico CRUD generato con `@PreAuthorize`. JHipster lo aggiunge per
+l'entità built-in e, per le entità del JDL, **solo se annotate** `@EntityAuthority(<ruolo>)`
+(JHipster 9.5: `spring-boot/generator.js`, `entitySpringPreAuthorize`); senza annotazione nessun
+`@PreAuthorize` (verificato su `MenuItemResource` generato: `@RequestMapping("/api/menu-items")`
+senza controlli). *Correzione del 2026-12-19, dopo la revisione: vedi "Aggiunta dopo la revisione".*
 
 `GET /api/users` restituisce `id` e `login` di **tutti** gli utenti attivi a qualsiasi utente
 autenticato: in un consumer con registrazione pubblica è un elenco dei clienti visibile agli altri
@@ -99,7 +101,8 @@ clienti (vedi D2).
 - Isolamento per utente (record di proprietà dell'utente): resta responsabilità dei servizi di dominio
   del consumer (`sicurezza.md` §7); questa spec copre solo il controllo per ruolo.
 - Template o blueprint JHipster che generino `@PreAuthorize` sui controller (D3, alternativa scartata).
-- Modifiche a `/management/**` e `/v3/api-docs/**`.
+- Modifiche a `/management/**` e `/v3/api-docs/**` (cambia solo la posizione delle loro regole, prima
+  dei customizer: vedi "Allineamento dopo la revisione" nel Design).
 
 ## Criteri di accettazione
 
@@ -135,6 +138,13 @@ clienti (vedi D2).
   AC1 e AC9 (verifica dichiarata nel task, non in CI).
 - **AC11** — `docs/convenzioni-api.md` (§1.2, §6, §7), `docs/guida-entita-jdl.md` (§4, §5) e
   `docs/sicurezza.md` (§2, §8) descrivono il nuovo default, il punto di estensione e il test.
+- **AC12** *(aggiunto dopo la revisione)* — Dato un test che legge `.jhipster/*.json`, quando
+  un'entità non ha `annotations.entityAuthority` con `ROLE_ADMIN`, allora fallisce con un messaggio
+  che nomina l'entità e l'annotazione da aggiungere. Nella base passa (nessuna entità JDL); con un
+  json fittizio senza annotazione fallisce.
+- **AC13** *(aggiunto dopo la revisione)* — Rigenerando su una copia del repo un'entità di prova
+  annotata `@EntityAuthority(ROLE_ADMIN)`, il `<Entità>ResourceIT` generato è verde, come la matrice
+  degli accessi (verifica dichiarata nel task, non in CI).
 
 ## Design proposto
 
@@ -154,6 +164,13 @@ clienti (vedi D2).
 
 Il consumer, con le regole in posizione 5, può aprire `/api/v1/public/**` agli anonimi o un CRUD in
 lettura a `ROLE_USER`, ma non può toccare 1–4.
+
+> **Allineamento dopo la revisione (2026-12-19).** Nell'implementazione le regole del punto 9
+> (`/v3/api-docs/**`, `/management/**`, con le eccezioni pubbliche di health e info) stanno **prima**
+> dei customizer, subito dopo il punto 4: con l'ordine sopra un customizer poteva aprire l'actuator,
+> contro R4. I matcher e il loro esito restano quelli di oggi; cambia solo la posizione. Coperto da
+> `ApiAuthorizationCustomizerIT` (un customizer che apre `/management/**` non ha effetto: anonimo
+> `401`).
 
 ### Punto di estensione
 
@@ -251,7 +268,37 @@ Nessuna chiave nuova attesa: si riusano la pagina e i messaggi di accesso negato
 - **Rischio — divergenza da JHipster** in `SecurityConfiguration` e `navbar.html`, già personalizzati
   dalla base (B2, B2b, B4d): da segnalare nella procedura di aggiornamento di B6.
 - **Ordine rispetto a B6.** B7 tocca file che B6 rigenera: farli in sequenza, non in parallelo.
-  Indifferente quale prima, purché prima di B5 (così l'archetype nasce col default sicuro).
+  Indifferente quale prima, purché prima di B5 (così l'archetype nasce col default sicuro). Esito:
+  B6 è stata mergiata prima (#40), B7 segue.
+
+## Aggiunta dopo la revisione (2026-12-19, decisione dell'utente)
+
+**Problema.** I test che JHipster genera per ogni entità (`<Entità>ResourceIT`) sono annotati
+`@WithMockUser`, cioè `ROLE_USER`. Con il default `ROLE_ADMIN` di `/api/**` ricevono `403` su ogni
+chiamata: sulla prova di T8 `CustomerResourceIT` falliva 17 su 17, quindi la CI di un consumer
+diventerebbe rossa alla prima entità.
+
+**Soluzione scelta.** L'annotazione JDL di JHipster 9.5 `@EntityAuthority(ROLE_ADMIN)`,
+**obbligatoria su ogni entità**. Con l'annotazione JHipster genera:
+- `@WithMockUser(authorities = {"ROLE_ADMIN"})` su `<Entità>ResourceIT`
+  (`_entityClass_ResourceIT.java.ejs`);
+- `@PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")` sui metodi del controller
+  (`spring-boot/generator.js`);
+- `authorities: ['ROLE_ADMIN']` sulle rotte Angular dell'entità (`angular/generator.js`).
+
+L'annotazione vive nel JDL e in `.jhipster/<Entità>.json`, quindi sopravvive alle rigenerazioni senza
+riscrivere file generati. Non è il blueprint scartato in D3: è una funzione di serie del generatore.
+Alternativa scartata: uno script post-generazione che riscrive gli IT.
+
+**Letture aperte: doppia chiave.** Per aprire le letture di un CRUD generato (es. a `ROLE_USER`)
+servono **entrambe**: `@EntityReadAuthority(ROLE_USER)` nel JDL (apre il `@PreAuthorize` dei metodi
+di lettura) e un `ApiAuthorizationCustomizer` (apre la regola URL), più l'eccezione nella sottoclasse
+della matrice. Con una sola delle due `ROLE_USER` riceve ancora `403`. Il default di `/api/**` resta
+la rete di sicurezza per un'entità senza annotazione.
+
+**Controllo.** AC12 (`JdlEntityAuthorityTest`, in CI) e AC13 (rigenerazione sulla copia, non in CI).
+Documentazione: `docs/guida-entita-jdl.md` §2–§5, `docs/convenzioni-api.md` §1.2 e §7,
+`docs/sicurezza.md` §2 e §8, skill `stile-codice` e `verifica`.
 
 ## Domande aperte
 
@@ -259,4 +306,6 @@ Nessuna chiave nuova attesa: si riusano la pagina e i messaggi di accesso negato
 - [x] D2: `GET /api/users` riservato a `ROLE_ADMIN` — approvato il 2026-12-19.
 - [x] D3: punto di estensione come bean Java `ApiAuthorizationCustomizer` — approvato il 2026-12-19.
 - [x] D4: anche le letture dei CRUD generati riservate a `ROLE_ADMIN` — approvato il 2026-12-19.
-- [x] Ordine: B7 prima di B6 e B5, deciso dall'utente il 2026-12-19.
+- [x] Ordine: B7 dopo B6 (mergiata prima, #40) e prima di B5; decisione dell'utente il 2026-12-19.
+- [x] Test generati `<Entità>ResourceIT`: `@EntityAuthority(ROLE_ADMIN)` obbligatoria su ogni entità
+  (vedi "Aggiunta dopo la revisione"); decisione dell'utente il 2026-12-19.

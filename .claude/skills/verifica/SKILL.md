@@ -44,10 +44,11 @@ Gli IT con Testcontainers (`*IT` con `@IntegrationTest`) richiedono Docker.
 
 - [ ] Nessuna query nativa o concatenata.
 - [ ] Ogni endpoint nuovo ha un controllo d'accesso esplicito; default `ROLE_ADMIN` su `/api/**`,
-      autenticato su `/api/v1/**` (B7). Un endpoint aperto più del default (customizer o
-      `@PreAuthorize`) è dichiarato in `exceptions()` della sottoclasse di
+      autenticato su `/api/v1/**` (B7). Ogni endpoint con accesso diverso dal default (aperto con un
+      customizer o chiuso con `@PreAuthorize`) è dichiarato in `exceptions()` della sottoclasse di
       `AbstractApiAuthorizationMatrixIT`, e il test della matrice è verde (`ApiAuthorizationMatrixIT`
       richiede Docker; la prova a fette `ApiAuthorizationMatrixSelfTestIT` no).
+- [ ] Ogni entità del JDL ha `@EntityAuthority(ROLE_ADMIN)`: `JdlEntityAuthorityTest` verde (B7).
 - [ ] Nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente.
 - [ ] Nessun segreto committato; valori di produzione da variabili d'ambiente.
 - [ ] Nessun token, key, password, email o PII nei messaggi di log.

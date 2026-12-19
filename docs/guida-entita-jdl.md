@@ -26,12 +26,14 @@ jhipster --version   # 9.x
 Crea un file, es. `entities.jdl` (separato da `app.jdl`, che descrive l'applicazione):
 
 ```jdl
+@EntityAuthority(ROLE_ADMIN)
 entity Customer {
   firstName String required
   lastName String required
   email String
 }
 
+@EntityAuthority(ROLE_ADMIN)
 entity Invoice {
   issuedAt Instant required
   amount BigDecimal required
@@ -50,6 +52,13 @@ paginate Invoice with infinite-scroll
 
 Riferimento sintassi: <https://www.jhipster.tech/jdl/>.
 
+> **`@EntityAuthority(ROLE_ADMIN)` su ogni entità (B7, obbligatoria).** Il default di `/api/**` è
+> `ROLE_ADMIN` (§4). Con l'annotazione JHipster genera il controller con `@PreAuthorize` admin, le
+> rotte Angular con `authorities: ['ROLE_ADMIN']` e `<Entità>ResourceIT` già autenticato come admin;
+> senza, `<Entità>ResourceIT` usa `@WithMockUser` (`ROLE_USER`), riceve `403` su ogni chiamata e la CI
+> diventa rossa. `JdlEntityAuthorityTest` legge `.jhipster/*.json` e fallisce, con il nome
+> dell'entità, se l'annotazione manca.
+
 ---
 
 ## 3. Generare
@@ -66,7 +75,8 @@ jhipster jdl entities.jdl --force --skip-install --no-insight
 
 Genera/aggiorna: `domain/`, `repository/`, `service/` (+`dto`,`mapper`), `web/rest/`, un
 **nuovo** changelog Liquibase in `src/main/resources/config/liquibase/changelog/`, le pagine
-Angular e i test.
+Angular e i test. Le annotazioni del JDL (`@EntityAuthority`, §2) finiscono in
+`.jhipster/<Entità>.json` e valgono anche nelle rigenerazioni successive.
 
 > **Vincolo Liquibase — append-only.** Ogni `jhipster jdl` aggiunge **nuovi** changelog con
 > timestamp; non modificare né cancellare changelog già applicati. Per cambiare un'entità esistente
@@ -100,12 +110,35 @@ public class InvoiceApi {
 In alternativa, per CRUD interni/admin si può lasciare l'endpoint generato su `/api/<entità>`
 ed esporre via `/api/v1` solo l'API pubblica curata.
 
-**Accesso (B7).** L'endpoint generato `/api/<entità>` nasce **riservato a `ROLE_ADMIN`** per tutti i
-metodi, e così la sua pagina Angular e la voce nel menu *Entities*: non serve fare nulla perché
-un'entità nuova sia chiusa. Per aprirla (es. letture a `ROLE_USER`) si dichiara un bean
-`ApiAuthorizationCustomizer`, senza modificare il generato né `SecurityConfiguration`; regole ed
-esempio in [`convenzioni-api.md`](convenzioni-api.md) §7. Una pagina generata da mostrare ai non
-admin va esposta con una rotta propria, fuori dal ramo delle entità di `app.routes.ts`.
+**Accesso (B7).** L'endpoint generato `/api/<entità>` è **riservato a `ROLE_ADMIN`** per tutti i
+metodi, e così la sua pagina Angular e la voce nel menu *Entities*. Le chiavi sono due:
+
+1. la regola di `SecurityConfiguration` su `/api/**` (`ROLE_ADMIN`), che vale per ogni entità;
+2. il `@PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")` che JHipster genera sui metodi del controller
+   grazie a `@EntityAuthority(ROLE_ADMIN)` (§2).
+
+Aprire le letture (es. a `ROLE_USER`) richiede quindi **entrambe** le aperture, senza modificare il
+generato né `SecurityConfiguration`:
+
+```jdl
+@EntityAuthority(ROLE_ADMIN)
+@EntityReadAuthority(ROLE_USER)
+entity Customer { ... }
+```
+
+```java
+@Bean
+@Order(10)
+ApiAuthorizationCustomizer customerReads() {
+    return authz -> authz.requestMatchers(HttpMethod.GET, "/api/customers/**").hasAuthority(AuthoritiesConstants.USER);
+}
+```
+
+`@EntityReadAuthority` apre i `@PreAuthorize` dei metodi di lettura (le scritture restano admin), il
+customizer apre la regola URL ([`convenzioni-api.md`](convenzioni-api.md) §7); con una sola delle due
+`ROLE_USER` riceve ancora `403`. L'apertura va dichiarata anche fra le eccezioni del test della matrice
+(§5). Una pagina generata da mostrare ai non admin va esposta con una rotta propria, fuori dal ramo
+delle entità di `app.routes.ts` (che resta admin-only).
 
 ---
 
@@ -121,9 +154,12 @@ Come da [`sviluppo-autonomo.md`](sviluppo-autonomo.md) §4:
 
 - Verifica che i nuovi changelog Liquibase siano **append** e applichino puliti su un DB vuoto.
 - Verifica le nuove rotte (`/api/<entità>` o la facciata `/api/v1/...`).
+- Ogni entità del JDL ha `@EntityAuthority(ROLE_ADMIN)` (§2): `JdlEntityAuthorityTest` è verde e
+  `<Entità>ResourceIT` gira come admin.
 - Il test della matrice degli accessi (`ApiAuthorizationMatrixIT` o la sottoclasse del consumer di
-  `AbstractApiAuthorizationMatrixIT`) copre da solo il nuovo `/api/<entità>` come admin-only. Se un
-  customizer lo apre, dichiara l'apertura in `exceptions()` della sottoclasse
+  `AbstractApiAuthorizationMatrixIT`) verifica il nuovo `/api/<entità>` come admin-only senza scrivere
+  test, **a condizione** che nessuno lo apra: ogni apertura (customizer più `@EntityReadAuthority`,
+  §4) va dichiarata in `exceptions()` della sottoclasse, altrimenti il test fallisce
   ([`convenzioni-api.md`](convenzioni-api.md) §7).
 - Aggiorna la documentazione se l'entità introduce convenzioni nuove.
 
