@@ -34,7 +34,14 @@ const routes: Routes = [
     title: 'login.title',
   },
   {
+    // B7: le pagine delle entità generate sono riservate agli admin, come i loro CRUD in /api.
+    // canActivate e non canMatch: un canMatch su path '' verrebbe valutato per ogni URL che arriva
+    // fin qui, comprese le rotte di errore (redirect a login per l'anonimo, loop su accessdenied).
     path: '',
+    data: {
+      authorities: [Authority.ADMIN],
+    },
+    canActivate: [userRouteAccessService],
     loadChildren: () => import('./entities/entity.routes'),
   },
   ...errorRoute,
