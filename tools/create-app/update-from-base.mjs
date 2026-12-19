@@ -80,12 +80,17 @@ export function aggiorna(opzioni) {
   // Prettier della base per entrambi i lati (create-app.mjs, formatta): stessa versione, stesso formato.
   const nodeModules = resolve(opzioni['node-modules'] ?? join(repoBase, 'node_modules'));
   const fileManifest = join(consumer, REGOLE.manifest);
-  if (!existsSync(fileManifest))
+  // Lettura diretta, senza existsSync prima: niente finestra fra controllo e uso (CodeQL js/file-system-race).
+  let testoManifest;
+  try {
+    testoManifest = readFileSync(fileManifest, 'utf8');
+  } catch {
     throw new ErroreCreateApp(`--consumer "${consumer}": manca ${REGOLE.manifest} (docs/create-app.md, "Agganciare")`);
+  }
   if (git(consumer, ['status', '--porcelain', '--untracked-files=all']).trim() !== '') {
     throw new ErroreCreateApp(`--consumer "${consumer}": working tree non pulito, committare o mettere da parte le modifiche`);
   }
-  const manifest = JSON.parse(readFileSync(fileManifest, 'utf8'));
+  const manifest = JSON.parse(testoManifest);
   const vecchio = manifest.base?.commit;
   validaCommitManifest(vecchio);
   const risolvi = ref => {
