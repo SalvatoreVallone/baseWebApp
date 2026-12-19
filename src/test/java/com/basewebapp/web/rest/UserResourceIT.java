@@ -265,6 +265,15 @@ class UserResourceIT {
 
     @Test
     @Transactional
+    void getAllUsersWithInvalidSort() throws Exception {
+        // B6: il sort su un campo fuori dall'elenco ammesso è rifiutato prima di arrivare al repository
+        restUserMockMvc
+            .perform(get("/api/admin/users?sort=inesistente,asc").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @Transactional
     void getUser() throws Exception {
         // Initialize the database
         userRepository.saveAndFlush(user);
