@@ -45,6 +45,13 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Creazione del consumer di prova
         run: node tools/create-app/create-app.mjs --base-name shopOnlineApp --package it.example.shop --repo acme/shop-online "$RUNNER_TEMP/shop"
+      - name: Primo commit del consumer di prova
+        # Il profilo prod (immagine, AC11) legge il commit con git-commit-id. Nei consumer veri il primo
+        # commit lo fa l'utente, con il proprio nome (docs/create-app.md §4).
+        working-directory: ${{ runner.temp }}/shop
+        run: |
+          git add -A
+          git -c user.name='create-app (CI)' -c user.email=create-app@localhost -c commit.gpgsign=false commit -q --no-verify -m 'Consumer di prova'
       - name: Verifica completa (AC8-AC11)
         run: bash tools/create-app/verifica-consumer.sh "$RUNNER_TEMP/shop"
       - name: Report dei test

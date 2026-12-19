@@ -13,7 +13,8 @@
 # - AC10 prima entità: JDL di esempio di docs/guida-entita-jdl.md §2, verify con i test generati;
 #        poi, tolta l'annotazione da Invoice, JdlEntityAuthorityTest deve fallire nominando Invoice.
 #
-# Richiede Java 21, Node 24, Docker, jq, curl, openssl. Si ferma al primo fallimento (exit 1).
+# Richiede Java 21, Node 24, Docker, jq, curl, openssl e, per AC11, almeno un commit nel consumer.
+# Si ferma al primo fallimento (exit 1).
 set -euo pipefail
 
 if [ $# -ne 1 ] || [ ! -f "$1/.basewebapp.json" ]; then
@@ -90,8 +91,17 @@ ac9() {
     npm run webapp:build:prod
 }
 
+# Arresta il compose di produzione e cancella i segreti di prova (anche in caso di errore).
+arresta_compose() {
+    (cd "$consumer/src/main/docker/prod" && docker compose down -v > /dev/null 2>&1) || true
+    rm -f "$consumer/src/main/docker/prod/.env"
+}
+
 ac11() {
     local prod="src/main/docker/prod"
+    # Il profilo prod legge il commit con git-commit-id: il consumer va prima committato
+    # (docs/create-app.md §4; nel workflow create-app.yml lo fa un passo con un'identità di prova).
+    git rev-parse -q --verify HEAD > /dev/null || errore "AC11 richiede almeno un commit nel consumer (primo commit di docs/create-app.md §4)"
     passo "AC11 immagine $immagine (Jib, -Pprod)"
     ./mvnw -ntp -Pprod -DskipTests package jib:dockerBuild -Djib.to.image="$immagine" -Djib.from.platforms=linux/amd64
     passo "AC11 compose di produzione"
@@ -106,15 +116,18 @@ ac11() {
             echo "JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET=$(openssl rand -base64 64 | tr -d '\n')"
         } > "$prod/.env"
     )
-    arresta() {
-        (cd "$consumer/$prod" && docker compose down -v > /dev/null 2>&1 || true)
-        rm -f "$consumer/$prod/.env"
-    }
-    trap arresta EXIT
+    trap arresta_compose EXIT
     if ! (cd "$prod" && docker compose up -d --wait); then
         (cd "$prod" && docker compose logs --tail 200) || true
         errore "compose non avviato"
     fi
+    # Caddy è healthy prima di servire il certificato della sua CA interna: si attende l'app dietro Caddy.
+    local i
+    for i in $(seq 1 60); do
+        [[ "$(curl -sfk https://localhost/management/health 2> /dev/null || true)" == *'"status":"UP"'* ]] && break
+        sleep 1
+    done
+    [[ "$(curl -sfk https://localhost/management/health || true)" == *'"status":"UP"'* ]] || errore "l'app non risponde dietro Caddy dopo ${i} s"
     passo "AC11 smoke test"
     bash "$prod/smoke-test.sh" https://localhost --insecure
     passo "AC11 titolo della pagina"
@@ -122,7 +135,7 @@ ac11() {
     titolo="$(curl -sfk https://localhost/ | grep -o '<title>[^<]*</title>' | head -n 1)"
     [ "$titolo" = "<title>$base_name</title>" ] || errore "titolo inatteso: $titolo"
     echo "ok $titolo"
-    arresta
+    arresta_compose
     trap - EXIT
 }
 
