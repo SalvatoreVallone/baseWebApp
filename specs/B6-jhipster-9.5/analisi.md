@@ -1,6 +1,6 @@
 # B6 — Aggiornamento a JHipster 9.5
 
-**Stato:** bozza · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-19
+**Stato:** approvata (2026-12-19: D1 B, D2 B, D3–D7 come raccomandato) · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-19
 
 ## Contesto e obiettivo
 
