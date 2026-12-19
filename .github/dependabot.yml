@@ -62,6 +62,13 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: '@vitest/*'
         update-types: [version-update:semver-major]
+      - dependency-name: jsdom
+        update-types: [version-update:semver-major]
+      # Anche il plugin di build delle traduzioni (build-plugins/i18n-esbuild.ts) e i suoi tipi vengono dal generatore.
+      - dependency-name: folder-hash
+        update-types: [version-update:semver-major]
+      - dependency-name: '@types/folder-hash'
+        update-types: [version-update:semver-major]
       # I tipi seguono la major di Node usata (engines in package.json), non l'ultima uscita.
       - dependency-name: '@types/node'
         update-types: [version-update:semver-major]

@@ -3,7 +3,20 @@
 // committati come commit X; gli scenari di aggiornamento aggiungono un commit Y.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  cpSync,
+  existsSync,
+  fstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -75,7 +88,15 @@ function albero(cartella) {
       if (v.name === '.git') continue;
       const pieno = join(dir, v.name);
       if (v.isDirectory()) visita(pieno);
-      else voci.set(pieno.slice(cartella.length + 1), `${statSync(pieno).mode.toString(8)} ${readFileSync(pieno).toString('base64')}`);
+      else {
+        // Stat e lettura sullo stesso descrittore: niente finestra fra controllo e uso (CodeQL js/file-system-race).
+        const fd = openSync(pieno, 'r');
+        try {
+          voci.set(pieno.slice(cartella.length + 1), `${fstatSync(fd).mode.toString(8)} ${readFileSync(fd).toString('base64')}`);
+        } finally {
+          closeSync(fd);
+        }
+      }
     }
   };
   visita(cartella);
