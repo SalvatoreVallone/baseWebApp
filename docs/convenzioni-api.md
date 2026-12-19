@@ -101,6 +101,10 @@ Convenzione JHipster (Spring Data `Pageable`):
   `first`/`prev`/`next`/`last`), generati da `PaginationUtil`.
 - `X-Total-Count` e `Link` sono tra gli `exposed-headers` CORS (vedi §4), quindi leggibili dai
   client browser/mobile cross-origin.
+- Sort su un campo inesistente (verificato in B6, JHipster 9.5): le risorse generate degli utenti
+  (`/api/admin/users`, `/api/users`) confrontano i campi con un elenco ammesso e rispondono **400**
+  (senza corpo); un `Pageable` passato così com'è a un repository Spring Data produce invece **500**
+  (`PropertyReferenceException`), con detail `Invalid sort property` nel profilo `prod`.
 
 ---
 

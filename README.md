@@ -1,6 +1,6 @@
 # baseWebApp
 
-This application was generated using JHipster 9.4.0, you can find documentation and help at [https://www.jhipster.tech/documentation-archive/v9.4.0](https://www.jhipster.tech/documentation-archive/v9.4.0).
+This application was generated using JHipster 9.5.0, you can find documentation and help at [https://www.jhipster.tech/documentation-archive/v9.5.0](https://www.jhipster.tech/documentation-archive/v9.5.0).
 
 > **Piattaforma base riutilizzabile.** Questo repo è lo scheletro da cui nascono i progetti concreti
 > (le webapp consumer, ciascuna nel proprio repository). Vedi
@@ -292,7 +292,7 @@ docker compose -f src/main/docker/app.yml up -d
 > `npm run java:docker` costruisce già l'immagine per l'architettura del Docker locale;
 > `java:docker:arm64` serve solo a forzare arm64 su un'altra architettura.
 
-For more information refer to [Docker and Docker-Compose](https://www.jhipster.tech/documentation-archive/v9.4.0/docker-compose/), this page also contains information on the Docker Compose sub-generator (`jhipster docker-compose`), which is able to generate Docker configurations for one or several JHipster applications.
+For more information refer to [Docker and Docker-Compose](https://www.jhipster.tech/documentation-archive/v9.5.0/docker-compose/), this page also contains information on the Docker Compose sub-generator (`jhipster docker-compose`), which is able to generate Docker configurations for one or several JHipster applications.
 
 ## Continuous Integration
 
@@ -302,13 +302,13 @@ tabella _Cosa aggiunge la base a JHipster_): non serve il sub-generator `jhipste
 ## References
 
 - [JHipster Homepage and latest documentation](https://www.jhipster.tech/)
-- [JHipster 9.4.0 archive](https://www.jhipster.tech/documentation-archive/v9.4.0)
-- [Using JHipster in development](https://www.jhipster.tech/documentation-archive/v9.4.0/development/)
-- [Using Docker and Docker-Compose](https://www.jhipster.tech/documentation-archive/v9.4.0/docker-compose)
-- [Using JHipster in production](https://www.jhipster.tech/documentation-archive/v9.4.0/production/)
-- [Running tests page](https://www.jhipster.tech/documentation-archive/v9.4.0/running-tests/)
-- [Code quality page](https://www.jhipster.tech/documentation-archive/v9.4.0/code-quality/)
-- [Setting up Continuous Integration](https://www.jhipster.tech/documentation-archive/v9.4.0/setting-up-ci/)
+- [JHipster 9.5.0 archive](https://www.jhipster.tech/documentation-archive/v9.5.0)
+- [Using JHipster in development](https://www.jhipster.tech/documentation-archive/v9.5.0/development/)
+- [Using Docker and Docker-Compose](https://www.jhipster.tech/documentation-archive/v9.5.0/docker-compose)
+- [Using JHipster in production](https://www.jhipster.tech/documentation-archive/v9.5.0/production/)
+- [Running tests page](https://www.jhipster.tech/documentation-archive/v9.5.0/running-tests/)
+- [Code quality page](https://www.jhipster.tech/documentation-archive/v9.5.0/code-quality/)
+- [Setting up Continuous Integration](https://www.jhipster.tech/documentation-archive/v9.5.0/setting-up-ci/)
 - [Node.js](https://nodejs.org/)
 - [NPM](https://www.npmjs.com/)
 - [Jest](https://jestjs.io)

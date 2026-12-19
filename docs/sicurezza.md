@@ -320,7 +320,7 @@ Le 14 dell'immagine erano tutte in jar gestiti da Spring Boot 4.1.1: 4 CRITICAL 
 CVE-2026-89425, CVE-2026-68497, CVE-2026-91776, CVE-2026-91777). Corrette portando il parent a
 Spring Boot 4.1.3 (§5.1).
 
-### 5.1 Aggiornamenti applicati (B2c 2026-11-03, B2d 2026-12-06)
+### 5.1 Aggiornamenti applicati (B2c 2026-11-03, B2d 2026-12-06, B6 2026-12-19)
 
 **B2c (2026-11-03)**
 
@@ -351,6 +351,16 @@ integrazione (che richiedono Docker) non girando né in locale né in CI non ver
 | `commons-text` | 1.15.0 fissata in `dependencyManagement` | `liquibase-core` porta la 1.15.0 e, via `opencsv`, la 1.13.1: l'enforcer avvisava della divergenza |
 | `cross-spawn` (lockfile) | 7.0.6 → 7.1.2 | Advisory **Critical** in una dipendenza di sviluppo; aggiornamento mirato, diff del lockfile di 3 righe |
 | `dependency-check-maven` | 12.1.9 → 12.2.2 | Corregge gli errori di aggiornamento del database NVD che facevano fallire il job (§5) |
+
+**B6 (2026-12-19)** — aggiornamento a JHipster 9.5.0 ([`specs/B6-jhipster-9.5/`](../specs/B6-jhipster-9.5/analisi.md))
+
+| Dipendenza | Da → a | Motivo |
+|------------|--------|--------|
+| `generator-jhipster`, `jhipster-framework` | 9.4.0 → 9.5.0 | Aggiornamento di JHipster (step B6) |
+| Parent `spring-boot-starter-parent` (app, starter, `consumer-check`) | 4.1.3 → **4.2.1** | JHipster 9.5 usa la 4.2.0 e forza `tomcat.version` 11.0.29 (la 4.2.0 porta Tomcat 11.0.27, vulnerabile). La 4.2.1 porta già Tomcat **11.0.30**, Jackson 3.1.9, Hibernate 7.4.18, Liquibase 5.0.5: la proprietà `tomcat.version` del generatore è tolta, perché farebbe scendere Tomcat. **Scostamento di patch da JHipster** (4.2.1 invece di 4.2.0), dello stesso tipo di B2d; alla prossima rigenerazione 9.5.x il generatore rimetterà la proprietà, da togliere di nuovo finché Spring Boot porta un Tomcat più recente |
+| `commons-text` | voce in `dependencyManagement` tolta | La regola `DependencyConvergence` dell'enforcer è configurata con `fail=false`: avvisa e non blocca, e senza la voce si risolve comunque la 1.15.0 (dipendenza più vicina, da `liquibase-core`). Con Liquibase 5.0.5 avvisa anche per `commons-collections4` (4.6.0 contro 4.5.0 di `opencsv`), stesso caso |
+| Immagine `entrypoint.sh` | `-XX:-UseBASE64Intrinsics` dopo `JAVA_OPTS` | Dal generatore 9.5: mitigazione della CVE-2026-114938 ("Java4Shell") finché il JDK dell'immagine non è corretto; costa solo velocità di Base64 |
+| Postgres (dev, Testcontainers, compose di produzione, scenario cloud) | 18.6 → 18.7 | Dal generatore; i file di produzione allineati a mano |
 
 Dependabot ([`.github/dependabot.yml`](../.github/dependabot.yml)) propone gli aggiornamenti ogni
 lunedì per `maven` (app e starter), `npm` e `github-actions`, comprese le azioni composite in
@@ -401,7 +411,8 @@ messaggio invece di essere lasciate con un dismiss.
 - **Rate limit distribuito**: quello di B2b (§4.1) è in-memory e per-istanza. Prima di scalare a
   più istanze, replicarlo sul reverse proxy o adottare uno store condiviso.
 - **Vulnerabilità accettate nelle dipendenze del generatore** (verificato il 2026-12-06 con
-  `generator-jhipster` 9.4.0 installata e 9.5.0, l'ultima pubblicata). Sono le 5 High/Critical
+  `generator-jhipster` 9.4.0 e ricontrollato il 2026-12-19 con la 9.5.0 installata, B6: stesse 5
+  High/Critical, `simple-git` 3.36.0 e `tar` 7.5.22 invariati; `npm audit` completo 34 prima e dopo). Sono le 5 High/Critical
   residue dell'`npm audit` completo (§5): tutte in dipendenze di **sviluppo** che servono solo a
   eseguire il generatore JHipster, assenti dal bundle del frontend e dall'immagine Docker
   (`npm audit --omit=dev` → 0). Mitigazione comune: eseguire `jhipster` solo su repository e

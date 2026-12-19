@@ -8,6 +8,11 @@ stabile: anche una versione minor può contenere modifiche incompatibili, sempre
 
 ## [Unreleased]
 
+### Modificato
+
+- Parent Spring Boot da 4.1.3 a 4.2.1, la stessa versione dell'applicazione base aggiornata a
+  JHipster 9.5. Nessun cambio di API dello starter.
+
 ## [0.1.0] - 2026-12-08
 
 Prima release pubblicata su Maven Central, con coordinate
