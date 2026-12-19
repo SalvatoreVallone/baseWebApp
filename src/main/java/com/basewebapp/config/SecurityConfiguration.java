@@ -6,6 +6,7 @@ import com.basewebapp.management.SecurityMetersService;
 import com.basewebapp.security.*;
 import com.basewebapp.web.filter.LoginRateLimitFilter;
 import com.basewebapp.web.filter.SpaWebFilter;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -32,14 +33,18 @@ public class SecurityConfiguration {
 
     private final SecurityMetersService securityMetersService;
 
+    private final ObjectProvider<ApiAuthorizationCustomizer> apiAuthorizationCustomizers;
+
     public SecurityConfiguration(
         JHipsterProperties jHipsterProperties,
         LoginRateLimiter loginRateLimiter,
-        SecurityMetersService securityMetersService
+        SecurityMetersService securityMetersService,
+        ObjectProvider<ApiAuthorizationCustomizer> apiAuthorizationCustomizers
     ) {
         this.jHipsterProperties = jHipsterProperties;
         this.loginRateLimiter = loginRateLimiter;
         this.securityMetersService = securityMetersService;
+        this.apiAuthorizationCustomizers = apiAuthorizationCustomizers;
     }
 
     @Bean
@@ -69,7 +74,7 @@ public class SecurityConfiguration {
                     // Hardening B2 — vedi docs/sicurezza.md.
                     .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31_536_000))
             )
-            .authorizeHttpRequests(authz ->
+            .authorizeHttpRequests(authz -> {
                 // prettier-ignore
                 authz
                     .requestMatchers("/index.html", "/*.js", "/*.txt", "/*.json", "/*.map", "/*.css").permitAll()
@@ -84,16 +89,31 @@ public class SecurityConfiguration {
                     .requestMatchers("/api/account/reset-password/init").permitAll()
                     .requestMatchers("/api/account/reset-password/finish").permitAll()
                     .requestMatchers("/api/admin/**").hasAuthority(AuthoritiesConstants.ADMIN)
+                    // Hardening B7: gli endpoint di framework sotto /api restano come prima con
+                    // matcher espliciti, così non cadono nel default ADMIN di /api/** qui sotto.
+                    // GET /api/users (elenco degli utenti) è riservato agli admin.
+                    // Vedi docs/sicurezza.md.
+                    .requestMatchers("/api/account/**").authenticated()
+                    .requestMatchers(HttpMethod.GET, "/api/users").hasAuthority(AuthoritiesConstants.ADMIN);
+                // Hardening B7: regole dei consumer (bean ApiAuthorizationCustomizer, in ordine
+                // @Order), dopo quelle di framework, che quindi non possono scavalcare, e prima
+                // dei default. Vedi docs/sicurezza.md.
+                apiAuthorizationCustomizers.orderedStream().forEach(customizer -> customizer.customize(authz));
+                // prettier-ignore
+                authz
                     .requestMatchers(HttpMethod.GET, "/api/v1/version").permitAll()
-                    .requestMatchers("/api/**").authenticated()
+                    .requestMatchers("/api/v1/**").authenticated()
+                    // Hardening B7: default sicuro per i CRUD generati da JHipster (/api/<entità>),
+                    // che non hanno controlli di ruolo: solo ADMIN. Vedi docs/sicurezza.md.
+                    .requestMatchers("/api/**").hasAuthority(AuthoritiesConstants.ADMIN)
                     .requestMatchers("/v3/api-docs/**").hasAuthority(AuthoritiesConstants.ADMIN)
                     .requestMatchers("/management/health").permitAll()
                     .requestMatchers("/management/health/**").permitAll()
                     .requestMatchers("/management/info").permitAll()
                     // Hardening B2: /management/prometheus NON è più pubblico (evita leak di metriche
                     // interne); ricade sotto la regola ADMIN seguente. Vedi docs/sicurezza.md.
-                    .requestMatchers("/management/**").hasAuthority(AuthoritiesConstants.ADMIN)
-            )
+                    .requestMatchers("/management/**").hasAuthority(AuthoritiesConstants.ADMIN);
+            })
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(exceptions ->
                 exceptions
