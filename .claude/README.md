@@ -67,7 +67,7 @@ cartella (rinominando solo il package Java) e prepara la sezione *Consumer* di
 dominio) e, se servono, le *Convenzioni aggiunte* di `stile-codice`. Agenti, script e regole del
 framework restano gli stessi, e i loro aggiornamenti arrivano con
 `tools/create-app/update-from-base.mjs`, lanciato dal checkout della base. Procedura:
-`docs/create-app.md` della base.
+[`docs/create-app.md`](https://github.com/SalvatoreVallone/baseWebApp/blob/main/docs/create-app.md) della base.
 
 ## Limiti noti
 

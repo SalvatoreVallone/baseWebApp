@@ -2,7 +2,7 @@
 // update-from-base (B5, D3-B): porta in un consumer le modifiche della base fra il commit del suo
 // manifest e un ref nuovo, con un merge a 3 vie come in B6. Solo moduli di Node.
 //
-//   node tools/create-app/update-from-base.mjs --consumer <cartella> --to <ref> [--genera-vecchio-con <ref>]
+//   node tools/create-app/update-from-base.mjs --consumer <cartella> --to <ref> [--genera-vecchio-con <ref>] [--forza]
 //
 // I due lati si generano con create-app (ciascuno con lo script del proprio ref, o del ref di
 // --genera-vecchio-con per il lato vecchio), si committano in un repository temporaneo e il
@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ErroreCreateApp, REGOLE, git } from './create-app.mjs';
+import { ErroreCreateApp, REGOLE, git, validaCommitManifest, validaRef } from './create-app.mjs';
 
 const QUI = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = 'tools/create-app/create-app.mjs';
@@ -25,12 +25,18 @@ function leggiArgomenti(argv) {
   const conValore = new Set(['--consumer', '--to', '--genera-vecchio-con', '--base', '--node-modules']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    if (a === '--forza') {
+      opzioni.forza = true;
+      continue;
+    }
     if (!conValore.has(a)) throw new ErroreCreateApp(`opzione sconosciuta: ${a}`);
     if (i + 1 >= argv.length) throw new ErroreCreateApp(`${a} richiede un valore`);
     opzioni[a.slice(2)] = argv[++i];
   }
   if (!opzioni.consumer) throw new ErroreCreateApp('--consumer è obbligatorio');
   if (!opzioni.to) throw new ErroreCreateApp('--to è obbligatorio');
+  validaRef(opzioni.to, '--to');
+  validaRef(opzioni['genera-vecchio-con'], '--genera-vecchio-con');
   return opzioni;
 }
 
@@ -81,7 +87,7 @@ export function aggiorna(opzioni) {
   }
   const manifest = JSON.parse(readFileSync(fileManifest, 'utf8'));
   const vecchio = manifest.base?.commit;
-  if (!vecchio) throw new ErroreCreateApp(`${REGOLE.manifest}: manca base.commit`);
+  validaCommitManifest(vecchio);
   const risolvi = ref => {
     try {
       return git(repoBase, ['rev-parse', '--verify', '-q', `${ref}^{commit}`]).trim();
@@ -92,6 +98,13 @@ export function aggiorna(opzioni) {
   const commitVecchio = risolvi(vecchio);
   const commitNuovo = risolvi(opzioni.to);
   const generatoreVecchio = opzioni['genera-vecchio-con'] ? risolvi(opzioni['genera-vecchio-con']) : commitVecchio;
+  const avanti = spawnSync('git', ['merge-base', '--is-ancestor', commitVecchio, commitNuovo], { cwd: repoBase });
+  if (avanti.status !== 0 && !opzioni.forza) {
+    throw new ErroreCreateApp(
+      `--to ${opzioni.to}: ${commitNuovo.slice(0, 7)} non discende dal commit del manifest ${commitVecchio.slice(0, 7)} ` +
+        '(ref sbagliato o tornare indietro?); usare --forza per applicare comunque il delta',
+    );
+  }
 
   const tmp = mkdtempSync(join(tmpdir(), 'update-from-base-'));
   try {
@@ -118,7 +131,11 @@ export function aggiorna(opzioni) {
       .split('\n')
       .filter(Boolean)
       .filter(f => f !== REGOLE.manifest);
-    if (pick.status !== 0 && conflitti.length === 0 && !existsSync(join(consumer, '.git', 'MERGE_MSG'))) {
+    if (
+      pick.status !== 0 &&
+      conflitti.length === 0 &&
+      !existsSync(resolve(consumer, git(consumer, ['rev-parse', '--git-path', 'MERGE_MSG']).trim()))
+    ) {
       throw new ErroreCreateApp(`cherry-pick fallito: ${pick.stderr.trim()}`);
     }
     spawnSync('git', ['cherry-pick', '--quit'], { cwd: consumer });

@@ -75,6 +75,8 @@ export function validaParametri({ baseName, packageName, repo }) {
   if (baseName.toLowerCase() === base.baseName.toLowerCase()) {
     throw new ErroreCreateApp(`--base-name "${baseName}": è il nome della base`);
   }
+  const residuo = parolaDellaBase(baseName);
+  if (residuo) throw new ErroreCreateApp(`--base-name "${baseName}": contiene "${residuo}", il nome della base`);
   if (!packageName) throw new ErroreCreateApp('--package è obbligatorio');
   if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(packageName)) {
     throw new ErroreCreateApp(
@@ -84,9 +86,32 @@ export function validaParametri({ baseName, packageName, repo }) {
   if (packageName === base.packageName || packageName.startsWith(`${base.packageName}.`)) {
     throw new ErroreCreateApp(`--package "${packageName}": non può essere il package della base né stare sotto ${base.packageName}`);
   }
+  for (const segmento of packageName.split('.')) {
+    const parola = parolaDellaBase(segmento);
+    if (parola) throw new ErroreCreateApp(`--package "${packageName}": il segmento "${segmento}" contiene "${parola}", il nome della base`);
+  }
   if (!repo) throw new ErroreCreateApp('--repo è obbligatorio');
   if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo)) {
     throw new ErroreCreateApp(`--repo "${repo}": deve avere la forma owner/nome`);
+  }
+}
+
+/** Prima parola dei residui (R9) contenuta nel valore: un nome così lascerebbe residui ovunque. */
+function parolaDellaBase(valore) {
+  const minuscolo = valore.toLowerCase();
+  return REGOLE.residui.parole.find(p => minuscolo.includes(p));
+}
+
+/** Un ref che inizia con "-" diventerebbe un'opzione di git. */
+export function validaRef(ref, parametro) {
+  if (ref?.startsWith('-')) throw new ErroreCreateApp(`${parametro} "${ref}": un ref non può iniziare con "-"`);
+}
+
+/** Il commit del manifest è sempre uno sha completo (lo scrive create-app, o l'utente in D10). */
+export function validaCommitManifest(commit) {
+  if (!commit) throw new ErroreCreateApp(`${REGOLE.manifest}: manca base.commit`);
+  if (!/^[0-9a-f]{40}$/.test(commit)) {
+    throw new ErroreCreateApp(`${REGOLE.manifest}: base.commit "${commit}" non è uno sha completo di 40 caratteri esadecimali`);
   }
 }
 
@@ -272,10 +297,7 @@ function formattabile(percorso) {
  */
 function formatta(cartella, file, nodeModules) {
   if (file.length === 0) return;
-  const prettier = join(nodeModules, 'prettier', 'bin', 'prettier.cjs');
-  if (!existsSync(prettier)) {
-    throw new ErroreCreateApp(`Prettier non trovato in ${nodeModules}: eseguire npm ci nella base (o indicare --node-modules <cartella>)`);
-  }
+  const prettier = percorsoPrettier(nodeModules);
   const collegamento = join(cartella, 'node_modules');
   symlinkSync(nodeModules, collegamento, 'junction');
   try {
@@ -287,6 +309,28 @@ function formatta(cartella, file, nodeModules) {
     if (r.status !== 0) throw new ErroreCreateApp(`Prettier: ${(r.stderr || r.stdout).trim()}`);
   } finally {
     rmSync(collegamento, { force: true });
+  }
+}
+
+/** Prettier della base: si controlla prima di scrivere qualsiasi file (D2 rivista). */
+function percorsoPrettier(nodeModules) {
+  const prettier = join(nodeModules, 'prettier', 'bin', 'prettier.cjs');
+  if (!existsSync(prettier)) {
+    throw new ErroreCreateApp(`Prettier non trovato in ${nodeModules}: eseguire npm ci nella base (o indicare --node-modules <cartella>)`);
+  }
+  return prettier;
+}
+
+/** Avvisa se il Prettier installato non è quello del package-lock.json del ref: il formato potrebbe differire. */
+function avvisaVersionePrettier(nodeModules, packageLock) {
+  if (!packageLock) return;
+  const attesa = JSON.parse(packageLock.contenuto.toString('utf8')).packages?.['node_modules/prettier']?.version;
+  const file = join(nodeModules, 'prettier', 'package.json');
+  const installata = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).version : undefined;
+  if (attesa && installata !== attesa) {
+    console.error(
+      `create-app: avviso: Prettier ${installata ?? '(versione sconosciuta)'} in ${nodeModules}, il ref chiede ${attesa} (package-lock.json): eseguire npm ci nella base`,
+    );
   }
 }
 
@@ -420,33 +464,55 @@ export function creaConsumer(opzioni) {
     baseName ??= manifest.baseName;
     packageName ??= manifest.packageName;
     repo ??= manifest.repo;
-    ref ??= manifest.base?.commit;
+    if (!ref) {
+      validaCommitManifest(manifest.base?.commit);
+      ref = manifest.base.commit;
+    }
     segretoJwt = segreto;
   }
   validaParametri({ baseName, packageName, repo });
+  validaRef(ref, '--ref');
   validaCartella(cartella);
   const repoBase = opzioni.base ? resolve(opzioni.base) : radiceGit(QUI);
+  const nodeModules = resolve(opzioni['node-modules'] ?? join(repoBase, 'node_modules'));
+  percorsoPrettier(nodeModules);
   const commit = git(repoBase, ['rev-parse', '--verify', `${ref ?? 'HEAD'}^{commit}`]).trim();
 
   const albero = generaAlbero({ repoBase, commit, baseName, packageName, repo, segretoJwt });
+  avvisaVersionePrettier(nodeModules, albero.get('package-lock.json'));
+  const creata = !existsSync(cartella);
   mkdirSync(cartella, { recursive: true });
-  scriviAlbero(albero, cartella);
-  const nodeModules = resolve(opzioni['node-modules'] ?? join(repoBase, 'node_modules'));
-  formatta(resolve(cartella), [...albero.keys()].filter(p => albero.get(p).daFormattare).sort(), nodeModules);
+  try {
+    scriviAlbero(albero, cartella);
+    formatta(resolve(cartella), [...albero.keys()].filter(p => albero.get(p).daFormattare).sort(), nodeModules);
 
-  const residui = trovaResidui(cartella);
-  if (residui.length > 0) {
-    stampaResidui(residui);
-    if (!opzioni['residui-come-avviso']) {
-      throw new ErroreCreateApp(`residui del nome della base in ${cartella}: aggiornare tools/create-app/regole.json`, 1);
+    const residui = trovaResidui(cartella);
+    if (residui.length > 0) {
+      stampaResidui(residui);
+      if (!opzioni['residui-come-avviso']) {
+        throw new ErroreCreateApp(`residui del nome della base in ${cartella}: aggiornare tools/create-app/regole.json`, 1);
+      }
     }
-  }
 
-  if (!opzioni['senza-git']) {
-    git(cartella, ['init', '-q', '-b', 'main']);
-    stampaPassiSuccessivi({ cartella, baseName, repo, commit });
+    if (!opzioni['senza-git']) {
+      git(cartella, ['init', '-q', '-b', 'main']);
+      stampaPassiSuccessivi({ cartella, baseName, repo, commit });
+    }
+  } catch (e) {
+    // I residui lasciano il consumer per l'analisi (file e riga stampati); ogni altro errore lo toglie.
+    if (!(e instanceof ErroreCreateApp && e.codice === 1)) svuota(cartella, creata);
+    throw e;
   }
   return { cartella, commit };
+}
+
+/** Riporta la cartella com'era: tolta se l'ha creata lo script, altrimenti di nuovo vuota. */
+function svuota(cartella, creata) {
+  if (creata) {
+    rmSync(cartella, { recursive: true, force: true });
+    return;
+  }
+  for (const voce of readdirSync(cartella)) rmSync(join(cartella, voce), { recursive: true, force: true });
 }
 
 function stampaPassiSuccessivi({ cartella, baseName, repo, commit }) {

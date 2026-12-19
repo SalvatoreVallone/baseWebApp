@@ -1,7 +1,8 @@
 # create-app — creare e aggiornare un consumer della base
 
 > Deliverable dello step **B5 — Archetype/create-app** (`specs/B5-create-app/`). Due comandi Node,
-> senza dipendenze npm, che girano da un checkout della base:
+> senza dipendenze npm proprie, che girano da un checkout della base dopo `npm ci` (per la
+> formattazione usano il Prettier della base, §1):
 >
 > - `create-app.mjs` crea in una cartella nuova una webapp **consumer** con nome, package e immagine
 >   propri, che compila e passa le verifiche della base senza ritocchi;
@@ -16,12 +17,16 @@
 ## 1. Prerequisiti
 
 - Un checkout della base con la storia dei commit che servono (`git fetch` prima di aggiornare).
-- Node 24 (`engines` di `package.json`), `git` e `tar` nel PATH. Gli script usano solo moduli di Node.
-- `npm ci` eseguito nella base: create-app riformatta con il **Prettier della base** i file che la
-  rinomina ha cambiato (un nome più lungo può portare una riga oltre i 140 caratteri di `printWidth`, e
-  il consumer non passerebbe `npm run prettier:check` né `npm run lint`). Si formattano solo i file
-  coperti da `prettier:check` (radice, `src/**`, `build-plugins/**`); `node_modules` della base viene
-  collegato alla cartella del consumer solo per la durata del comando. Un'altra cartella si indica con
+- Node 24 (`engines` di `package.json`), `git` e `tar` nel PATH. Gli script non hanno dipendenze npm
+  proprie: importano solo moduli di Node.
+- **`npm ci` eseguito nella base, prima di create-app e di update-from-base** (D2 rivista della spec):
+  create-app riformatta con il **Prettier della base** i file che la rinomina ha cambiato (un nome più
+  lungo può portare una riga oltre i 140 caratteri di `printWidth`, e il consumer non passerebbe
+  `npm run prettier:check` né `npm run lint`). Senza `node_modules/prettier` lo script esce con codice
+  2 prima di creare la cartella; se la versione installata differisce da quella del `package-lock.json`
+  del ref stampa un avviso (rieseguire `npm ci`). Si formattano solo i file coperti da
+  `prettier:check` (radice, `src/**`, `build-plugins/**`); `node_modules` della base viene collegato
+  alla cartella del consumer solo per la durata del comando. Un'altra cartella si indica con
   `--node-modules <cartella>`.
 - Per verificare il consumer creato: Java 21, Docker (IT con Testcontainers, compose), come per la
   base (skill `verifica`).
@@ -45,8 +50,9 @@ Il suffisso `App` è obbligatorio (D4 della spec): così ogni forma del nome che
 (`frontendAppName`, `mainClass`, `capitalizedBaseName`, …) corrisponde a una sola stringa e la
 rinomina non ha ambiguità. Il titolo visibile si cambia dopo, in `global.json`.
 
-Lo script valida i parametri prima di scrivere (un errore nomina il parametro ed esce con codice 2,
-senza creare file), poi:
+Lo script valida i parametri e la presenza di Prettier prima di scrivere (un errore nomina il
+parametro ed esce con codice 2, senza creare file; `--base-name` e i segmenti di `--package` non
+possono contenere il nome della base, un ref non può iniziare con `-`), poi:
 
 1. legge i file tracciati del ref dagli oggetti git;
 2. toglie le parti della sola base (§3), rinomina contenuti e percorsi, sposta il codice Java nella
@@ -56,7 +62,8 @@ senza creare file), poi:
    `.yo-rc.json` e in tutti i file di sviluppo e test che lo ripetono;
 4. scrive il manifest `.basewebapp.json` (repository e commit della base, versione delle regole,
    `baseName`, `packageName`, `repo`; nessun segreto);
-5. esegue il controllo dei residui (§3.3) ed esce con codice 1 se ne trova;
+5. esegue il controllo dei residui (§3.3) ed esce con codice 1 se ne trova (la cartella resta, per
+   leggere i file segnalati; per ogni altro errore dopo la scrittura la cartella torna com'era);
 6. esegue `git init -b main` **senza commit** e stampa i passi successivi (§4).
 
 Stessi parametri, stesso ref e stesso segreto producono gli stessi file, byte per byte:
@@ -149,6 +156,9 @@ nel manifest e cancella i file temporanei.
 
 - Uscita `0`: delta applicato senza conflitti; uscita `1`: elenco dei file in conflitto, con i
   marcatori `<<<<<<<` nel working tree; uscita `2`: errore.
+- Il `base.commit` del manifest deve essere uno sha completo (40 caratteri esadecimali) e `--to` deve
+  discendere da quel commit: un ref sbagliato o un ritorno a una versione precedente si rifiuta con
+  codice 2, salvo `--forza`.
 - **Nessun commit**: le modifiche restano nell'indice e nel working tree. Si verifica, si risolvono
   i conflitti (`git add <file>`), si committa e si apre la PR di aggiornamento con il flusso normale.
 - Le modifiche della base a `starters/`, `specs/`, alla sua roadmap (§2 e §6 di
@@ -195,6 +205,16 @@ Per un consumer nato copiando la base a mano (come ristoWebApp), che non ha il m
 Il primo delta è più grande del normale: contiene anche le differenze fra la rinomina fatta a mano e
 quella dello script, e il README e la §2/§6 di `sviluppo-autonomo.md` riscritti. Gli aggiornamenti
 successivi partono dal manifest aggiornato e non serve più `--genera-vecchio-con`.
+
+**Se il lato vecchio non si genera** (update-from-base esce con codice 2 e *generazione del lato …
+fallita*: per esempio lo script del ref nuovo si aspetta un file che il commit vecchio non ha ancora):
+
+- scegliere come `--genera-vecchio-con` il commit **più vecchio** della base per cui la generazione
+  funziona (il primo che contiene `tools/create-app/`, poi via via più recenti), lasciando nel
+  manifest il commit da cui il consumer è stato copiato; oppure
+- aggiornare prima il consumer **a mano** fino a un commit della base per cui la generazione funziona
+  (riportando le modifiche della base fino a quel punto), scrivere quel commit nel manifest e da lì
+  usare update-from-base come sopra.
 
 ## 7. Verifica nella base
 

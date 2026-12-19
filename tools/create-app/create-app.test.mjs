@@ -1,4 +1,4 @@
-// Test di create-app e update-from-base (B5, T8): `node --test tools/create-app/`.
+// Test di create-app e update-from-base (B5, T8): `node --test tools/create-app/*.test.mjs`.
 // Lavorano su una base temporanea: l'albero di HEAD della base più gli script di questa cartella,
 // committati come commit X; gli scenari di aggiornamento aggiungono un commit Y.
 import assert from 'node:assert/strict';
@@ -103,6 +103,8 @@ describe('validazione dei parametri (AC2)', () => {
     ['--base-name senza suffisso App', ['--base-name', 'shop'], '--base-name'],
     ['--base-name della base', ['--base-name', 'baseWebApp'], '--base-name'],
     ['--base-name non camelCase', ['--base-name', 'ShopApp'], '--base-name'],
+    ['--base-name con il nome della base', ['--base-name', 'myBaseWebAppApp'], '--base-name'],
+    ['--package con il nome della base', ['--package', 'it.basewebapp.shop'], '--package'],
     ['--package sotto quello della base', ['--package', 'com.basewebapp.shop'], '--package'],
     ['--package non minuscolo', ['--package', 'It.Example'], '--package'],
     ['--repo senza owner', ['--repo', 'acme'], '--repo'],
@@ -126,6 +128,52 @@ describe('validazione dei parametri (AC2)', () => {
     assert.notEqual(r.codice, 0);
     assert.match(r.err, /non è vuota/);
     assert.deepEqual(readdirSync(cartella), ['presente.txt']);
+  });
+
+  test('ref che inizia con "-"', () => {
+    const cartella = join(tmp, 'ref-opzione');
+    const r = script('create-app.mjs', ...PARAMETRI, '--ref', '--output=x', cartella);
+    assert.equal(r.codice, 2, r.err);
+    assert.match(r.err, /--ref "--output=x"/);
+    assert.equal(existsSync(cartella), false);
+  });
+
+  test('--da-consumer con base.commit non valido nel manifest', () => {
+    const finto = join(tmp, 'consumer-finto');
+    scrivi(finto, '.basewebapp.json', JSON.stringify({ base: { commit: '--output=x' }, baseName: 'shopOnlineApp' }));
+    scrivi(finto, '.yo-rc.json', JSON.stringify({ 'generator-jhipster': { jwtSecretKey: 'segreto' } }));
+    const cartella = join(tmp, 'da-finto');
+    const r = script('create-app.mjs', '--da-consumer', finto, cartella);
+    assert.equal(r.codice, 2, r.err);
+    assert.match(r.err, /base\.commit "--output=x"/);
+    assert.equal(existsSync(cartella), false);
+  });
+});
+
+describe('Prettier della base (D2 rivista)', () => {
+  test('senza node_modules: uscita 2 e nessun file creato', () => {
+    const cartella = join(tmp, 'senza-node-modules');
+    const r = script('create-app.mjs', ...PARAMETRI, '--node-modules', join(tmp, 'non-esiste'), cartella);
+    assert.equal(r.codice, 2, r.err);
+    assert.match(r.err, /Prettier non trovato .*npm ci/);
+    assert.equal(existsSync(cartella), false);
+  });
+
+  test("Prettier che fallisce: la cartella torna com'era", () => {
+    const finto = join(tmp, 'node-modules-finto');
+    scrivi(finto, 'prettier/package.json', '{"version":"0.0.0"}\n');
+    scrivi(finto, 'prettier/bin/prettier.cjs', "console.error('rotto'); process.exit(1);\n");
+    const nuova = join(tmp, 'prettier-rotto');
+    let r = script('create-app.mjs', ...PARAMETRI, '--node-modules', finto, nuova);
+    assert.equal(r.codice, 2, r.err);
+    assert.match(r.err, /avviso: Prettier 0\.0\.0/);
+    assert.match(r.err, /Prettier: rotto/);
+    assert.equal(existsSync(nuova), false);
+    const vuota = join(tmp, 'prettier-rotto-vuota');
+    mkdirSync(vuota);
+    r = script('create-app.mjs', ...PARAMETRI, '--node-modules', finto, vuota);
+    assert.equal(r.codice, 2, r.err);
+    assert.deepEqual(readdirSync(vuota), []);
   });
 });
 
@@ -298,6 +346,32 @@ describe('aggiornamento dalla base (AC14, AC15, AC16)', () => {
     assert.match(r.err, /non pulito/);
     assert.equal(leggi(c, F3), 'modifica non committata\n');
     assert.equal(JSON.parse(leggi(c, '.basewebapp.json')).base.commit, commitX);
+  });
+
+  test('--to che non discende dal commit del manifest: errore senza --forza', () => {
+    const c = consumerCommittato('consumer-indietro', '--ref', commitY);
+    const r = script('update-from-base.mjs', '--consumer', c, '--to', commitX);
+    assert.equal(r.codice, 2, r.err);
+    assert.match(r.err, /non discende .*--forza/);
+    assert.equal(JSON.parse(leggi(c, '.basewebapp.json')).base.commit, commitY);
+  });
+
+  test('ref che iniziano con "-" e base.commit non valido: errore', () => {
+    for (const opzione of ['--to', '--genera-vecchio-con']) {
+      const args = ['--consumer', join(tmp, 'qualsiasi'), '--to', commitY, opzione, '--output=x'];
+      const r = script('update-from-base.mjs', ...args);
+      assert.equal(r.codice, 2, r.err);
+      assert.match(r.err, new RegExp(`${opzione} "--output=x"`));
+    }
+    const c = join(tmp, 'consumer-manifest-invalido');
+    mkdirSync(c);
+    git(c, 'init', '-q', '-b', 'main');
+    scrivi(c, '.basewebapp.json', JSON.stringify({ base: { commit: 'HEAD' } }));
+    git(c, 'add', '-A');
+    git(c, 'commit', '-q', '-m', 'Manifest');
+    const r = script('update-from-base.mjs', '--consumer', c, '--to', commitY);
+    assert.equal(r.codice, 2, r.err);
+    assert.match(r.err, /base\.commit "HEAD" non è uno sha completo/);
   });
 
   test('aggancio con manifest scritto a mano e --genera-vecchio-con (AC16)', () => {

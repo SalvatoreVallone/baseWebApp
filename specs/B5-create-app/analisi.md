@@ -97,6 +97,14 @@ template resta possibile *dopo*, come scorciatoia per creare il repo vuoto su Gi
 sessione cloud (`sviluppo-autonomo.md` §2.3). Gli script restano in `tools/create-app/` della base e
 **non** vengono copiati nel consumer.
 
+**D2 rivista (2026-12-19, decisione dell'utente).** Gli script non hanno dipendenze npm proprie
+(importano solo moduli di Node), ma per la formattazione usano il **Prettier della base**, dopo
+`npm ci` nella base: con un nome più lungo di `baseWebApp` la rinomina porta alcune righe oltre
+`printWidth` e il consumer non passerebbe `prettier:check` né `lint`. `create-app` controlla che
+Prettier ci sia prima di creare la cartella (codice 2, nessun file), avvisa se la versione installata
+differisce da quella del `package-lock.json` del ref, e se un passo successivo alla scrittura fallisce
+riporta la cartella com'era.
+
 ### D3 — Come un consumer si aggiorna rispetto alla base
 
 | Opzione | Come | Pro | Contro |
@@ -334,7 +342,7 @@ temporanea, dal commit del branch dello step.
 - **AC16 — Aggancio di un consumer copiato a mano.** Dato un consumer di prova a cui si toglie il
   manifest e se ne scrive uno a mano secondo `docs/create-app.md`, quando si esegue `update-from-base
   --to Y --genera-vecchio-con Y`, allora il delta si applica con lo stesso comportamento di AC14.
-- **AC17 — Test dello script e lint.** Quando si eseguono `node --test tools/create-app/` e
+- **AC17 — Test dello script e lint.** Quando si eseguono `node --test tools/create-app/*.test.mjs` e
   `npm run lint` nella base, allora sono verdi; i test coprono almeno AC2, AC4, AC6, AC7, AC14, AC15.
 - **AC18 — CI della base.** Nel run della PR dello step, il job leggero di `create-app` in `ci.yml`
   e il workflow completo `create-app.yml` (attivato dal filtro sui percorsi di `tools/create-app/**`)
