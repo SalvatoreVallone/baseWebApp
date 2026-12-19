@@ -1,0 +1,80 @@
+{
+  "versione": 1,
+  "base": {
+    "repository": "https://github.com/SalvatoreVallone/baseWebApp",
+    "baseName": "baseWebApp",
+    "packageName": "com.basewebapp"
+  },
+  "manifest": ".basewebapp.json",
+  "esclusioni": {
+    "prefissi": [
+      "starters/",
+      "tools/create-app/",
+      "specs/",
+      ".github/workflows/starter-ci.yml",
+      ".github/workflows/starter-release.yml",
+      ".github/workflows/create-app.yml",
+      "LICENSE"
+    ],
+    "eccezioni": ["specs/README.md"]
+  },
+  "marcatoriSoloBase": {
+    "inizio": "create-app:inizio-solo-base",
+    "fine": "create-app:fine-solo-base"
+  },
+  "areeParziali": [".claude/", "docs/piattaforma-base.md", "docs/create-app.md"],
+  "sostituzioniPreliminari": [
+    {
+      "da": "https://github.com/SalvatoreVallone/baseWebApp/compare/",
+      "a": "https://github.com/{repo}/compare/"
+    }
+  ],
+  "tokenProtetti": [
+    "[baseWebApp](https://github.com/SalvatoreVallone/baseWebApp)",
+    "https://github.com/SalvatoreVallone/baseWebApp",
+    "io/github/salvatorevallone/basewebapp",
+    "io.github.salvatorevallone.basewebapp",
+    "com/basewebapp/platform/ai",
+    "com.basewebapp.platform.ai",
+    ".basewebapp.json"
+  ],
+  "forme": ["humanizedBaseName", "dasherizedBaseName", "capitalizedBaseName", "baseName", "upperBaseName", "lowercaseBaseName"],
+  "segretoJwt": {
+    "file": [
+      ".yo-rc.json",
+      "src/main/docker/jhipster-control-center.yml",
+      "src/main/resources/config/application-secret-samples.yml",
+      "src/test/resources/config/application.yml"
+    ]
+  },
+  "eseguibiliAttesi": ["mvnw", "npmw", ".husky/pre-commit", "src/main/docker/jib/entrypoint.sh", "src/main/docker/prod/smoke-test.sh"],
+  "fineRigaCrlf": [".bat", ".cmd", ".ps1"],
+  "estensioniBinarie": [
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".tif",
+    ".tiff",
+    ".ico",
+    ".svg",
+    ".eps",
+    ".class",
+    ".jar",
+    ".war",
+    ".woff",
+    ".woff2",
+    ".ttf",
+    ".eot"
+  ],
+  "riscritture": {
+    "docs/sviluppo-autonomo.md": "sviluppoAutonomo",
+    "README.md": "readme",
+    ".claude/skills/leggi-docs/indice.md": "indiceConsumer",
+    "entities.jdl": "entitiesJdl"
+  },
+  "residui": {
+    "parole": ["basewebapp", "base-web-app", "base web app"],
+    "cartelleIgnorate": [".git", "node_modules", "target", ".angular", "build"]
+  }
+}
