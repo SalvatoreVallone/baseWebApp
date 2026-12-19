@@ -70,3 +70,42 @@ jobs:
         run: npm test
       - name: Build di produzione
         run: npm run webapp:build:prod
+
+  # create-app:inizio-solo-base (B5, D8-B) — job della sola base: create-app lo toglie nei consumer
+  create-app:
+    name: Create-app (consumer di prova)
+    # Leggero, a ogni PR: test degli script, creazione del consumer di prova con il controllo dei
+    # residui del nome della base, compilazione e test unitari, i18n e lint del consumer. La verifica
+    # completa (IT, frontend, immagine, prima entità) è in create-app.yml.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Dipendenze npm della base
+        # create-app riformatta le righe rinominate con il Prettier della base (docs/create-app.md §1).
+        run: npm ci --ignore-scripts
+      - name: Test di create-app e update-from-base
+        run: node --test tools/create-app/*.test.mjs
+      - name: Creazione del consumer di prova (con il controllo dei residui)
+        run: node tools/create-app/create-app.mjs --base-name shopOnlineApp --package it.example.shop --repo acme/shop-online "$RUNNER_TEMP/shop"
+      - name: Controllo i18n del consumer
+        working-directory: ${{ runner.temp }}/shop
+        run: node .claude/skills/etichette-i18n/controlla-i18n.mjs --rigoroso
+      - name: Compilazione e test unitari del consumer
+        working-directory: ${{ runner.temp }}/shop
+        run: ./mvnw -ntp -Dskip.installnodenpm -Dskip.npm test
+      - name: Lint del consumer
+        working-directory: ${{ runner.temp }}/shop
+        run: |
+          npm ci
+          npm run lint
+  # create-app:fine-solo-base

@@ -1,0 +1,58 @@
+name: create-app
+
+# Verifica completa di create-app (B5, D8-B): crea il consumer di prova shopOnlineApp ed esegue
+# tools/create-app/verifica-consumer.sh (backend con IT, frontend, immagine con smoke test, prima
+# entità con @EntityAuthority). Non è un check richiesto: gira a mano, ogni settimana e sulle PR che
+# toccano lo script. Il job leggero a ogni PR è in ci.yml. Riguarda solo la base: create-app non
+# copia questo workflow nei consumer.
+on:
+  workflow_dispatch:
+  schedule:
+    # ogni lunedì 05:00 UTC: intercetta i cambiamenti della base che rompono il consumer
+    - cron: '0 5 * * 1'
+  pull_request:
+    branches: [main]
+    paths: ['tools/create-app/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: create-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifica:
+    name: Create-app (verifica completa del consumer di prova)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: shellcheck di verifica-consumer.sh
+        # shellcheck è preinstallato su ubuntu-latest.
+        run: shellcheck tools/create-app/verifica-consumer.sh
+      - name: Dipendenze npm della base
+        # create-app riformatta le righe rinominate con il Prettier della base (docs/create-app.md §1).
+        run: npm ci --ignore-scripts
+      - name: Creazione del consumer di prova
+        run: node tools/create-app/create-app.mjs --base-name shopOnlineApp --package it.example.shop --repo acme/shop-online "$RUNNER_TEMP/shop"
+      - name: Verifica completa (AC8-AC11)
+        run: bash tools/create-app/verifica-consumer.sh "$RUNNER_TEMP/shop"
+      - name: Report dei test
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: create-app-test-reports
+          path: |
+            ${{ runner.temp }}/shop/target/surefire-reports/**
+            ${{ runner.temp }}/shop/target/failsafe-reports/**
+          if-no-files-found: ignore
