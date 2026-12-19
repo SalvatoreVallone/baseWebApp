@@ -166,6 +166,19 @@ class AccountResourceIT {
         assertThat(user).isEmpty();
     }
 
+    @Test
+    @Transactional
+    void testRegisterPasswordTooManyBytes() throws Exception {
+        // B6: il limite è in byte UTF-8 (BCrypt), non in caratteri: 37 caratteri ma 73 byte
+        ManagedUserVM invalidUser = createInvalidUser("bob", "\u00e9".repeat(36) + "a", "Bob", "Green", "bob@example.com", true);
+
+        restAccountMockMvc
+            .perform(post("/api/register").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(invalidUser)))
+            .andExpect(status().isBadRequest());
+
+        assertThat(userRepository.findOneByLogin("bob")).isEmpty();
+    }
+
     static Stream<ManagedUserVM> invalidUsers() {
         return Stream.of(
             createInvalidUser("bob", "password", "Bob", "Green", "invalid", true), // <-- invalid
@@ -632,6 +645,62 @@ class AccountResourceIT {
         assertThat(updatedUser.getPassword()).isEqualTo(user.getPassword());
 
         userService.deleteUser("change-password-too-long");
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser("change-password-too-many-bytes")
+    void testChangePasswordTooManyBytes() throws Exception {
+        User user = new User();
+        String currentPassword = RandomStringUtils.insecure().nextAlphanumeric(60);
+        user.setPassword(passwordEncoder.encode(currentPassword));
+        user.setLogin("change-password-too-many-bytes");
+        user.setEmail("change-password-too-many-bytes@example.com");
+        userRepository.saveAndFlush(user);
+
+        // B6: 37 caratteri ma 73 byte UTF-8, oltre il limite di BCrypt
+        String newPassword = "\u00e9".repeat(36) + "a";
+
+        restAccountMockMvc
+            .perform(
+                post("/api/account/change-password")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(new PasswordChangeDTO(currentPassword, newPassword)))
+            )
+            .andExpect(status().isBadRequest());
+
+        User updatedUser = userRepository.findOneByLogin("change-password-too-many-bytes").orElse(null);
+        assertThat(updatedUser.getPassword()).isEqualTo(user.getPassword());
+
+        userService.deleteUser("change-password-too-many-bytes");
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser("change-password-max-bytes")
+    void testChangePasswordMaxBytes() throws Exception {
+        User user = new User();
+        String currentPassword = RandomStringUtils.insecure().nextAlphanumeric(60);
+        user.setPassword(passwordEncoder.encode(currentPassword));
+        user.setLogin("change-password-max-bytes");
+        user.setEmail("change-password-max-bytes@example.com");
+        userRepository.saveAndFlush(user);
+
+        // B6: esattamente 72 byte UTF-8, il massimo accettato
+        String newPassword = "\u00e9".repeat(36);
+
+        restAccountMockMvc
+            .perform(
+                post("/api/account/change-password")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(new PasswordChangeDTO(currentPassword, newPassword)))
+            )
+            .andExpect(status().isOk());
+
+        User updatedUser = userRepository.findOneByLogin("change-password-max-bytes").orElse(null);
+        assertThat(passwordEncoder.matches(newPassword, updatedUser.getPassword())).isTrue();
+
+        userService.deleteUser("change-password-max-bytes");
     }
 
     @Test

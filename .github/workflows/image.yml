@@ -229,7 +229,7 @@ jobs:
           docker network create cloud-ci
           docker run -d --name pg-tls --network cloud-ci \
             -e POSTGRES_USER=baseWebApp -e POSTGRES_DB=baseWebApp -e POSTGRES_PASSWORD="$db_password" \
-            -v "$PWD/pg-tls:/tls-src:ro" --entrypoint bash postgres:18.6 -c '
+            -v "$PWD/pg-tls:/tls-src:ro" --entrypoint bash postgres:18.7 -c '
               install -d -o postgres -g postgres -m 700 /tls &&
               install -o postgres -g postgres -m 600 /tls-src/server.key /tls/server.key &&
               install -o postgres -g postgres -m 644 /tls-src/server.crt /tls/server.crt &&
