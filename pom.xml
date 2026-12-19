@@ -44,12 +44,12 @@
         <checkstyle.version>14.5.0</checkstyle.version>
         <checksum-maven-plugin.version>1.11</checksum-maven-plugin.version>
         <dependency-check-maven.failBuildOnCVSS>7</dependency-check-maven.failBuildOnCVSS>
-        <dependency-check-maven.version>13.0.0</dependency-check-maven.version>
+        <dependency-check-maven.version>13.1.0</dependency-check-maven.version>
         <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <jhipster-framework.version>9.5.0</jhipster-framework.version>
         <jib-maven-plugin.image>eclipse-temurin:25-jre-noble</jib-maven-plugin.image>
-        <jib-maven-plugin.version>3.5.3</jib-maven-plugin.version>
+        <jib-maven-plugin.version>3.5.4</jib-maven-plugin.version>
         <lifecycle-mapping.version>1.0.0</lifecycle-mapping.version>
         <liquibase-plugin.password/>
         <liquibase-plugin.url/>
@@ -64,12 +64,12 @@
         <profile.no-liquibase/>
         <profile.test/>
         <profile.tls/>
-        <properties-maven-plugin.version>1.4.0</properties-maven-plugin.version>
+        <properties-maven-plugin.version>1.5.0</properties-maven-plugin.version>
         <resource.delimiter>@</resource.delimiter>
         <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
         <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
         <spring.profiles.active>dev</spring.profiles.active>
-        <springdoc-openapi-starter-webmvc-api.version>3.2.1</springdoc-openapi-starter-webmvc-api.version>
+        <springdoc-openapi-starter-webmvc-api.version>3.3.0</springdoc-openapi-starter-webmvc-api.version>
     </properties>
 
     <dependencies>
