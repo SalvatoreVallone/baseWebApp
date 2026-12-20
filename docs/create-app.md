@@ -168,13 +168,21 @@ nel manifest e cancella i file temporanei.
   si genera con lo script del proprio ref.
 - Un aggiornamento di JHipster nella base porta i file generici, non rigenera le entità del
   consumer: dopo il merge il consumer le rigenera con `jhipster jdl entities.jdl` (`guida-entita-jdl.md` §3).
+- **Primo aggiornamento con `incrementalChangelog` (B8), consumer con entità già generate.** Dopo il
+  merge si rigenera una volta, senza cambiare il JDL:
+  `jhipster jdl entities.jdl --force --skip-install --no-insight`. Cambiano solo i
+  `.jhipster/<Entità>.json`, dove compare `"incrementalChangelog": false` (JHipster conserva così la
+  forma dei changelog esistenti): si committano quelli e basta. Changelog e CSV in
+  `config/liquibase/` restano identici; se uno risulta modificato non va committato (`git restore`),
+  e in ogni caso il controllo append-only della CI lo fermerebbe. Mai `--recreate-initial-changelog`
+  (`guida-entita-jdl.md` §3.1).
 
 ### 5.1 Conflitti ricorrenti
 
 | File | Come si risolve |
 | ---- | --------------- |
 | `package-lock.json` | Si tiene la versione della base (`git checkout --theirs package-lock.json`) e si rigenera con `npm install` |
-| `.yo-rc.json` | Si tiene l'elenco `entities` del consumer e il resto della base |
+| `.yo-rc.json` | Si tengono `entities` e `lastLiquibaseTimestamp` del consumer (cambiano a ogni entità e changelog incrementale) e il resto della base, compreso `"incrementalChangelog": true` (B8) |
 | `src/main/resources/config/liquibase/master.xml` | Changelog della base e del consumer, in coda: mai riscrivere quelli già applicati (append-only) |
 | File di framework modificati dal consumer | Meglio non modificarli: il consumer estende con i punti previsti (`ApiAuthorizationCustomizer`, `@ApiV1`, documenti propri). Se capita, si riporta la propria modifica sopra quella della base |
 
@@ -220,7 +228,7 @@ fallita*: per esempio lo script del ref nuovo si aspetta un file che il commit v
 
 | Dove | Cosa | Quando |
 | ---- | ---- | ------ |
-| `node --test tools/create-app/*.test.mjs` | Validazione, residui, segreti, determinismo, aggiornamento pulito e con conflitto, esclusioni, aggancio | In locale e nel job leggero |
+| `node --test tools/create-app/*.test.mjs` | Validazione, residui, segreti, determinismo, aggiornamento pulito e con conflitto, esclusioni, aggancio; nel consumer `incrementalChangelog`, lo script append-only e il suo passo in `ci.yml` (B8) | In locale e nel job leggero |
 | Job *Create-app (consumer di prova)* di `ci.yml` | Test degli script, creazione di `shopOnlineApp` con il controllo dei residui, compilazione e test unitari, i18n `--rigoroso`, lint del consumer | A ogni PR della base |
 | Workflow `create-app.yml` | `tools/create-app/verifica-consumer.sh`: verify completo con IT, frontend, immagine Jib con compose e smoke test, prima entità con `@EntityAuthority(ROLE_ADMIN)` | A mano, ogni lunedì, sulle PR che toccano `tools/create-app/**` |
 
