@@ -249,6 +249,10 @@ describe('creazione', () => {
     assert.deepEqual(readdirSync(join(consumer, 'specs')), ['README.md']);
     assert.doesNotMatch(leggi(consumer, '.github/dependabot.yml'), /starters\//);
     assert.doesNotMatch(leggi(consumer, '.github/workflows/ci.yml'), /tools\/create-app|starters\//);
+    // B8: il controllo append-only arriva al consumer, script e passo del job Backend.
+    assert.ok(existsSync(join(consumer, 'tools/liquibase/controlla-append-only.mjs')));
+    assert.ok(existsSync(join(consumer, 'tools/liquibase/eccezioni-append-only.json')));
+    assert.match(leggi(consumer, '.github/workflows/ci.yml'), /node tools\/liquibase\/controlla-append-only\.mjs --base "\$BASE_REF"/);
     // Rinomina parziale: descrive il framework, cambia solo il package Java dell'app.
     const piattaforma = leggi(base, 'docs/piattaforma-base.md');
     const solaRinominaPackage = piattaforma.replace(/com\.basewebapp(?!\.platform\.ai)/g, 'it.example.shop');
