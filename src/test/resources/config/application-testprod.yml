@@ -18,14 +18,16 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: none
+      # B8 — vedi docs/guida-entita-jdl.md §3: Hibernate confronta i tipi delle colonne prodotte dai
+      # changelog con le entità e ferma il contesto se non coincidono (changelog dimenticato).
+      ddl-auto: validate
     properties:
       hibernate.id.new_generator_mappings: true
       hibernate.connection.provider_disables_autocommit: true
       hibernate.cache.use_second_level_cache: false
       hibernate.cache.use_query_cache: false
       hibernate.generate_statistics: false
-      hibernate.hbm2ddl.auto: none #TODO: temp relief for integration tests, revisit required
+      hibernate.hbm2ddl.auto: validate # B8 — vedi docs/guida-entita-jdl.md §3
       hibernate.type.preferred_instant_jdbc_type: TIMESTAMP
       hibernate.jdbc.time_zone: UTC
       hibernate.timezone.default_storage: NORMALIZE
