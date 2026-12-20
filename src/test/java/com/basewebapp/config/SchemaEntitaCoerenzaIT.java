@@ -30,6 +30,17 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * senza {@code @Column} non sono controllati. Lo schema è quello di Testcontainers, con i changelog
  * applicati all'avvio.</p>
  *
+ * <p>Limiti, che valgono solo per entità scritte a mano (JHipster non genera questi casi): la tabella
+ * è quella di {@code @Table} della classe, quindi con l'ereditarietà {@code SINGLE_TABLE} o
+ * {@code JOINED} le colonne di una sottoclasse si cercano nella tabella sbagliata;
+ * {@code @Table(schema)} è ignorato (si cerca in {@code current_schema()}); i nomi quotati non sono
+ * gestiti; si leggono le annotazioni sui campi, non sui getter (accesso per proprietà);
+ * {@code @AttributeOverride} è ignorato; si controlla solo che {@code nullable = false} sia
+ * {@code NOT NULL}, non il contrario (una colonna {@code NOT NULL} nel DB con un campo facoltativo
+ * passa). Tabelle e colonne non si ricavano dal metamodel di Hibernate perché lì lunghezze e
+ * obbligatorietà includono anche {@code @Size} e {@code @NotNull} (Bean Validation applicata al DDL):
+ * cambierebbe la regola, che è sulle sole {@code @Column}.</p>
+ *
  * <p>Il test arriva ai consumer con la rinomina del package e copre anche le loro entità. Procedura per
  * le modifiche allo schema: {@code docs/guida-entita-jdl.md} §3.</p>
  */
