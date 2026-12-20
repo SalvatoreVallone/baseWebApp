@@ -339,8 +339,8 @@ Come da [`sviluppo-autonomo.md`](sviluppo-autonomo.md) §4:
   `{ "file": "<percorso>", "blob": "<hash>", "motivo": "<perché>" }`, con `blob` uguale a
   `git rev-parse HEAD:<percorso>` dopo la modifica (`"cancellato"` per un file cancellato o
   rinominato). Vale solo per quella versione del file: una modifica successiva torna a essere una
-  violazione. Una voce che non deroga più niente fa fallire il controllo: si toglie nella PR
-  successiva al merge.
+  violazione. Una voce che non deroga più niente (di norma, dopo il merge) dà solo un avviso in CI:
+  è innocua, perché legata al blob, e si toglie quando capita.
 - `SchemaEntitaCoerenzaIT` è verde: lo schema prodotto dai changelog corrisponde alle entità
   (colonne, lunghezze delle `varchar`, `NOT NULL`); i tipi li verifica `hbm2ddl.auto: validate` negli
   IT. Gli scostamenti accettati stanno nell'elenco del test, con il motivo (§3.4).

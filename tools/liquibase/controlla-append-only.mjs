@@ -9,7 +9,7 @@
 // Il confronto è col merge-base (diff a tre punti): un changelog aggiunto nel ramo e corretto dopo
 // è ammesso. Protetti anche i CSV di config/liquibase/data/, caricati dal changelog iniziale.
 // Le deroghe stanno in tools/liquibase/eccezioni-append-only.json, con il motivo e il blob git del
-// file in HEAD: valgono solo per quella versione del file, e una voce che non deroga niente è un errore.
+// file in HEAD: valgono solo per quella versione del file, e una voce che non deroga niente dà solo un avviso.
 // Uscita: 0 nessuna violazione, 1 violazioni, 2 errore d'uso o di git. Guida: docs/guida-entita-jdl.md §3.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -81,13 +81,16 @@ function blobInHead(radice, file) {
 
 /**
  * Applica le deroghe: una violazione è derogata solo se una voce ha lo stesso file e il blob del file
- * in HEAD. Le voci che non derogano niente (file non toccato, o blob diverso) sono errori anch'esse.
+ * in HEAD. Una voce su un file toccato ma con blob diverso è una violazione (la deroga era per un'altra
+ * versione); una voce su un file non toccato dal ramo è solo un avviso: di norma è la deroga di una PR
+ * già mergiata, innocua perché legata al blob, e si toglie quando capita.
  */
 export function applicaEccezioni(radice, tutte, eccezioni) {
   const blob = new Map();
   const usate = new Set();
   const violazioni = [];
   const derogate = [];
+  const avvisi = [];
   for (const v of tutte) {
     if (!blob.has(v.file)) blob.set(v.file, blobInHead(radice, v.file));
     const voce = eccezioni.find(e => e.file === v.file && e.blob === blob.get(v.file));
@@ -100,13 +103,14 @@ export function applicaEccezioni(radice, tutte, eccezioni) {
   }
   for (const e of eccezioni) {
     if (usate.has(e)) continue;
-    const attuale = blob.get(e.file) ?? blobInHead(radice, e.file);
-    const motivo = blob.has(e.file)
-      ? `eccezione con blob ${e.blob}, ma in HEAD il file è ${attuale}: la deroga vale solo per la versione indicata`
-      : `eccezione che non deroga nessuna violazione: toglierla da ${FILE_ECCEZIONI}`;
-    violazioni.push({ file: e.file, motivo });
+    if (blob.has(e.file)) {
+      const motivo = `eccezione con blob ${e.blob}, ma in HEAD il file è ${blob.get(e.file)}: la deroga vale solo per la versione indicata`;
+      violazioni.push({ file: e.file, motivo });
+    } else {
+      avvisi.push({ file: e.file, motivo: `eccezione che non deroga nessuna violazione: si può togliere da ${FILE_ECCEZIONI}` });
+    }
   }
-  return { violazioni, derogate };
+  return { violazioni, derogate, avvisi };
 }
 
 /** File protetti modificati, cancellati, rinominati o cambiati di tipo fra il merge-base e HEAD. */
@@ -172,7 +176,8 @@ export function main(argv, cartella = process.cwd()) {
   }
   if (argv.length !== 2 || argv[0] !== '--base' || !argv[1]) throw new ErroreControllo(`indicare il ref di confronto\n${USO}`);
   const base = argv[1];
-  const { violazioni, derogate } = controlla(cartella, base);
+  const { violazioni, derogate, avvisi } = controlla(cartella, base);
+  for (const a of avvisi) console.log(`::warning::${a.file}: ${a.motivo}`);
   for (const d of derogate) console.log(`${d.file}: ${d.motivo} (eccezione: ${d.eccezione})`);
   if (violazioni.length === 0) {
     console.log(`Changelog Liquibase append-only rispetto a ${base}: nessuna violazione`);

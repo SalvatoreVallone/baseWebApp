@@ -167,12 +167,12 @@ describe('violazioni: uscita 1 con file e motivo', () => {
     assert.match(r.err, /eccezione con blob 0{40}/);
   });
 
-  test('voce che non deroga niente: violazione', () => {
+  test('voce che non deroga niente: solo avviso, uscita 0', () => {
     deroga([{ file: CSV, blob: blob(CSV, 'main'), motivo: 'prova' }]);
     commit('deroga inutile');
     const r = controlla();
-    assert.equal(r.codice, 1);
-    assert.match(r.err, new RegExp(`${CSV}: eccezione che non deroga nessuna violazione`));
+    assert.equal(r.codice, 0);
+    assert.match(r.out, new RegExp(`::warning::${CSV}: eccezione che non deroga nessuna violazione`));
   });
 });
 

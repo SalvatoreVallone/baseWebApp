@@ -193,9 +193,10 @@ vede nella PR. *Modifica dopo la revisione (2026-12-20):* la deroga è legata al
 `{ "eccezioni": [{ "file": "<percorso>", "blob": "<hash>", "motivo": "<perché>" }] }`, con `blob`
 uguale a `git rev-parse HEAD:<percorso>` (o `"cancellato"` se in HEAD il file non c'è più, per
 cancellazione o rinomina). Una violazione è derogata solo se il blob coincide: una modifica
-successiva dello stesso file torna a essere una violazione. Una voce che non deroga nessuna
-violazione (blob diverso, o file non toccato dal ramo) fa uscire con 1: dopo il merge la voce si
-toglie nella PR successiva. Voce senza `motivo` o con `blob` malformato: uscita 2. In `ci.yml`:
+successiva dello stesso file torna a essere una violazione. Una voce con blob diverso su un file
+toccato dal ramo è una violazione (uscita 1); una voce su un file non toccato dal ramo (di norma
+dopo il merge) dà solo un avviso (`::warning::`), come deciso dall'utente dopo la revisione
+(2026-12-20). Voce senza `motivo` o con `blob` malformato: uscita 2. In `ci.yml`:
 
 - è un passo del job *Backend*, già richiesto dal ruleset, con `actions/checkout` a
   `fetch-depth: 0` e `actions/setup-node` (Node 24);
