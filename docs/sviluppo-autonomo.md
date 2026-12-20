@@ -65,6 +65,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B4f — `/management/info` pubblico | oggi mostra a chiunque commit, branch e profili attivi: ridurre i dati o limitarlo agli admin, valutando la versione mostrata nella navbar | ✅ | `claude/dreamy-hamilton-a5adm7` | #34 (mergiata) |
 | B4e — Difetti minori del frontend generato | errori in console e versione "vunknown" trovati nella prova di B4 | ✅ | `claude/dreamy-hamilton-a5adm7` | #32 (mergiata) |
 | B5 — Archetype/create-app | `create-app` crea un consumer rinominato da un ref della base, `update-from-base` lo aggiorna con un merge a 3 vie; starter AI/ML `0.1.0` dipendenza della base; job dello starter in `starter-ci.yml` | ✅ | `claude/B7-autorizzazioni-crud` | #43 (mergiata) |
+| B8 — Modifiche allo schema delle entità | `incrementalChangelog` nella base e nei consumer, procedura per i cambi di schema (`guida-entita-jdl.md` §3), controllo append-only dei changelog nel job *Backend*, IT di coerenza schema/entità e `hbm2ddl validate` nei test | 🔜 in review | `claude/B8-modifiche-schema-entita` | — |
 
 ### 2.1 Prossimi passi, in ordine
 
@@ -135,6 +136,16 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    [`create-app.md`](create-app.md). Dopo il merge: valutare il job *Create-app (consumer di prova)*
    fra i check richiesti di `main` e agganciare ristoWebApp con la procedura di `create-app.md` §6
    (azioni dell'utente).
+11. **B8 — Modifiche allo schema delle entità** (spec `specs/B8-modifiche-schema-entita/`, D1–D6
+   approvate il 2026-12-20): cambiare un campo di un'entità in produzione (lunghezza, tipo, nome,
+   obbligatorietà) e rigenerare riscriveva il changelog originale, e in `prod` l'app non partiva.
+   Ora il `.yo-rc.json` ha `incrementalChangelog: true`, `guida-entita-jdl.md` §3 dà la procedura
+   per ogni caso (provata su PostgreSQL con dati), `tools/liquibase/controlla-append-only.mjs` ferma
+   la CI se un changelog già in `main` cambia, e `SchemaEntitaCoerenzaIT` con `hbm2ddl validate`
+   fallisce se manca un changelog. Arrivano ai consumer con `create-app` e `update-from-base`; la
+   prima rigenerazione dopo l'aggiornamento cambia solo i `.jhipster/*.json` (`create-app.md` §5).
+   ristoWebApp non è in produzione: nessun recupero. Possibile fix successivo, se l'utente lo vuole:
+   `jhi_user.email` a `varchar(254)` (D5 b).
 
 ### 2.2 Decisioni aperte (spettano all'utente)
 
@@ -333,6 +344,7 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-20 | B8 | `claude/B8-modifiche-schema-entita` | in review | Spec `specs/B8-modifiche-schema-entita/` approvata con D1–D6 come raccomandato (prove dell'analista su un consumer reale: P0, A0–A6, B1–B2, T1–T2). `.yo-rc.json` con `incrementalChangelog: true`; `tools/liquibase/controlla-append-only.mjs` (diff a tre punti col merge-base, uscite 0/1/2, deroghe in `eccezioni-append-only.json`, vuoto) con test `node --test`, eseguito nel job *Backend* con `fetch-depth: 0` contro la base della PR o `github.event.before`; `SchemaEntitaCoerenzaIT` (colonne, lunghezze delle `varchar`, `NOT NULL`; `jhi_user.email` scostamento dichiarato, D5) e `hbm2ddl.auto: validate` in `testdev`/`testprod`, suite della base verde. Guida §3 riscritta. Prova end-to-end su un consumer creato dal ramo, PostgreSQL in `prod` con 30 righe: i casi di R2 in sequenza secondo la guida, avvio `prod` riuscito dopo ognuno, nessun dato perso se non per scelta scritta; IT rosso senza changelog (`prodotto.nome: varchar(10) nel DB, length = 30 nell'entità`) e `Schema validation: wrong column type` con `Integer` → `Long`. |
 | 2026-12-19 | B5 | `claude/B7-autorizzazioni-crud` | ✅ mergiata | PR #43 mergiata dall'utente (squash). Dopo il merge: correzione di 2 alert CodeQL (js/file-system-race) negli script di create-app, in una PR a parte. |
 | 2026-12-19 | B5 | `claude/B7-autorizzazioni-crud` | in review | Spec `specs/B5-create-app/` approvata con D1–D10 come raccomandato (D5: il job "Starter AI/ML (test)" mantiene il nome e parte a ogni PR, perché è un check richiesto). `tools/create-app/` con `create-app.mjs`, `update-from-base.mjs`, `regole.json`, test `node --test` e `verifica-consumer.sh`; job leggero in `ci.yml` e workflow `create-app.yml`; job dello starter in `starter-ci.yml`; starter `0.1.0` nel pom della base. Scostamenti dalla spec: create-app riformatta i file rinominati con il Prettier della base (serve `npm ci` nella base), `docs/create-app.md` resta solo nella base, `node --test tools/create-app/*.test.mjs` al posto della cartella (Node 24 non accetta una cartella). Verifica sul consumer di prova `shopOnlineApp` in sessione cloud con Docker: vedi `specs/B5-create-app/tasks.md`, T12. |
 | 2026-12-19 | B7 | `claude/B7-autorizzazioni-crud` | ✅ mergiata | PR #42 mergiata dall'utente (squash). Prossimo step: B5. |
