@@ -144,8 +144,10 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    la CI se un changelog già in `main` cambia, e `SchemaEntitaCoerenzaIT` con `hbm2ddl validate`
    fallisce se manca un changelog. Arrivano ai consumer con `create-app` e `update-from-base`; la
    prima rigenerazione dopo l'aggiornamento cambia solo i `.jhipster/*.json` (`create-app.md` §5).
-   ristoWebApp non è in produzione: nessun recupero. Possibile fix successivo, se l'utente lo vuole:
-   `jhi_user.email` a `varchar(254)` (D5 b).
+   ristoWebApp non è in produzione: nessun recupero. Fix successivo (D5 b, fatto il 2026-12-20):
+   `jhi_user.email` a `varchar(254)` con `20261220231023_updated_entity_User_email.xml`, come
+   `length` e `@Size` di `User`; prima un'email valida di 192–254 caratteri passava la validazione e
+   la registrazione rispondeva 500. `SchemaEntitaCoerenzaIT` non ha più scostamenti dichiarati.
 
 ### 2.2 Decisioni aperte (spettano all'utente)
 
@@ -344,6 +346,7 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-20 | B8 (fix `jhi_user.email`) | `claude/B8-modifiche-schema-entita` | in review | Fix piccolo del `coder` (D5 b): `jhi_user.email` da `varchar(191)` (changelog iniziale di JHipster) a `varchar(254)` come `length`/`@Size` di `User`, con `20261220231023_updated_entity_User_email.xml` (`modifyDataType`, author `baseWebApp`) incluso prima della needle incrementale di `master.xml` (`guida-entita-jdl.md` §3.3); l'indice `ux_user_email` resta. Tolto lo scostamento da `SchemaEntitaCoerenzaIT`; nuovo `AccountResourceIT.testRegisterValidWithLongestEmail` (email di 254 caratteri, senza `@Transactional`): 500 senza il changelog, 201 con. Provato anche su un DB PostgreSQL creato dal jar di `main`, poi avviato col jar del fix. |
 | 2026-12-20 | B8 | `claude/B8-modifiche-schema-entita` | ✅ #46 (mergiata) | Spec `specs/B8-modifiche-schema-entita/` approvata con D1–D6 come raccomandato (prove dell'analista su un consumer reale: P0, A0–A6, B1–B2, T1–T2). `.yo-rc.json` con `incrementalChangelog: true`; `tools/liquibase/controlla-append-only.mjs` (diff a tre punti col merge-base, uscite 0/1/2, deroghe in `eccezioni-append-only.json`, vuoto) con test `node --test`, eseguito nel job *Backend* con `fetch-depth: 0` contro la base della PR o `github.event.before`; `SchemaEntitaCoerenzaIT` (colonne, lunghezze delle `varchar`, `NOT NULL`; `jhi_user.email` scostamento dichiarato, D5) e `hbm2ddl.auto: validate` in `testdev`/`testprod`, suite della base verde. Guida §3 riscritta. Prova end-to-end su un consumer creato dal ramo, PostgreSQL in `prod` con 30 righe: i casi di R2 in sequenza secondo la guida, avvio `prod` riuscito dopo ognuno, nessun dato perso se non per scelta scritta; IT rosso senza changelog (`prodotto.nome: varchar(10) nel DB, length = 30 nell'entità`) e `Schema validation: wrong column type` con `Integer` → `Long`. |
 | 2026-12-19 | B5 | `claude/B7-autorizzazioni-crud` | ✅ mergiata | PR #43 mergiata dall'utente (squash). Dopo il merge: correzione di 2 alert CodeQL (js/file-system-race) negli script di create-app, in una PR a parte. |
 | 2026-12-19 | B5 | `claude/B7-autorizzazioni-crud` | in review | Spec `specs/B5-create-app/` approvata con D1–D10 come raccomandato (D5: il job "Starter AI/ML (test)" mantiene il nome e parte a ogni PR, perché è un check richiesto). `tools/create-app/` con `create-app.mjs`, `update-from-base.mjs`, `regole.json`, test `node --test` e `verifica-consumer.sh`; job leggero in `ci.yml` e workflow `create-app.yml`; job dello starter in `starter-ci.yml`; starter `0.1.0` nel pom della base. Scostamenti dalla spec: create-app riformatta i file rinominati con il Prettier della base (serve `npm ci` nella base), `docs/create-app.md` resta solo nella base, `node --test tools/create-app/*.test.mjs` al posto della cartella (Node 24 non accetta una cartella). Verifica sul consumer di prova `shopOnlineApp` in sessione cloud con Docker: vedi `specs/B5-create-app/tasks.md`, T12. |
