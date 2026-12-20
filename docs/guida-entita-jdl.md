@@ -85,6 +85,11 @@ pagine Angular e i test. Le annotazioni del JDL (`@EntityAuthority`, §2) finisc
 > checksum cambia e in `prod` l'app non parte. Ogni modifica allo schema è un changelog **nuovo**.
 > Lo controllano lo script `tools/liquibase/controlla-append-only.mjs` (job *Backend* della CI, §5)
 > e, per lo schema che ne risulta, `SchemaEntitaCoerenzaIT`.
+>
+> Vale anche per i CSV di `config/liquibase/data/` (`authority.csv`, `user.csv`,
+> `user_authority.csv`): li carica con `loadData` il changelog iniziale, quindi entrano nel suo
+> checksum. Un ruolo o un utente nuovo va in un changelog nuovo (`insert` o `loadData` di un CSV
+> nuovo), non nei CSV esistenti.
 
 ### 3.1 Changelog incrementali (`incrementalChangelog`)
 
@@ -190,26 +195,28 @@ Per *fermarsi* si tiene solo il secondo changeset.
 Se PostgreSQL non sa convertire i valori (es. `String` → `Integer` con testi non numerici) l'avvio si
 ferma: serve un changeset `sql` con la conversione voluta (`ALTER TABLE … TYPE … USING …`).
 
-**Rinominare** (`descrizione` → `note`). JHipster scrive in `<timestamp>_updated_entity_Prodotto.xml`
+**Rinominare** (`descrizione` → `note`). JHipster scrive in `20261220090300_updated_entity_Prodotto.xml`
 un `addColumn note` e un `dropColumn descrizione`: avviato così, i valori di `descrizione` sono persi.
-Prima del merge si sostituiscono i due changeset con:
+Prima del merge si sostituiscono i due changeset, nello stesso file, con:
 
 ```xml
     <!-- Prodotto.descrizione rinominato in note (entities.jdl): renameColumn, non drop + add -->
-    <changeSet id="20261220075342-1-rename-columns" author="baseWebApp">
+    <changeSet id="20261220090300-1-rename-columns" author="baseWebApp">
         <renameColumn tableName="prodotto" oldColumnName="descrizione" newColumnName="note" columnDataType="varchar(255)"/>
     </changeSet>
 ```
 
-Il `…_migrate_…` generato (dati finti nel contesto `faker`) resta com'è.
+Il changeset è **sostituito**: il contenuto è nostro, quindi segue §3.3 anche se sta nel file di
+JHipster (`author` è il `baseName`, `id` è `<timestamp del file>-<n>-<cosa>`). Il `…_migrate_…`
+generato (dati finti nel contesto `faker`) resta com'è.
 
 **Aggiungere un campo obbligatorio** (`categoria String required maxlength(40)`). Su una tabella con
 righe l'`addNotNullConstraint` generato fallisce (`column "categoria" … contains null values`) e il
 DB resta a metà: la colonna è aggiunta, il vincolo no. Prima del merge si aggiunge `defaultNullValue`,
-il valore che ricevono le righe esistenti, nel changeset di `…_constraints_Prodotto.xml`:
+il valore che ricevono le righe esistenti, nel changeset di `20261220090400_updated_entity_constraints_Prodotto.xml`:
 
 ```xml
-    <changeSet id="20261220075441-fields-constraints" author="jhipster">
+    <changeSet id="20261220090400-fields-constraints" author="jhipster">
         <addNotNullConstraint tableName="prodotto"
             columnName="categoria"
             columnDataType="varchar(40)"
@@ -217,7 +224,8 @@ il valore che ricevono le righe esistenti, nel changeset di `…_constraints_Pro
     </changeSet>
 ```
 
-Il changeset resta di JHipster (`author="jhipster"`): si corregge soltanto, prima del merge.
+Il changeset è **corretto**, non sostituito: resta di JHipster e tiene `id` e `author="jhipster"`
+originali; cambia solo l'attributo aggiunto, prima del merge.
 
 ### 3.3 Changelog scritti a mano: nome, autore, posizione
 
@@ -225,7 +233,9 @@ Il changeset resta di JHipster (`author="jhipster"`): si corregge soltanto, prim
   timestamp UTC di `date -u +%Y%m%d%H%M%S` e `<cosa>` il campo o la modifica (`nome`, `codice`,
   `prezzo`). Somiglia ai nomi di JHipster ma si distingue.
 - **Autore e id:** `author` è il `baseName` dell'app (`baseWebApp`), mai `jhipster`; `id` è
-  `<timestamp>-<n>`.
+  `<timestamp>-<n>`, con un suffisso descrittivo facoltativo (`-rename-columns`). Valgono anche per
+  un changeset che ne sostituisce uno generato (rinomina, §3.2); uno generato e solo corretto tiene i
+  suoi (`NOT NULL`, §3.2).
 - **Posizione:** in `master.xml`, subito **prima** di
   `<!-- jhipster-needle-liquibase-add-incremental-changelog … -->`, dove JHipster mette i suoi
   changelog incrementali. Liquibase applica i changelog nell'ordine delle `include`, non dei
@@ -324,8 +334,13 @@ Come da [`sviluppo-autonomo.md`](sviluppo-autonomo.md) §4:
 
 - Verifica che i nuovi changelog Liquibase siano **append** e applichino puliti su un DB vuoto:
   `node tools/liquibase/controlla-append-only.mjs --base origin/main` esce con 0 (lo esegue anche il
-  job *Backend* della CI, su ogni PR e push verso `main`). Una deroga va in
-  `tools/liquibase/eccezioni-append-only.json` con il motivo, e si vede nella PR.
+  job *Backend* della CI, su ogni PR e push verso `main`). Una deroga, solo se inevitabile, va in
+  `tools/liquibase/eccezioni-append-only.json` e si vede nella PR:
+  `{ "file": "<percorso>", "blob": "<hash>", "motivo": "<perché>" }`, con `blob` uguale a
+  `git rev-parse HEAD:<percorso>` dopo la modifica (`"cancellato"` per un file cancellato o
+  rinominato). Vale solo per quella versione del file: una modifica successiva torna a essere una
+  violazione. Una voce che non deroga più niente fa fallire il controllo: si toglie nella PR
+  successiva al merge.
 - `SchemaEntitaCoerenzaIT` è verde: lo schema prodotto dai changelog corrisponde alle entità
   (colonne, lunghezze delle `varchar`, `NOT NULL`); i tipi li verifica `hbm2ddl.auto: validate` negli
   IT. Gli scostamenti accettati stanno nell'elenco del test, con il motivo (§3.4).

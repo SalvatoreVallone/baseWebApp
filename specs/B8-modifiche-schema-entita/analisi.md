@@ -81,6 +81,9 @@ H2 non c'entra: i test e il profilo `dev` usano PostgreSQL (Testcontainers e com
   cancella o rinomina un file già presente in `config/liquibase/changelog/` o in
   `config/liquibase/fake-data/`, o se toglie o cambia righe di `config/liquibase/master.xml`. I file
   nuovi e le righe aggiunte a `master.xml`, in qualunque punto, sono ammessi (D3).
+  *Modifica dopo la revisione (2026-12-20):* protetta anche `config/liquibase/data/` (`authority.csv`,
+  `user.csv`, `user_authority.csv`, caricati con `loadData` dal changelog iniziale e quindi nel suo
+  checksum); un `--base` che inizia con `-` è rifiutato con uscita 2.
 - R4 — La CI della base e dei consumer esegue lo script a ogni PR verso `main` e a ogni push su
   `main`, in un job che è già fra i check richiesti (D3).
 - R5 — Un test di integrazione verifica che lo schema prodotto dai changelog corrisponda alle entità
@@ -184,8 +187,15 @@ Lo script è `tools/liquibase/controlla-append-only.mjs` (nome indicativo; non v
 - `git diff <base>...HEAD -- master.xml`: ogni riga tolta (`-`) è un errore.
 
 Il diff a tre punti confronta con il merge-base, quindi i file aggiunti nello stesso ramo e corretti
-dopo (A4, A5) sono ammessi. Le eccezioni, se D3 le prevede, vanno in un file versionato con il
-motivo, così la deroga si vede nella PR. In `ci.yml`:
+dopo (A4, A5) sono ammessi. Le eccezioni vanno in un file versionato con il motivo, così la deroga si
+vede nella PR. *Modifica dopo la revisione (2026-12-20):* la deroga è legata alla versione del file.
+`tools/liquibase/eccezioni-append-only.json` ha la forma
+`{ "eccezioni": [{ "file": "<percorso>", "blob": "<hash>", "motivo": "<perché>" }] }`, con `blob`
+uguale a `git rev-parse HEAD:<percorso>` (o `"cancellato"` se in HEAD il file non c'è più, per
+cancellazione o rinomina). Una violazione è derogata solo se il blob coincide: una modifica
+successiva dello stesso file torna a essere una violazione. Una voce che non deroga nessuna
+violazione (blob diverso, o file non toccato dal ramo) fa uscire con 1: dopo il merge la voce si
+toglie nella PR successiva. Voce senza `motivo` o con `blob` malformato: uscita 2. In `ci.yml`:
 
 - è un passo del job *Backend*, già richiesto dal ruleset, con `actions/checkout` a
   `fetch-depth: 0` e `actions/setup-node` (Node 24);
