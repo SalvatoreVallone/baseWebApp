@@ -144,6 +144,36 @@ class AccountResourceIT {
         userService.deleteUser("test-register-valid");
     }
 
+    /**
+     * Email valida di 254 caratteri, il massimo di {@code @Size} e {@code length} in {@code User}: la
+     * colonna {@code jhi_user.email} era {@code varchar(191)} e la registrazione rispondeva 500. Senza
+     * {@code @Transactional} il commit avviene dentro la richiesta, come in produzione.
+     */
+    @Test
+    void testRegisterValidWithLongestEmail() throws Exception {
+        String email = "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(63) + "." + "d".repeat(61);
+        assertThat(email).hasSize(254);
+        ManagedUserVM validUser = new ManagedUserVM();
+        validUser.setLogin("test-register-long-email");
+        validUser.setPassword("password");
+        validUser.setFirstName("Alice");
+        validUser.setLastName("Test");
+        validUser.setEmail(email);
+        validUser.setImageUrl("http://placehold.it/50x50");
+        validUser.setLangKey(Constants.DEFAULT_LANGUAGE);
+        validUser.setAuthorities(Set.of(AuthoritiesConstants.USER));
+
+        try {
+            restAccountMockMvc
+                .perform(post("/api/register").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(validUser)))
+                .andExpect(status().isCreated());
+
+            assertThat(userRepository.findOneByLogin("test-register-long-email")).map(User::getEmail).contains(email);
+        } finally {
+            userService.deleteUser("test-register-long-email");
+        }
+    }
+
     @Test
     @Transactional
     void testRegisterInvalidLogin() throws Exception {
