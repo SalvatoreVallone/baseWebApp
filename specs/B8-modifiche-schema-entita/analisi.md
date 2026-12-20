@@ -1,6 +1,6 @@
 # B8 — Modifiche allo schema delle entità
 
-**Stato:** bozza · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-20
+**Stato:** approvata · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-20
 
 ## Contesto e obiettivo
 
@@ -245,7 +245,10 @@ italiano, come quelli di `create-app`. Nessun task per `etichette`.
 - **Rischio — `lastLiquibaseTimestamp`** in `.yo-rc.json` cambia a ogni changelog incrementale: è un
   conflitto in più in `update-from-base`, e si tiene quello del consumer (AC8).
 
-## Decisioni aperte (spettano all'utente)
+## Decisioni (approvate dall'utente il 2026-12-20)
+
+L'utente ha approvato tutte le raccomandazioni: D1 a), D2 a), D3 a) con file di eccezioni
+versionato e vuoto, D4 a), D5 a), D6 come raccomandato.
 
 - **D1 — Tecnica di generazione.**
   - *a)* `incrementalChangelog: true`. Changelog e CSV originali mai riscritti (A0–A6); JHipster
@@ -296,8 +299,6 @@ italiano, come quelli di `create-app`. Nessun task per `etichette`.
 
 ## Domande aperte
 
-- [ ] D1–D6 (sopra).
-- [ ] ristoWebApp ha già un DB di produzione con entità cambiate dopo la prima generazione, con il
-  changelog originale riscritto? Se sì, prima dell'aggancio serve un recupero dedicato
-  (`changelogSync` o ripristino del changelog originale più un changelog di modifica): è una spec
-  del consumer, non di B8.
+- [x] D1–D6: approvate le raccomandazioni (sopra).
+- [x] ristoWebApp non è ancora in produzione (risposta dell'utente, 2026-12-20): nessun recupero
+  dedicato; riceve `incrementalChangelog`, script e IT all'aggancio.

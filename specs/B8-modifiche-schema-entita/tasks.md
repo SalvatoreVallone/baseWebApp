@@ -2,8 +2,7 @@
 
 Legenda stato: `[ ]` da fare · `[~]` in corso · `[x]` fatto · `[!]` bloccato (motivo nella nota)
 
-Spec in **bozza**: i task valgono per le raccomandazioni di D1–D6 e vanno rivisti dopo le decisioni
-dell'utente. Nessun task per `etichette`: non ci sono testi visibili.
+Spec **approvata** il 2026-12-20 con le raccomandazioni di D1–D6. Nessun task per `etichette`: non ci sono testi visibili.
 
 | Id | Task | Proprietario | AC | Dipende da | Stato | Nota |
 |----|------|--------------|----|------------|-------|------|
