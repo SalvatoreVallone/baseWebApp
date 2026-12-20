@@ -231,6 +231,8 @@ describe('creazione', () => {
     assert.match(leggi(consumer, 'src/main/resources/config/application-dev.yml'), /localhost:5432\/shopOnlineApp/);
     const yo = JSON.parse(leggi(consumer, '.yo-rc.json'))['generator-jhipster'];
     assert.deepEqual([yo.baseName, yo.packageName], ['shopOnlineApp', 'it.example.shop']);
+    // B8: changelog incrementali, quelli già applicati non si riscrivono.
+    assert.equal(yo.incrementalChangelog, true);
     assert.equal(script('create-app.mjs', '--verifica-residui', consumer).codice, 0);
   });
 
