@@ -15,6 +15,8 @@ const LIQUIBASE = 'src/main/resources/config/liquibase';
 const CHANGELOG = `${LIQUIBASE}/changelog/20261220074728_added_entity_Prodotto.xml`;
 const CSV = `${LIQUIBASE}/fake-data/prodotto.csv`;
 const MASTER = `${LIQUIBASE}/master.xml`;
+const DATI = `${LIQUIBASE}/data/authority.csv`;
+const ECCEZIONI = 'tools/liquibase/eccezioni-append-only.json';
 const MASTER_INIZIALE = `<?xml version="1.0" encoding="utf-8"?>
 <databaseChangeLog>
     <include file="config/liquibase/changelog/00000000000000_initial_schema.xml" relativeToChangelogFile="false"/>
@@ -43,6 +45,15 @@ function leggi(percorso) {
   return readFileSync(join(repo, percorso), 'utf8');
 }
 
+/** Blob del file nell'indice (dopo `git add`) o in un ref. */
+function blob(percorso, ref = '') {
+  return git('rev-parse', `${ref}:${percorso}`);
+}
+
+function deroga(eccezioni) {
+  scrivi(ECCEZIONI, JSON.stringify({ eccezioni }));
+}
+
 function commit(messaggio) {
   git('add', '-A');
   git('commit', '-q', '-m', messaggio);
@@ -60,6 +71,7 @@ beforeEach(() => {
   scrivi(CHANGELOG, '<databaseChangeLog>\n    <column name="nome" type="varchar(10)"/>\n</databaseChangeLog>\n');
   scrivi(CSV, 'id;nome\n1;uno\n');
   scrivi(MASTER, MASTER_INIZIALE);
+  scrivi(DATI, 'name\nROLE_ADMIN\nROLE_USER\n');
   scrivi('tools/liquibase/eccezioni-append-only.json', '{ "eccezioni": [] }\n');
   commit('main');
   git('switch', '-q', '-c', 'ramo');
@@ -121,13 +133,65 @@ describe('violazioni: uscita 1 con file e motivo', () => {
     assert.match(r.err, /master\.xml: riga tolta o cambiata: .*added_entity_Prodotto\.xml" relativeToChangelogFile="false"\/>/);
   });
 
-  test('deroga versionata: il file è ammesso e la deroga si stampa', () => {
+  test('CSV di config/liquibase/data modificato', () => {
+    scrivi(DATI, 'name\nROLE_ADMIN\nROLE_USER\nROLE_NUOVO\n');
+    commit('ruolo nel CSV');
+    const r = controlla();
+    assert.equal(r.codice, 1);
+    assert.match(r.err, new RegExp(`${DATI}: modificato`));
+  });
+
+  test('deroga già in main, nuova modifica: violazione', () => {
     scrivi(CHANGELOG, leggi(CHANGELOG).replace('varchar(10)', 'varchar(30)'));
-    scrivi('tools/liquibase/eccezioni-append-only.json', JSON.stringify({ eccezioni: [{ file: CHANGELOG, motivo: 'prova' }] }));
+    git('add', '-A');
+    deroga([{ file: CHANGELOG, blob: blob(CHANGELOG), motivo: 'prova' }]);
+    commit('riscrive con deroga');
+    git('switch', '-q', 'main');
+    git('merge', '-q', '--ff-only', 'ramo');
+    git('switch', '-q', '-c', 'ramo2');
+    scrivi(CHANGELOG, leggi(CHANGELOG).replace('varchar(30)', 'varchar(40)'));
+    commit('riscrive ancora');
+    const r = controlla();
+    assert.equal(r.codice, 1, r.out);
+    assert.match(r.err, new RegExp(`${CHANGELOG}: modificato\n`));
+    assert.match(r.err, new RegExp(`${CHANGELOG}: eccezione con blob [0-9a-f]+, ma in HEAD il file è [0-9a-f]+`));
+  });
+
+  test('voce con blob sbagliato: violazione', () => {
+    scrivi(CHANGELOG, leggi(CHANGELOG).replace('varchar(10)', 'varchar(30)'));
+    deroga([{ file: CHANGELOG, blob: '0'.repeat(40), motivo: 'prova' }]);
+    commit('deroga col blob sbagliato');
+    const r = controlla();
+    assert.equal(r.codice, 1);
+    assert.match(r.err, new RegExp(`${CHANGELOG}: modificato\n`));
+    assert.match(r.err, /eccezione con blob 0{40}/);
+  });
+
+  test('voce che non deroga niente: violazione', () => {
+    deroga([{ file: CSV, blob: blob(CSV, 'main'), motivo: 'prova' }]);
+    commit('deroga inutile');
+    const r = controlla();
+    assert.equal(r.codice, 1);
+    assert.match(r.err, new RegExp(`${CSV}: eccezione che non deroga nessuna violazione`));
+  });
+});
+
+describe('deroghe valide: uscita 0', () => {
+  test('file modificato con la deroga del suo blob in HEAD', () => {
+    scrivi(CHANGELOG, leggi(CHANGELOG).replace('varchar(10)', 'varchar(30)'));
+    git('add', '-A');
+    deroga([{ file: CHANGELOG, blob: blob(CHANGELOG), motivo: 'prova' }]);
     commit('riscrive con deroga');
     const r = controlla();
     assert.equal(r.codice, 0, r.err);
     assert.match(r.out, new RegExp(`${CHANGELOG}: modificato \\(eccezione: prova\\)`));
+  });
+
+  test('file cancellato con la deroga "cancellato"', () => {
+    rmSync(join(repo, CSV));
+    deroga([{ file: CSV, blob: 'cancellato', motivo: 'prova' }]);
+    commit('cancella con deroga');
+    assert.equal(controlla().codice, 0);
   });
 });
 
@@ -180,6 +244,20 @@ describe('errori: uscita 2', () => {
     const r = controlla();
     assert.equal(r.codice, 2);
     assert.match(r.err, /motivo/);
+  });
+
+  test('eccezione senza blob', () => {
+    deroga([{ file: CHANGELOG, motivo: 'prova' }]);
+    commit('deroga senza blob');
+    const r = controlla();
+    assert.equal(r.codice, 2);
+    assert.match(r.err, /"blob" è l'hash del file in HEAD/);
+  });
+
+  test('ref che inizia con "-"', () => {
+    const r = controlla('--output=/tmp/x');
+    assert.equal(r.codice, 2);
+    assert.match(r.err, /un ref non può iniziare con "-"/);
   });
 
   test('argomenti mancanti', () => {

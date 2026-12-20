@@ -7,7 +7,9 @@
 //   node tools/liquibase/controlla-append-only.mjs --base <ref>
 //
 // Il confronto è col merge-base (diff a tre punti): un changelog aggiunto nel ramo e corretto dopo
-// è ammesso. Le deroghe stanno in tools/liquibase/eccezioni-append-only.json, con il motivo.
+// è ammesso. Protetti anche i CSV di config/liquibase/data/, caricati dal changelog iniziale.
+// Le deroghe stanno in tools/liquibase/eccezioni-append-only.json, con il motivo e il blob git del
+// file in HEAD: valgono solo per quella versione del file, e una voce che non deroga niente è un errore.
 // Uscita: 0 nessuna violazione, 1 violazioni, 2 errore d'uso o di git. Guida: docs/guida-entita-jdl.md §3.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -15,11 +17,13 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const LIQUIBASE = 'src/main/resources/config/liquibase';
-export const CARTELLE_PROTETTE = [`${LIQUIBASE}/changelog/`, `${LIQUIBASE}/fake-data/`];
+export const CARTELLE_PROTETTE = [`${LIQUIBASE}/changelog/`, `${LIQUIBASE}/fake-data/`, `${LIQUIBASE}/data/`];
 export const MASTER = `${LIQUIBASE}/master.xml`;
 export const FILE_ECCEZIONI = 'tools/liquibase/eccezioni-append-only.json';
 
 const MOTIVI = { M: 'modificato', D: 'cancellato', R: 'rinominato', T: 'cambiato di tipo' };
+/** Valore di `blob` per un file che in HEAD non c'è più (cancellato o rinominato). */
+export const BLOB_CANCELLATO = 'cancellato';
 
 /** Errore con codice d'uscita 2, stampato senza stack. */
 export class ErroreControllo extends Error {
@@ -41,10 +45,14 @@ function gitOk(cartella, ...args) {
   return r.out;
 }
 
-/** Deroghe versionate: `{ "eccezioni": [{ "file": "<percorso>", "motivo": "<perché>" }] }`. */
+/**
+ * Deroghe versionate:
+ * `{ "eccezioni": [{ "file": "<percorso>", "blob": "<git rev-parse HEAD:<percorso>>", "motivo": "<perché>" }] }`.
+ * `blob` è l'hash del file nella versione derogata, o `"cancellato"` se in HEAD il file non c'è più.
+ */
 export function leggiEccezioni(radice) {
   const percorso = join(radice, FILE_ECCEZIONI);
-  if (!existsSync(percorso)) return new Map();
+  if (!existsSync(percorso)) return [];
   let dati;
   try {
     dati = JSON.parse(readFileSync(percorso, 'utf8'));
@@ -52,14 +60,53 @@ export function leggiEccezioni(radice) {
     throw new ErroreControllo(`${FILE_ECCEZIONI}: JSON non valido (${e.message})`);
   }
   if (!Array.isArray(dati?.eccezioni)) throw new ErroreControllo(`${FILE_ECCEZIONI}: manca l'elenco "eccezioni"`);
-  const eccezioni = new Map();
-  for (const e of dati.eccezioni) {
+  return dati.eccezioni.map(e => {
     if (typeof e?.file !== 'string' || typeof e?.motivo !== 'string' || !e.motivo.trim()) {
       throw new ErroreControllo(`${FILE_ECCEZIONI}: ogni eccezione ha "file" e un "motivo" non vuoto`);
     }
-    eccezioni.set(e.file, e.motivo.trim());
+    if (typeof e.blob !== 'string' || !(e.blob === BLOB_CANCELLATO || /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(e.blob))) {
+      throw new ErroreControllo(
+        `${FILE_ECCEZIONI}: "${e.file}": "blob" è l'hash del file in HEAD (git rev-parse HEAD:${e.file}) o "${BLOB_CANCELLATO}"`,
+      );
+    }
+    return { file: e.file, blob: e.blob, motivo: e.motivo.trim() };
+  });
+}
+
+/** Blob del file in HEAD, o `"cancellato"` se non c'è. */
+function blobInHead(radice, file) {
+  const r = git(radice, 'rev-parse', '--verify', '--quiet', `HEAD:${file}`);
+  return r.codice === 0 ? r.out.trim() : BLOB_CANCELLATO;
+}
+
+/**
+ * Applica le deroghe: una violazione è derogata solo se una voce ha lo stesso file e il blob del file
+ * in HEAD. Le voci che non derogano niente (file non toccato, o blob diverso) sono errori anch'esse.
+ */
+export function applicaEccezioni(radice, tutte, eccezioni) {
+  const blob = new Map();
+  const usate = new Set();
+  const violazioni = [];
+  const derogate = [];
+  for (const v of tutte) {
+    if (!blob.has(v.file)) blob.set(v.file, blobInHead(radice, v.file));
+    const voce = eccezioni.find(e => e.file === v.file && e.blob === blob.get(v.file));
+    if (voce) {
+      usate.add(voce);
+      derogate.push({ ...v, eccezione: voce.motivo });
+    } else {
+      violazioni.push(v);
+    }
   }
-  return eccezioni;
+  for (const e of eccezioni) {
+    if (usate.has(e)) continue;
+    const attuale = blob.get(e.file) ?? blobInHead(radice, e.file);
+    const motivo = blob.has(e.file)
+      ? `eccezione con blob ${e.blob}, ma in HEAD il file è ${attuale}: la deroga vale solo per la versione indicata`
+      : `eccezione che non deroga nessuna violazione: toglierla da ${FILE_ECCEZIONI}`;
+    violazioni.push({ file: e.file, motivo });
+  }
+  return { violazioni, derogate };
 }
 
 /** File protetti modificati, cancellati, rinominati o cambiati di tipo fra il merge-base e HEAD. */
@@ -95,6 +142,8 @@ function righeMasterTolte(radice, base) {
 
 /** Esegue il controllo nella cartella del repository; ritorna violazioni e deroghe applicate. */
 export function controlla(cartella, base) {
+  // Un ref che inizia con "-" verrebbe letto da git come opzione.
+  if (base.startsWith('-')) throw new ErroreControllo(`--base "${base}": un ref non può iniziare con "-"`);
   const radiceGit = git(cartella, 'rev-parse', '--show-toplevel');
   if (radiceGit.codice !== 0) throw new ErroreControllo(`"${cartella}" non è un repository git`);
   const radice = radiceGit.out.trim();
@@ -104,12 +153,8 @@ export function controlla(cartella, base) {
   if (git(radice, 'merge-base', base, 'HEAD').codice !== 0) {
     throw new ErroreControllo(`--base "${base}": nessun antenato comune con HEAD (storia troncata? serve fetch-depth: 0)`);
   }
-  const eccezioni = leggiEccezioni(radice);
   const tutte = [...fileToccati(radice, base), ...righeMasterTolte(radice, base)];
-  return {
-    violazioni: tutte.filter(v => !eccezioni.has(v.file)),
-    derogate: tutte.filter(v => eccezioni.has(v.file)).map(v => ({ ...v, eccezione: eccezioni.get(v.file) })),
-  };
+  return applicaEccezioni(radice, tutte, leggiEccezioni(radice));
 }
 
 // ---------------------------------------------------------------------------------------------
