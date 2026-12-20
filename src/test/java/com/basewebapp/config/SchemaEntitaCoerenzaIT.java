@@ -51,10 +51,7 @@ class SchemaEntitaCoerenzaIT {
      * Scostamenti accettati: messaggio esatto dello scostamento → motivo. Uno scostamento dichiarato
      * che non si presenta più fa fallire il test, così l'elenco non invecchia.
      */
-    private static final Map<String, String> SCOSTAMENTI_NOTI = Map.of(
-        "jhi_user.email: varchar(191) nel DB, length = 254 nell'entità",
-        "Eredità di JHipster (changelog iniziale pensato per gli indici MySQL): lo schema resta quello del generatore (B8, D5)"
-    );
+    private static final Map<String, String> SCOSTAMENTI_NOTI = Map.of();
 
     private static final String QUERY_COLONNA =
         "select data_type, character_maximum_length, is_nullable from information_schema.columns" +
