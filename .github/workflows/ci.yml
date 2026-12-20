@@ -26,6 +26,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Storia completa: il controllo append-only confronta il ramo con il merge-base.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Changelog Liquibase append-only
+        # B8 — vedi docs/guida-entita-jdl.md §3. I changelog già in main non si modificano: confronto
+        # con la base della PR o con il commit prima del push. Saltato su workflow_dispatch e sul
+        # primo push di un ramo (before tutto zeri), dove non c'è un ref di confronto.
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000')
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: |
+          node --test tools/liquibase/*.test.mjs
+          node tools/liquibase/controlla-append-only.mjs --base "$BASE_REF"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
