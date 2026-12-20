@@ -104,8 +104,9 @@ obbligatorietà di un campo esistente, e una rinomina la vede come un campo tolt
 questi casi si completano a mano (§3.2).
 
 Per un'entità generata prima dell'opzione, la prima rigenerazione scrive
-`"incrementalChangelog": false` nel suo `.jhipster/<Entità>.json`, cambia solo quel file e il
-`.yo-rc.json` e lascia intatti changelog e CSV: va committato così.
+`"incrementalChangelog": false` nel suo `.jhipster/<Entità>.json` (così JHipster conserva la forma
+dei changelog esistenti), cambia solo quel file e lascia intatti changelog e CSV: va committato così
+(`create-app.md` §5 della base).
 
 > **Vietato `--recreate-initial-changelog` su un DB esistente.** Riscrive il changelog originale di
 > ogni entità con lo schema corrente, e il suo CSV: è lo stesso guasto di un changelog modificato
