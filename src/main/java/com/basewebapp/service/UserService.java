@@ -4,6 +4,7 @@ import com.basewebapp.config.Constants;
 import com.basewebapp.domain.Authority;
 import com.basewebapp.domain.User;
 import com.basewebapp.repository.AuthorityRepository;
+import com.basewebapp.repository.UserAccessRepository;
 import com.basewebapp.repository.UserRepository;
 import com.basewebapp.security.AuthoritiesConstants;
 import com.basewebapp.security.SecurityUtils;
@@ -42,6 +43,8 @@ public class UserService {
 
     private final CacheManager cacheManager;
 
+    private final UserAccessRepository userAccessRepository;
+
     private final UserAccessService userAccessService;
 
     public UserService(
@@ -49,12 +52,14 @@ public class UserService {
         PasswordEncoder passwordEncoder,
         AuthorityRepository authorityRepository,
         CacheManager cacheManager,
+        UserAccessRepository userAccessRepository,
         UserAccessService userAccessService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authorityRepository = authorityRepository;
         this.cacheManager = cacheManager;
+        this.userAccessRepository = userAccessRepository;
         this.userAccessService = userAccessService;
     }
 
@@ -188,8 +193,13 @@ public class UserService {
      *
      * @param userDTO user to update.
      * @return updated user.
+     * @throws LastAdminException if the update would leave no active administrator.
      */
     public Optional<AdminUserDTO> updateUser(AdminUserDTO userDTO) {
+        if (!userDTO.isActivated() || !userDTO.getAuthorities().contains(AuthoritiesConstants.ADMIN)) {
+            // Prima di leggere l'utente: chi aspetta il lock deve vedere le modifiche di chi lo aveva.
+            checkNotLastAdmin(userDTO.getId());
+        }
         return Optional.of(userRepository.findById(userDTO.getId()))
             .filter(Optional::isPresent)
             .map(Optional::get)
@@ -223,6 +233,7 @@ public class UserService {
 
     public void deleteUser(String login) {
         userRepository.findOneByLogin(login).ifPresent(user -> {
+            checkNotLastAdmin(user.getId());
             userRepository.delete(user);
             this.clearUserCaches(user);
             LOG.debug("Deleted User: {}", user);
@@ -314,6 +325,19 @@ public class UserService {
     @Transactional(readOnly = true)
     public List<String> getAuthorities() {
         return authorityRepository.findAll().stream().map(Authority::getName).toList();
+    }
+
+    /**
+     * B9: rifiuta una modifica che toglierebbe l'ultimo amministratore attivo. Il lock sulla riga di
+     * {@code ROLE_ADMIN} mette in fila le modifiche simultanee fino al commit: senza, due admin che si
+     * declassano a vicenda passerebbero entrambi il controllo. Vedi docs/sicurezza.md §4.2.
+     */
+    private void checkNotLastAdmin(Long userId) {
+        userAccessRepository.lockAuthority(AuthoritiesConstants.ADMIN);
+        List<Long> activeAdminIds = userAccessRepository.findActiveUserIdsByAuthority(AuthoritiesConstants.ADMIN);
+        if (activeAdminIds.size() == 1 && activeAdminIds.getFirst().equals(userId)) {
+            throw new LastAdminException();
+        }
     }
 
     private void clearUserCaches(User user) {
