@@ -9,6 +9,7 @@
       "500": "Errore interno del server."
     },
     "concurrencyFailure": "Un altro utente ha modificato questi dati nello stesso momento. Le tue modifiche sono state rifiutate.",
-    "validation": "Errore di validazione sul server."
+    "validation": "Errore di validazione sul server.",
+    "lastAdmin": "Deve restare almeno un amministratore attivo."
   }
 }
