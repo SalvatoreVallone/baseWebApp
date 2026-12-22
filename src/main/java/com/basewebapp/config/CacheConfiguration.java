@@ -1,5 +1,6 @@
 package com.basewebapp.config;
 
+import com.basewebapp.security.access.UserAccessService;
 import java.time.Duration;
 import org.ehcache.config.builders.*;
 import org.ehcache.jsr107.Eh107Configuration;
@@ -15,18 +16,24 @@ import tech.jhipster.config.JHipsterProperties;
 @EnableCaching
 public class CacheConfiguration {
 
+    /** Durata massima di stato e ruoli in cache (B9): rete di sicurezza con più istanze. Vedi docs/sicurezza.md §4.2. */
+    private static final Duration USER_ACCESS_TIME_TO_LIVE = Duration.ofSeconds(60);
+
     private final javax.cache.configuration.Configuration<Object, Object> jcacheConfiguration;
+
+    private final javax.cache.configuration.Configuration<Object, Object> userAccessCacheConfiguration;
 
     public CacheConfiguration(JHipsterProperties jHipsterProperties) {
         var ehcache = jHipsterProperties.getCache().getEhcache();
 
-        jcacheConfiguration = Eh107Configuration.fromEhcacheCacheConfiguration(
-            CacheConfigurationBuilder.newCacheConfigurationBuilder(
-                Object.class,
-                Object.class,
-                ResourcePoolsBuilder.heap(ehcache.getMaxEntries())
-            )
-                .withExpiry(ExpiryPolicyBuilder.timeToLiveExpiration(Duration.ofSeconds(ehcache.getTimeToLiveSeconds())))
+        jcacheConfiguration = createConfiguration(ehcache.getMaxEntries(), Duration.ofSeconds(ehcache.getTimeToLiveSeconds()));
+        userAccessCacheConfiguration = createConfiguration(ehcache.getMaxEntries(), USER_ACCESS_TIME_TO_LIVE);
+    }
+
+    private static javax.cache.configuration.Configuration<Object, Object> createConfiguration(long maxEntries, Duration timeToLive) {
+        return Eh107Configuration.fromEhcacheCacheConfiguration(
+            CacheConfigurationBuilder.newCacheConfigurationBuilder(Object.class, Object.class, ResourcePoolsBuilder.heap(maxEntries))
+                .withExpiry(ExpiryPolicyBuilder.timeToLiveExpiration(timeToLive))
                 .build()
         );
     }
@@ -39,6 +46,7 @@ public class CacheConfiguration {
     @Bean
     public JCacheManagerCustomizer cacheManagerCustomizer() {
         return cm -> {
+            createCache(cm, UserAccessService.USER_ACCESS_CACHE, userAccessCacheConfiguration);
             createCache(cm, com.basewebapp.repository.UserRepository.USERS_BY_LOGIN_CACHE);
             createCache(cm, com.basewebapp.repository.UserRepository.USERS_BY_EMAIL_CACHE);
             createCache(cm, com.basewebapp.domain.User.class.getName());
@@ -49,11 +57,19 @@ public class CacheConfiguration {
     }
 
     private void createCache(javax.cache.CacheManager cm, String cacheName) {
+        createCache(cm, cacheName, jcacheConfiguration);
+    }
+
+    private void createCache(
+        javax.cache.CacheManager cm,
+        String cacheName,
+        javax.cache.configuration.Configuration<Object, Object> configuration
+    ) {
         javax.cache.Cache<Object, Object> cache = cm.getCache(cacheName);
         if (cache != null) {
             cache.clear();
         } else {
-            cm.createCache(cacheName, jcacheConfiguration);
+            cm.createCache(cacheName, configuration);
         }
     }
 }

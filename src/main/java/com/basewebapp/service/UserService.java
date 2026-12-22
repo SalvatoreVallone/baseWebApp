@@ -7,6 +7,7 @@ import com.basewebapp.repository.AuthorityRepository;
 import com.basewebapp.repository.UserRepository;
 import com.basewebapp.security.AuthoritiesConstants;
 import com.basewebapp.security.SecurityUtils;
+import com.basewebapp.security.access.UserAccessService;
 import com.basewebapp.service.dto.AdminUserDTO;
 import com.basewebapp.service.dto.UserDTO;
 import java.time.Instant;
@@ -41,16 +42,20 @@ public class UserService {
 
     private final CacheManager cacheManager;
 
+    private final UserAccessService userAccessService;
+
     public UserService(
         UserRepository userRepository,
         PasswordEncoder passwordEncoder,
         AuthorityRepository authorityRepository,
-        CacheManager cacheManager
+        CacheManager cacheManager,
+        UserAccessService userAccessService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authorityRepository = authorityRepository;
         this.cacheManager = cacheManager;
+        this.userAccessService = userAccessService;
     }
 
     public Optional<User> activateRegistration(String key) {
@@ -312,6 +317,8 @@ public class UserService {
     }
 
     private void clearUserCaches(User user) {
+        // B9: stato e ruoli usati per autorizzare le richieste, svuotati solo dopo il commit.
+        userAccessService.evictAfterTransaction(user.getId());
         Objects.requireNonNull(cacheManager.getCache(UserRepository.USERS_BY_LOGIN_CACHE)).evictIfPresent(user.getLogin());
         if (user.getEmail() != null) {
             Objects.requireNonNull(cacheManager.getCache(UserRepository.USERS_BY_EMAIL_CACHE)).evictIfPresent(user.getEmail());

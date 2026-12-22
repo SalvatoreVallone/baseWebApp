@@ -2,6 +2,7 @@ package com.basewebapp.config;
 
 import com.basewebapp.management.SecurityMetersService;
 import com.basewebapp.security.LoginRateLimiter;
+import com.basewebapp.security.access.TestUserAccessService;
 import com.basewebapp.web.rest.AuthenticateController;
 import org.springframework.context.annotation.Import;
 import tech.jhipster.config.JHipsterProperties;
@@ -24,6 +25,8 @@ import tech.jhipster.config.JHipsterProperties;
     SecurityJwtConfiguration.class,
     SecurityMetersService.class,
     LoginRateLimiter.class,
+    // B9: ruoli e stato degli utenti; senza database li dà un elenco fisso.
+    TestUserAccessService.class,
     AuthenticateController.class,
 })
 public final class SecurityConfigurationSlice {
