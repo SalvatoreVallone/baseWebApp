@@ -25,13 +25,13 @@
 
 | Categoria | Stato base | Note |
 |-----------|-----------|------|
-| A01 Broken Access Control | ✅ buono | Dallo step B7: CRUD generati e ogni altro `/api/**` non di framework riservati a `ROLE_ADMIN` (default sicuro: un'entità nuova nasce chiusa), `/api/v1/**` autenticato, `/api/account/**` autenticato, `GET /api/users` admin; aperture solo con un bean `ApiAuthorizationCustomizer` del consumer, valutato dopo le regole di framework (che comprendono `/management/**` e `/v3/api-docs/**`: il consumer non può aprirli); entità del JDL annotate `@EntityAuthority(ROLE_ADMIN)`, quindi anche con `@PreAuthorize` admin sul controller generato; endpoint pubblici solo con matcher esplicito; `@PreAuthorize` per regole fini. Il test della matrice degli accessi (`AbstractApiAuthorizationMatrixIT`) verifica anonimo/utente/admin su ogni endpoint registrato. Dettaglio in [`convenzioni-api.md`](convenzioni-api.md) §7. Isolamento per-utente: responsabilità del dominio (vedi §7). |
+| A01 Broken Access Control | ✅ buono | Dallo step B7: CRUD generati e ogni altro `/api/**` non di framework riservati a `ROLE_ADMIN` (default sicuro: un'entità nuova nasce chiusa), `/api/v1/**` autenticato, `/api/account/**` autenticato, `GET /api/users` admin; aperture solo con un bean `ApiAuthorizationCustomizer` del consumer, valutato dopo le regole di framework (che comprendono `/management/**` e `/v3/api-docs/**`: il consumer non può aprirli); entità del JDL annotate `@EntityAuthority(ROLE_ADMIN)`, quindi anche con `@PreAuthorize` admin sul controller generato; endpoint pubblici solo con matcher esplicito; `@PreAuthorize` per regole fini. Il test della matrice degli accessi (`AbstractApiAuthorizationMatrixIT`) verifica anonimo/utente/admin su ogni endpoint registrato. Dettaglio in [`convenzioni-api.md`](convenzioni-api.md) §7. Dallo step B9 ruoli e stato dell'account si leggono dal database a ogni richiesta, non dal token, e l'ultimo admin attivo non si può togliere (§4.2). Isolamento per-utente: responsabilità del dominio (vedi §7). |
 | A02 Cryptographic Failures | ✅/⚠️ | Password con BCrypt; JWT firmato. TLS: demandato al reverse proxy/host (HSTS ora forzato, §4). Cifratura at-rest dati sensibili: a carico del consumer. |
 | A03 Injection (SQLi/XSS) | ✅ buono | Solo Spring Data JPA parametrizzato (nessuna query nativa/concatenata). XSS: API JSON + auto-escaping Angular + CSP. Vedi §3. |
 | A04 Insecure Design | ✅ | Stateless, separazione ruoli, principio del minimo privilegio sugli endpoint. |
 | A05 Security Misconfiguration | ⚠️→✅ | Hardening B2: CSP prod più stretta, HSTS, esposizione actuator minima, prometheus non pubblico (§4). |
 | A06 Vulnerable Components | ⚠️ gestito | Scansione dipendenze aggiunta (OWASP dependency-check + `npm audit` + CI, §5). Da eseguire con continuità. |
-| A07 Auth Failures | ✅ | JWT, BCrypt e, dallo step B2b, **rate limit sui tentativi di autenticazione** (§4.1). Lockout permanente dell'account: volutamente non implementato (è a sua volta un vettore di DoS sugli utenti). |
+| A07 Auth Failures | ✅ | JWT, BCrypt e, dallo step B2b, **rate limit sui tentativi di autenticazione** (§4.1). Dallo step B9 un account disattivato o cancellato perde l'accesso subito, anche con un token non scaduto (§4.2). Lockout permanente dell'account: volutamente non implementato (è a sua volta un vettore di DoS sugli utenti). |
 | A08 Integrity Failures | ✅ | Dipendenze da repository ufficiali; lockfile npm; `enforce-dependencyConvergence` nel pom. |
 | A09 Logging/Monitoring | ✅/⚠️ | Logging strutturato disponibile; audit degli accessi di dominio a carico del consumer (§7). |
 | A10 SSRF | ✅ n/a | La base non effettua fetch verso URL forniti dall'utente. Attenzione negli adapter dello starter AI/ML (B3). |
@@ -74,6 +74,7 @@ applicabile.
 | Info pubblico *(B4f)* | In prod `/management/info` resta pubblico ma non pubblica `git` (commit, branch, describe) né `build` (artifact, group, versione, data): solo `activeProfiles` e `display-ribbon-on-profiles`, che il frontend legge anche da anonimo | `config/application-prod.yml` (`management.info.*`) |
 | Dipendenze | Profilo Maven `security` (OWASP dependency-check) + script `npm audit` + workflow CI | `pom.xml`, `package.json`, `.github/workflows/security.yml` |
 | Brute-force login *(B2b)* | Rate limit dei tentativi di autenticazione falliti per client: oltre soglia `429` con `Retry-After` | `security/LoginRateLimiter.java`, `web/filter/LoginRateLimitFilter.java` (§4.1) |
+| Effetto immediato dei ruoli *(B9)* | Ruoli e stato dell'account dal database a ogni richiesta con token; `409` se si toglie l'ultimo admin attivo | `security/access/`, `service/UserService.java` (§4.2) |
 
 **Endpoint dell'actuator e pagine di amministrazione (B4d).** Il menu *Amministrazione* mostra
 Metrics, Configuration, Logs e API solo se il deploy espone i loro endpoint: il frontend legge, solo
@@ -200,6 +201,48 @@ necessità. Implementato **senza nuove dipendenze** (nessun bucket4j/Redis): il 
 4. Sotto flood di chiavi diverse, il tetto `max-tracked-clients` può far evacuare anticipatamente
    finestre attive (si scartano prima quelle scadute, poi le più vecchie).
 
+### 4.2 Ruoli e stato dell'account a ogni richiesta (B9)
+
+Prima di B9 i ruoli si leggevano dal claim `auth` del token: un ruolo tolto o un account disattivato
+o cancellato restavano validi fino alla scadenza (24 ore, 30 giorni con *Ricordami*).
+
+**Come funziona**
+
+- `UserAccessAuthoritiesConverter`, usato dal convertitore del JWT, prende dal token solo `userId` e
+  login e chiede il resto a `UserAccessService`. Matcher, `@PreAuthorize` e codice generato non
+  cambiano: vedono le authority lette dal database.
+- Utente inesistente, disattivato, con un altro login, o token senza `userId` → **`401`**
+  `application/problem+json` con `WWW-Authenticate`, sempre con lo stesso messaggio. Il confronto
+  dell'id impedisce che un token vecchio passi a un nuovo account con lo stesso login. Cambiare il
+  login di un utente chiude quindi le sue sessioni.
+- **Database non leggibile → `503`**, mai accesso e mai ripiego sul claim. Non è un `401` perché il
+  frontend cancellerebbe un token ancora valido.
+- Il claim **`auth` resta nel token** per compatibilità, ma non decide nulla: non va letto né nel
+  backend né nei client, che usano `authorities` di `GET /api/account`.
+- Login, registrazione, attivazione e reset della password **ignorano il token**: il frontend lo allega
+  a ogni richiesta, e un token non più valido bloccherebbe anche un nuovo login.
+
+**Cache.** Cache Ehcache `userAccess`, per id utente, **60 secondi**: al massimo una lettura al minuto
+per utente attivo. `UserService` la svuota a ogni modifica, **dopo la fine della transazione**; una
+lettura iniziata prima dello svuotamento non viene conservata. I 60 secondi sono il ritardo massimo
+solo per ciò che non passa da `UserService`: un'altra istanza dell'app, una modifica scritta a mano nel
+database. Codice del consumer che modifica utenti o ruoli senza `UserService` deve chiamare
+`UserAccessService.evictAfterTransaction(userId)`.
+
+**Ultimo admin.** `UserService` rifiuta con **`409`** (`error.lastAdmin`) di eliminare, disattivare o
+privare di `ROLE_ADMIN` l'unico admin **attivo**. Il controllo prende un lock sulla riga di
+`ROLE_ADMIN` in `jhi_authority` fino al commit, così due admin che si tolgono a vicenda non passano
+entrambi. `DELETE /api/authorities/ROLE_ADMIN` è impedito dalla chiave esterna finché qualcuno ha il
+ruolo. Codice del consumer che scrive direttamente con `UserRepository` aggira il controllo.
+
+**Rigenerazione di JHipster.** Sono modificati a mano, e vanno ricontrollati, `SecurityConfiguration`,
+`SecurityJwtConfiguration`, `CacheConfiguration`, `UserService`, `ExceptionTranslator` e
+`application.yml` (tolta `spring.security.oauth2.resourceserver.jwt.authorities-claim-name`).
+`UserAccessIT` e `UserAccessTokenIT` falliscono se i ruoli tornano a venire dal token.
+
+**Nei test.** Un token costruito a mano deve avere un `userId` di un utente presente nel database. Nei
+contesti a fette, senza database, gli utenti sono quelli di `TestUserAccessService`.
+`@WithMockUser` non passa dal token e non cambia.
 
 ## 5. Scansione delle dipendenze e dell'immagine
 
@@ -436,7 +479,8 @@ messaggio invece di essere lasciate con un dismiss.
   `UserService`, `UserResource`). In prod il livello è `INFO`, quindi non vengono stampate, ma per un
   consumer che tratta dati sensibili (§7) va deciso se ridurli comunque: toccare quei call site significa divergere
   dal codice generato da JHipster, con attrito a ogni rigenerazione. Emerso dal triage §5.2.
-- **Rotazione/scadenza token**: valutare refresh token e TTL più corto per i client sensibili.
+- **Rotazione/scadenza token**: dallo step B9 un account disattivato perde l'accesso subito (§4.2), ma il
+  cambio della password non invalida i token già emessi; valutare refresh token e TTL più corto per i client sensibili.
 - **TLS end-to-end** *(configurato in B4, verificato solo in CI; reale in B4a)*. Target server:
   HTTPS terminato da Caddy con certificato ACME (staging per le prove, produzione per l'uso) e
   redirect da HTTP; Caddy → app e app → Postgres viaggiano in chiaro sulla rete interna del compose,
@@ -462,6 +506,8 @@ Controlli **aggiuntivi** che un consumer deve implementare quando tratta dati pe
 
 - **Isolamento per utente**: ogni query di dominio filtrata sull'utente proprietario; test di
   accesso negato cross-utente. Prerequisito prima di usare l'AI sui dati degli utenti.
+- **Revoca dell'accesso** (B9): togliere un ruolo o disattivare l'account ha effetto dalla richiesta
+  successiva (§4.2). I dati già scaricati dal client non si revocano.
 - **Minimizzazione**: raccogliere solo i dati necessari; niente PII né segreti nei log.
 - **Cifratura at-rest** dei dati sensibili dove previsto; cifratura in transito (TLS).
 - **Audit degli accessi** ai dati sensibili (chi, cosa, quando).
@@ -487,6 +533,8 @@ Da verificare a **ogni** step (vedi [`sviluppo-autonomo.md`](sviluppo-autonomo.m
       con un customizer o chiuso con `@PreAuthorize`) è dichiarato fra le eccezioni della sottoclasse
       di `AbstractApiAuthorizationMatrixIT` (B7).
 - [ ] Ogni entità del JDL ha `@EntityAuthority(ROLE_ADMIN)` (`JdlEntityAuthorityTest` verde, B7).
+- [ ] Nessuna decisione presa sul claim `auth` del token; chi modifica utenti o ruoli fuori da
+      `UserService` svuota la cache `userAccess` e non toglie l'ultimo admin (§4.2, B9).
 - [ ] Nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente.
 - [ ] Nessun segreto committato (chiavi, password, token).
 - [ ] `npm audit` di produzione senza High/Critical (gate bloccante in CI) e Trivy sull'immagine della

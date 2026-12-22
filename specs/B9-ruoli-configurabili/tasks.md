@@ -9,10 +9,19 @@ PR per parte.
 
 | Id | Task | Proprietario | AC | Dipende da | Stato | Nota |
 |----|------|--------------|----|------------|-------|------|
-| T1 | `UserAccessService` con cache (60 s, svuotata alle modifiche) e convertitore del JWT che legge ruoli e stato dal database | coder | AC1, AC2, AC4 | — | [ ] | D4 |
-| T2 | Protezione dell'ultimo admin in `UserService`, con lock; `409` problem+json | coder | AC3 | — | [ ] | |
-| T3 | IT: stesso token prima e dopo la modifica, token alterato nei ruoli, concorrenza, numero di letture; adattare i test con token senza utente; aggiornare `sicurezza.md` | coder | AC1–AC4 | T1, T2 | [ ] | Elencare qui i test toccati e perché |
-| T4 | Chiave `error.lastAdmin` | etichette | AC15 | T2 | [ ] | |
+| T1 | `UserAccessService` con cache (60 s, svuotata alle modifiche) e convertitore del JWT che legge ruoli e stato dal database | coder | AC1, AC2, AC4 | — | [x] | D4. Cache per id utente, svuotata a fine transazione; id e login del token confrontati con il database; `401`/`503` problem+json; login ed endpoint pubblici dell'account ignorano il token |
+| T2 | Protezione dell'ultimo admin in `UserService`, con lock; `409` problem+json | coder | AC3 | — | [x] | Lock sulla riga `ROLE_ADMIN`; `409` con `message` `error.lastAdmin` |
+| T3 | IT: stesso token prima e dopo la modifica, token alterato nei ruoli, concorrenza, numero di letture; adattare i test con token senza utente; aggiornare `sicurezza.md` | coder | AC1–AC4 | T1, T2 | [x] | `UserAccessIT`, `UserAccessTokenIT`, `UserAccessServiceTest`. Test esistenti toccati: vedi sotto |
+| T4 | Chiave `error.lastAdmin` | etichette | AC15 | T2 | [x] | `error.json` it/en, fatta dal coder; verificata in `alert-error.spec.ts` |
+
+**Test esistenti adattati in T3** (supporto e configurazione; nessuna asserzione cambiata o tolta):
+
+- `JwtAuthenticationTestUtils`: i token di prova hanno anche `userId`, come quelli veri; senza, ora sono rifiutati.
+- `SecurityConfigurationSlice`: aggiunto `TestUserAccessService`, utenti fissi per i contesti senza
+  database. I ruoli vengono da lì e non dal token.
+- `ProdManagementExposureIT`: tolta `OAuth2ResourceServerAutoConfiguration`, che serviva solo a leggere il claim `auth`.
+- `src/test/resources/config/application.yml`: tolta la proprietà `authorities-claim-name`, come in quello principale.
+- `alert-error.spec.ts`: aggiunto il caso del `409`.
 
 ## B9b — Permessi e ruoli
 
