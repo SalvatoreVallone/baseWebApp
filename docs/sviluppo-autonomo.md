@@ -66,7 +66,8 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B4e — Difetti minori del frontend generato | errori in console e versione "vunknown" trovati nella prova di B4 | ✅ | `claude/dreamy-hamilton-a5adm7` | #32 (mergiata) |
 | B5 — Archetype/create-app | `create-app` crea un consumer rinominato da un ref della base, `update-from-base` lo aggiorna con un merge a 3 vie; starter AI/ML `0.1.0` dipendenza della base; job dello starter in `starter-ci.yml` | ✅ | `claude/B7-autorizzazioni-crud` | #43 (mergiata) |
 | B8 — Modifiche allo schema delle entità | `incrementalChangelog` nella base e nei consumer, procedura per i cambi di schema (`guida-entita-jdl.md` §3), controllo append-only dei changelog nel job *Backend*, IT di coerenza schema/entità e `hbm2ddl validate` nei test | ✅ | `claude/B8-modifiche-schema-entita` | #46 (mergiata) |
-| B9 — Correzioni dall'audit della base | problemi verificati dall'audit del 2026-12-20 (§2.1 punto 12): email che non partono con `langKey` nullo, authority cancellabili o con nome vuoto, 500 su input admin, `langKey` non validato, `toLowerCase` senza `Locale`, rate limit di register/reset, limite password 50 caratteri contro 72 byte | ⬜ | — | — |
+| B9 — Ruoli e permessi configurabili | spec scritta e approvata nel consumer ristoWebApp; tre PR: **B9a** ruoli e stato dell'account letti a ogni richiesta, protezione dell'ultimo admin; **B9b** catalogo dei permessi e albero dei ruoli gestito dall'admin; **B9c** gestione utenti delegata | ⬜ | — | — |
+| B11 — Correzioni dall'audit della base | problemi verificati dall'audit del 2026-12-20 (§2.1 punto 13): email che non partono con `langKey` nullo, authority cancellabili o con nome vuoto, 500 su input admin, `langKey` non validato, `toLowerCase` senza `Locale`, rate limit di register/reset, limite password 50 caratteri contro 72 byte | ⬜ | — | — |
 | B10 — Utenti predefiniti in produzione | `admin`/`admin` e `user`/`user` caricati da `data/user.csv` in ogni contesto, prod compreso; oggi solo la procedura manuale di `deploy.md` | ⬜ | — | — |
 
 ### 2.1 Prossimi passi, in ordine
@@ -150,7 +151,12 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    `jhi_user.email` a `varchar(254)` con `20261220231023_updated_entity_User_email.xml`, come
    `length` e `@Size` di `User`; prima un'email valida di 192–254 caratteri passava la validazione e
    la registrazione rispondeva 500. `SchemaEntitaCoerenzaIT` non ha più scostamenti dichiarati.
-12. **B9 — Correzioni dall'audit della base** (da specificare con l'analista; deciso dall'utente il
+12. **B9 — Ruoli e permessi configurabili** (spec approvata dall'utente il 2026-12-22 nel consumer
+   ristoWebApp, `docs/proposte-base/B9-ruoli-configurabili/`, D1–D5): prima **B9a**, che chiude un
+   problema di sicurezza già presente (un account disattivato o declassato resta valido fino alla
+   scadenza del token: 24 ore, 30 giorni con *Ricordami*) e serve al go-live di San Pietro; B9b e B9c
+   dopo il go-live.
+13. **B11 — Correzioni dall'audit della base** (da specificare con l'analista; deciso dall'utente il
    2026-12-22). Problemi verificati con un IT dall'audit in sola lettura del 2026-12-20:
    - `langKey` nullo (form admin con lingua vuota, `POST /api/register` e `POST /api/account` senza
      `langKey`) → `MailService` va in NPE su `Locale.forLanguageTag`: in prod `@Async` nasconde
@@ -167,7 +173,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    degli errori in prod mai testato; rate limit solo su `/api/authenticate` (register e reset
    permettono di inondare di mail un indirizzo, con SMTP); due casi limite di
    `controlla-append-only` (changelog fuori dalle cartelle protette, cambio dei soli permessi).
-13. **B10 — Utenti predefiniti in produzione** (dopo B9, deciso dall'utente il 2026-12-22):
+14. **B10 — Utenti predefiniti in produzione** (dopo B11, deciso dall'utente il 2026-12-22):
    `data/user.csv` è caricato senza contesto, quindi `admin`/`admin` e `user`/`user` esistono anche
    in prod; oggi li ferma solo la procedura di `deploy.md` con `smoke-test.sh --default-accounts`.
    ristoWebApp li erediterà al primo deploy. Opzioni: changelog nuovo `context="prod"` che li
