@@ -213,7 +213,8 @@ class AccountResourceIT {
         return Stream.of(
             createInvalidUser("bob", "password", "Bob", "Green", "invalid", true), // <-- invalid
             createInvalidUser("bob", "123", "Bob", "Green", "bob@example.com", true), // password with only 3 digits
-            createInvalidUser("bob", null, "Bob", "Green", "bob@example.com", true) // invalid null password
+            createInvalidUser("bob", null, "Bob", "Green", "bob@example.com", true), // invalid null password
+            createInvalidUser("bob", "password", "Bob", "Green", null, true) // senza email l'account non si potrebbe mai attivare
         );
     }
 
@@ -499,6 +500,32 @@ class AccountResourceIT {
         assertThat(userRepository.findOneByEmailIgnoreCase("invalid email")).isNotPresent();
 
         userService.deleteUser("save-invalid-email");
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser("save-without-email")
+    void testSaveWithoutEmail() throws Exception {
+        User user = new User();
+        user.setLogin("save-without-email");
+        user.setEmail("save-without-email@example.com");
+        user.setPassword(RandomStringUtils.insecure().nextAlphanumeric(60));
+        user.setActivated(true);
+        userRepository.saveAndFlush(user);
+
+        AdminUserDTO userDTO = new AdminUserDTO();
+        userDTO.setLogin("not-used");
+        userDTO.setFirstName("firstname");
+        userDTO.setLastName("lastname");
+        userDTO.setLangKey(Constants.DEFAULT_LANGUAGE);
+
+        restAccountMockMvc
+            .perform(post("/api/account").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+            .andExpect(status().isBadRequest());
+
+        assertThat(userRepository.findOneByLogin("save-without-email")).map(User::getEmail).contains("save-without-email@example.com");
+
+        userService.deleteUser("save-without-email");
     }
 
     @Test

@@ -246,6 +246,27 @@ class UserResourceIT {
 
     @Test
     @Transactional
+    void createUserWithoutEmail() throws Exception {
+        int databaseSizeBeforeCreate = userRepository.findAll().size();
+
+        AdminUserDTO userDTO = new AdminUserDTO();
+        userDTO.setLogin(DEFAULT_LOGIN);
+        userDTO.setFirstName(DEFAULT_FIRSTNAME);
+        userDTO.setLastName(DEFAULT_LASTNAME);
+        userDTO.setActivated(true);
+        userDTO.setLangKey(DEFAULT_LANGKEY);
+        userDTO.setAuthorities(Set.of(AuthoritiesConstants.USER));
+
+        // Senza email l'utente non riceverebbe la mail di creazione né potrebbe reimpostare la password
+        restUserMockMvc
+            .perform(post("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+            .andExpect(status().isBadRequest());
+
+        assertPersistedUsers(users -> assertThat(users).hasSize(databaseSizeBeforeCreate));
+    }
+
+    @Test
+    @Transactional
     void getAllUsers() throws Exception {
         // Initialize the database
         userRepository.saveAndFlush(user);
@@ -344,6 +365,30 @@ class UserResourceIT {
             assertThat(testUser.getEmail()).isEqualTo(UPDATED_EMAIL);
             assertThat(testUser.getImageUrl()).isEqualTo(UPDATED_IMAGEURL);
             assertThat(testUser.getLangKey()).isEqualTo(UPDATED_LANGKEY);
+        });
+    }
+
+    @Test
+    @Transactional
+    void updateUserWithoutEmail() throws Exception {
+        userRepository.saveAndFlush(user);
+
+        AdminUserDTO userDTO = new AdminUserDTO();
+        userDTO.setId(user.getId());
+        userDTO.setLogin(user.getLogin());
+        userDTO.setFirstName(UPDATED_FIRSTNAME);
+        userDTO.setLastName(UPDATED_LASTNAME);
+        userDTO.setActivated(user.isActivated());
+        userDTO.setLangKey(UPDATED_LANGKEY);
+        userDTO.setAuthorities(Set.of(AuthoritiesConstants.USER));
+
+        restUserMockMvc
+            .perform(put("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+            .andExpect(status().isBadRequest());
+
+        assertThat(userRepository.findById(user.getId())).hasValueSatisfying(persisted -> {
+            assertThat(persisted.getFirstName()).isEqualTo(DEFAULT_FIRSTNAME);
+            assertThat(persisted.getEmail()).isEqualTo(DEFAULT_EMAIL);
         });
     }
 
