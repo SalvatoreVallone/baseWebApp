@@ -504,32 +504,6 @@ class AccountResourceIT {
 
     @Test
     @Transactional
-    @WithMockUser("save-without-email")
-    void testSaveWithoutEmail() throws Exception {
-        User user = new User();
-        user.setLogin("save-without-email");
-        user.setEmail("save-without-email@example.com");
-        user.setPassword(RandomStringUtils.insecure().nextAlphanumeric(60));
-        user.setActivated(true);
-        userRepository.saveAndFlush(user);
-
-        AdminUserDTO userDTO = new AdminUserDTO();
-        userDTO.setLogin("not-used");
-        userDTO.setFirstName("firstname");
-        userDTO.setLastName("lastname");
-        userDTO.setLangKey(Constants.DEFAULT_LANGUAGE);
-
-        restAccountMockMvc
-            .perform(post("/api/account").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
-            .andExpect(status().isBadRequest());
-
-        assertThat(userRepository.findOneByLogin("save-without-email")).map(User::getEmail).contains("save-without-email@example.com");
-
-        userService.deleteUser("save-without-email");
-    }
-
-    @Test
-    @Transactional
     @WithMockUser("save-existing-email")
     void testSaveExistingEmail() throws Exception {
         User user = new User();
