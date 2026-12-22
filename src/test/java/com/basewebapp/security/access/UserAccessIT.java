@@ -1,0 +1,509 @@
+package com.basewebapp.security.access;
+
+import static com.basewebapp.security.jwt.JwtAuthenticationTestUtils.BEARER;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.basewebapp.IntegrationTest;
+import com.basewebapp.domain.User;
+import com.basewebapp.repository.AuthorityRepository;
+import com.basewebapp.repository.UserAccessRepository;
+import com.basewebapp.repository.UserRepository;
+import com.basewebapp.security.AuthoritiesConstants;
+import com.basewebapp.service.LastAdminException;
+import com.basewebapp.service.UserService;
+import com.basewebapp.service.dto.AdminUserDTO;
+import com.basewebapp.web.rest.vm.LoginVM;
+import com.jayway.jsonpath.JsonPath;
+import jakarta.persistence.EntityManagerFactory;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * Effetto immediato di ruoli e stato dell'account (B9: AC1, AC2, AC4) e protezione dell'ultimo admin
+ * (AC3), con token emessi da {@code POST /api/authenticate} e modifiche con commit vero: niente
+ * {@code @Transactional} né {@code @WithMockUser}.
+ */
+@AutoConfigureMockMvc
+@IntegrationTest
+// Le prove di concorrenza tengono aperte più transazioni: il pool dei test ha una sola connessione.
+@TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=5")
+class UserAccessIT {
+
+    private static final String PREFIX = "b9-";
+    private static final String ALICE = PREFIX + "alice";
+    private static final String BOB = PREFIX + "bob";
+    private static final String PASSWORD = "b9-password";
+    private static final String ADMIN_ONLY = "/api/admin/users";
+    private static final String AUTHENTICATED = "/api/authenticate";
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper om;
+
+    @Autowired
+    private UserService userService;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private AuthorityRepository authorityRepository;
+
+    @Autowired
+    private UserAccessRepository userAccessRepository;
+
+    @Autowired
+    private UserAccessService userAccessService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    private TransactionTemplate transaction;
+
+    private List<Long> initialAdmins;
+
+    @BeforeEach
+    void init() {
+        transaction = new TransactionTemplate(transactionManager);
+        initialAdmins = userAccessRepository.findActiveUserIdsByAuthority(AuthoritiesConstants.ADMIN);
+    }
+
+    @AfterEach
+    void cleanup() {
+        // Prima gli admin iniziali: gli utenti di prova potrebbero essere gli ultimi rimasti.
+        setActivated(initialAdmins, true);
+        userRepository
+            .findAll()
+            .stream()
+            .map(User::getLogin)
+            .filter(login -> login.startsWith(PREFIX))
+            .forEach(userService::deleteUser);
+    }
+
+    // --- AC1, AC2: stesso token prima e dopo la modifica
+
+    @Test
+    void removedRoleShouldTakeEffectOnTheNextRequest() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER);
+        String token = login(ALICE);
+        call(ADMIN_ONLY, token).andExpect(status().isOk());
+
+        update(alice, dto -> dto.setAuthorities(Set.of(AuthoritiesConstants.USER)));
+
+        call(ADMIN_ONLY, token).andExpect(status().isForbidden());
+        call(AUTHENTICATED, token).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void addedRoleShouldTakeEffectOnTheNextRequest() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.USER);
+        String token = login(ALICE);
+        call(ADMIN_ONLY, token).andExpect(status().isForbidden());
+
+        update(alice, dto -> dto.setAuthorities(Set.of(AuthoritiesConstants.USER, AuthoritiesConstants.ADMIN)));
+
+        call(ADMIN_ONLY, token).andExpect(status().isOk());
+    }
+
+    @Test
+    void deactivatedAccountShouldBeUnauthorizedUntilReactivated() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.USER);
+        String token = login(ALICE);
+        call(AUTHENTICATED, token).andExpect(status().isNoContent());
+
+        update(alice, dto -> dto.setActivated(false));
+        call(AUTHENTICATED, token)
+            .andExpect(status().isUnauthorized())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        update(alice, dto -> dto.setActivated(true));
+        call(AUTHENTICATED, token).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void activationWithTheKeyShouldTakeEffectOnTheNextRequest() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.USER);
+        String token = login(ALICE);
+        setActivated(List.of(alice.getId()), false);
+        saveActivationKey(alice, "b9-activation-key", Instant.now());
+        call(AUTHENTICATED, token).andExpect(status().isUnauthorized());
+
+        userService.activateRegistration("b9-activation-key");
+
+        call(AUTHENTICATED, token).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deletedAccountShouldBeUnauthorized() throws Exception {
+        createUser(ALICE, AuthoritiesConstants.ADMIN);
+        String token = login(ALICE);
+        call(ADMIN_ONLY, token).andExpect(status().isOk());
+
+        userService.deleteUser(ALICE);
+
+        call(ADMIN_ONLY, token).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void changedLoginShouldInvalidateTheTokenAndFreeTheOldLogin() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.USER);
+        String token = login(ALICE);
+        call(AUTHENTICATED, token).andExpect(status().isNoContent());
+
+        update(alice, dto -> {
+            dto.setLogin(BOB);
+            dto.setEmail(BOB + "@example.com");
+        });
+
+        call(AUTHENTICATED, token).andExpect(status().isUnauthorized());
+        call(AUTHENTICATED, login(BOB)).andExpect(status().isNoContent());
+        // Il login liberato va a un altro account: il token vecchio non gli appartiene.
+        createUser(ALICE, AuthoritiesConstants.ADMIN);
+        call(AUTHENTICATED, token).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tokenShouldNotPassToANewAccountWithTheSameLogin() throws Exception {
+        createUser(ALICE, AuthoritiesConstants.USER);
+        String token = login(ALICE);
+        call(AUTHENTICATED, token).andExpect(status().isNoContent());
+
+        userService.deleteUser(ALICE);
+        createUser(ALICE, AuthoritiesConstants.ADMIN);
+
+        call(AUTHENTICATED, token).andExpect(status().isUnauthorized());
+        call(ADMIN_ONLY, token).andExpect(status().isUnauthorized());
+        call(ADMIN_ONLY, login(ALICE)).andExpect(status().isOk());
+    }
+
+    @Test
+    void staleTokenShouldNotBlockANewLogin() throws Exception {
+        createUser(ALICE, AuthoritiesConstants.USER);
+        String staleToken = login(ALICE);
+        userService.deleteUser(ALICE);
+        createUser(ALICE, AuthoritiesConstants.USER);
+
+        // Come il frontend, che allega il token salvato anche alla richiesta di login.
+        mvc.perform(
+            post(AUTHENTICATED)
+                .header(AUTHORIZATION, BEARER + staleToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(om.writeValueAsBytes(credentials(ALICE)))
+        ).andExpect(status().isOk());
+    }
+
+    @Test
+    void expiredRegistrationShouldBeRemovedAndUnauthorized() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.USER);
+        String token = login(ALICE);
+        call(AUTHENTICATED, token).andExpect(status().isNoContent());
+        setActivated(List.of(alice.getId()), false);
+        saveActivationKey(alice, "b9-expired-key", Instant.now().minus(4, ChronoUnit.DAYS));
+
+        userService.removeNotActivatedUsers();
+
+        assertThat(userRepository.findOneByLogin(ALICE)).isEmpty();
+        call(AUTHENTICATED, token).andExpect(status().isUnauthorized());
+    }
+
+    // --- Cache: numero di letture (AC4) e richieste durante la modifica (R3)
+
+    @Test
+    void tenRequestsShouldReadTheDatabaseAtMostOnce() throws Exception {
+        createUser(ALICE, AuthoritiesConstants.USER);
+        String token = login(ALICE);
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        try {
+            statistics.clear();
+            for (int i = 0; i < 10; i++) {
+                // GET /api/authenticate non legge altro: ogni istruzione SQL è del controllo degli accessi.
+                call(AUTHENTICATED, token).andExpect(status().isNoContent());
+            }
+            assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
+    }
+
+    @Test
+    void requestDuringTheUpdateShouldNotKeepTheOldRoleInCache() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.ADMIN);
+        String token = login(ALICE);
+
+        transaction.executeWithoutResult(status -> {
+            update(alice, dto -> dto.setAuthorities(Set.of(AuthoritiesConstants.USER)));
+            userRepository.flush();
+            // Un altro thread, quindi un'altra transazione: prima del commit vede ancora il ruolo vecchio.
+            assertThat(CompletableFuture.supplyAsync(() -> statusOf(ADMIN_ONLY, token)).join()).isEqualTo(200);
+        });
+
+        call(ADMIN_ONLY, token).andExpect(status().isForbidden());
+    }
+
+    // --- AC3: ultimo admin attivo
+
+    @Test
+    void lastAdminShouldBeKeptOnEveryRoute() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER);
+        // Un admin disattivato non conta.
+        User bob = createUser(BOB, AuthoritiesConstants.ADMIN);
+        setActivated(List.of(bob.getId()), false);
+        setActivated(initialAdmins, false);
+        String token = login(ALICE);
+
+        AdminUserDTO demoted = dto(alice);
+        demoted.setAuthorities(Set.of(AuthoritiesConstants.USER));
+        expectLastAdminProblem(putUser(demoted, token));
+
+        AdminUserDTO deactivated = dto(alice);
+        deactivated.setActivated(false);
+        expectLastAdminProblem(putUser(deactivated, token));
+
+        expectLastAdminProblem(mvc.perform(delete("/api/admin/users/{login}", ALICE).header(AUTHORIZATION, BEARER + token)));
+
+        // Il ruolo assegnato non si elimina: lo impedisce la chiave esterna di jhi_user_authority.
+        int deleteRoleStatus = mvc
+            .perform(delete("/api/authorities/{id}", AuthoritiesConstants.ADMIN).header(AUTHORIZATION, BEARER + token))
+            .andReturn()
+            .getResponse()
+            .getStatus();
+        assertThat(deleteRoleStatus).isGreaterThanOrEqualTo(400);
+
+        assertThat(activeAdmins()).containsExactly(alice.getId());
+        call(ADMIN_ONLY, token).andExpect(status().isOk());
+    }
+
+    @Test
+    void lastAdminShouldStillBeEditable() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.ADMIN);
+        setActivated(initialAdmins, false);
+        AdminUserDTO renamed = dto(alice);
+        renamed.setFirstName("Alice");
+
+        putUser(renamed, login(ALICE)).andExpect(status().isOk());
+    }
+
+    @Test
+    void otherUsersShouldBeEditableWithASingleAdmin() {
+        createUser(ALICE, AuthoritiesConstants.ADMIN);
+        User bob = createUser(BOB, AuthoritiesConstants.USER);
+        setActivated(initialAdmins, false);
+
+        update(bob, dto -> dto.setActivated(false));
+        userService.deleteUser(BOB);
+
+        assertThat(userRepository.findOneByLogin(BOB)).isEmpty();
+    }
+
+    static Stream<Arguments> adminRemovals() {
+        BiConsumer<UserService, AdminUserDTO> demote = (service, user) -> {
+            user.setAuthorities(Set.of(AuthoritiesConstants.USER));
+            service.updateUser(user);
+        };
+        BiConsumer<UserService, AdminUserDTO> deactivate = (service, user) -> {
+            user.setActivated(false);
+            service.updateUser(user);
+        };
+        BiConsumer<UserService, AdminUserDTO> delete = (service, user) -> service.deleteUser(user.getLogin());
+        return Stream.of(
+            Arguments.of("demote/demote", demote, demote),
+            Arguments.of("deactivate/demote", deactivate, demote),
+            Arguments.of("delete/delete", delete, delete),
+            Arguments.of("demote/delete", demote, delete)
+        );
+    }
+
+    /**
+     * Due transazioni sovrapposte che tolgono ciascuna l'altro admin: la seconda parte quando la prima
+     * ha già passato il controllo ma non ha fatto il commit. Senza lock passerebbero entrambe.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("adminRemovals")
+    void twoAdminsRemovingEachOtherShouldLeaveOne(
+        String name,
+        BiConsumer<UserService, AdminUserDTO> first,
+        BiConsumer<UserService, AdminUserDTO> second
+    ) throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.ADMIN);
+        User bob = createUser(BOB, AuthoritiesConstants.ADMIN);
+        AdminUserDTO aliceDto = dto(alice);
+        AdminUserDTO bobDto = dto(bob);
+        setActivated(initialAdmins, false);
+        CountDownLatch secondStarted = new CountDownLatch(1);
+
+        CompletableFuture<Void> secondRemoval = transaction.execute(status -> {
+            first.accept(userService, bobDto);
+            userRepository.flush();
+            CompletableFuture<Void> running = CompletableFuture.runAsync(() -> {
+                secondStarted.countDown();
+                second.accept(userService, aliceDto);
+            });
+            assertThat(awaitUninterruptibly(secondStarted)).isTrue();
+            // La seconda resta in attesa del lock finché la prima non fa il commit.
+            assertThatThrownBy(() -> running.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+            return running;
+        });
+
+        assertThatThrownBy(() -> secondRemoval.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(LastAdminException.class);
+        assertThat(activeAdmins()).containsExactly(alice.getId());
+    }
+
+    // --- Supporto
+
+    private User createUser(String login, String... authorities) {
+        User user = new User();
+        user.setLogin(login);
+        user.setEmail(login + "@example.com");
+        user.setPassword(passwordEncoder.encode(PASSWORD));
+        user.setActivated(true);
+        user.setLangKey("en");
+        user.setAuthorities(new HashSet<>(authorityRepository.findAllById(Set.of(authorities))));
+        return userRepository.saveAndFlush(user);
+    }
+
+    private static AdminUserDTO dto(User user) {
+        return new AdminUserDTO(user);
+    }
+
+    private void update(User user, Consumer<AdminUserDTO> change) {
+        AdminUserDTO dto = dto(user);
+        change.accept(dto);
+        assertThat(userService.updateUser(dto)).isPresent();
+    }
+
+    /** Scrittura diretta, per preparare lo stato iniziale senza passare dai controlli di UserService. */
+    private void setActivated(List<Long> userIds, boolean activated) {
+        List<User> users = userRepository.findAllById(userIds);
+        users.forEach(user -> user.setActivated(activated));
+        userRepository.saveAllAndFlush(users);
+        cleanAccessCache(userIds);
+    }
+
+    private void saveActivationKey(User user, String key, Instant createdDate) {
+        User stored = userRepository.findById(user.getId()).orElseThrow();
+        stored.setActivationKey(key);
+        userRepository.saveAndFlush(stored);
+        // created_date non è aggiornabile dall'entità.
+        transaction.executeWithoutResult(status ->
+            jdbcTemplate.update("update jhi_user set created_date = ? where id = ?", Timestamp.from(createdDate), user.getId())
+        );
+    }
+
+    private void cleanAccessCache(List<Long> userIds) {
+        userIds.forEach(userAccessService::evictAfterTransaction);
+    }
+
+    private List<Long> activeAdmins() {
+        return userAccessRepository.findActiveUserIdsByAuthority(AuthoritiesConstants.ADMIN);
+    }
+
+    private static LoginVM credentials(String login) {
+        LoginVM credentials = new LoginVM();
+        credentials.setUsername(login);
+        credentials.setPassword(PASSWORD);
+        return credentials;
+    }
+
+    private String login(String login) throws Exception {
+        String body = mvc
+            .perform(
+                post(AUTHENTICATED)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(credentials(login)))
+            )
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        return JsonPath.read(body, "$.id_token");
+    }
+
+    private ResultActions call(String path, String token) throws Exception {
+        return mvc.perform(get(path).header(AUTHORIZATION, BEARER + token));
+    }
+
+    private int statusOf(String path, String token) {
+        try {
+            return call(path, token).andReturn().getResponse().getStatus();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private ResultActions putUser(AdminUserDTO dto, String token) throws Exception {
+        return mvc.perform(
+            put("/api/admin/users")
+                .header(AUTHORIZATION, BEARER + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(om.writeValueAsBytes(dto))
+        );
+    }
+
+    private static void expectLastAdminProblem(ResultActions result) throws Exception {
+        result
+            .andExpect(status().isConflict())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.type").value("https://www.jhipster.tech/problem/last-admin"))
+            .andExpect(jsonPath("$.message").value("error.lastAdmin"));
+    }
+
+    private static boolean awaitUninterruptibly(CountDownLatch latch) {
+        try {
+            return latch.await(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+}
