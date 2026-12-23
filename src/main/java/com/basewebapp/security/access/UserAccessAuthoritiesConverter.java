@@ -31,10 +31,11 @@ public class UserAccessAuthoritiesConverter implements Converter<Jwt, Collection
 
     @Override
     public Collection<GrantedAuthority> convert(Jwt jwt) {
-        if (!(jwt.getClaims().get(USER_ID_CLAIM) instanceof Number userId)) {
+        // Solo interi: Number.longValue() troncherebbe 1.5 all'utente 1.
+        if (!(jwt.getClaims().get(USER_ID_CLAIM) instanceof Long userId)) {
             throw invalidToken();
         }
-        return readUser(userId.longValue(), jwt.getSubject())
+        return readUser(userId, jwt.getSubject())
             .authorities()
             .stream()
             .map(authority -> (GrantedAuthority) new SimpleGrantedAuthority(authority))
