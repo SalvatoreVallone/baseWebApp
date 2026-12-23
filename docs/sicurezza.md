@@ -161,6 +161,8 @@ necessità. Implementato **senza nuove dipendenze** (nessun bucket4j/Redis): il 
   autenticazione (nessun accesso al DB, nessun confronto BCrypt).
 - Riguarda solo il **POST**: il `GET /api/authenticate`, che verifica la sessione corrente, non è
   limitato. Il frontend mostra un messaggio dedicato sul 429 (`login.messages.error.ratelimited`).
+- Il percorso si confronta **decodificato**, con lo stesso matcher della security chain: prima dello
+  step B9 `POST /api/%61uthenticate` faceva il login senza essere contato.
 - Metrica Micrometer `security.authentication.rate-limited` per allertare sui tentativi respinti
   (esposta su `/management/prometheus`, che è sotto ADMIN).
 
@@ -235,6 +237,11 @@ disattivazione fatta nello stesso momento: `User` ha `@DynamicUpdate` e scrive s
 La modifica dell'admin e l'attivazione leggono l'utente dal database con un lock. Il link di
 registrazione perde valore quando l'account viene attivato, anche se lo attiva l'admin: non può più
 riattivare un account disattivato.
+
+**Registrazione.** Login ed email di un account disattivato restano occupati: `POST /api/register`
+risponde `400`. Una nuova registrazione prende il posto solo di una mai confermata, cioè con la chiave di
+attivazione ancora presente. Prima dello step B9 chiunque poteva cancellare un account disattivato
+registrandosi con il suo login o la sua email.
 
 **Login e cache degli utenti.** Il login legge password, stato e ruoli dal database, non da
 `usersByLogin` e `usersByEmail`: una voce vecchia non fa passare credenziali superate. Queste cache si

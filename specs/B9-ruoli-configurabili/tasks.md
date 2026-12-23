@@ -13,6 +13,7 @@ PR per parte.
 | T2 | Protezione dell'ultimo admin in `UserService`, con lock; `409` problem+json | coder | AC3 | — | [x] | Lock sulla riga `ROLE_ADMIN`; `409` con `message` `error.lastAdmin`, anche per `DELETE /api/authorities/ROLE_ADMIN` |
 | T3 | IT: stesso token prima e dopo la modifica, token alterato nei ruoli, concorrenza, numero di letture; adattare i test con token senza utente; aggiornare `sicurezza.md` | coder | AC1–AC4 | T1, T2 | [x] | `UserAccessIT`, `UserAccessTokenIT`, `UserAccessServiceTest`, `UserAccessAuthoritiesConverterTest`. Test esistenti toccati: vedi sotto |
 | T4 | Chiave `error.lastAdmin` | etichette | AC15 | T2 | [x] | `error.json` it/en, fatta dal coder; verificata in `alert-error.spec.ts`. Revisione: aggiunte `error.http.401` e `error.http.503` |
+| T4a | Account disattivati non sostituibili in registrazione; limite di login sul percorso decodificato | coder | R4a, R4b | T1 | [x] | Aggiunto dopo la revisione. `AccountResourceIT.testRegisterDoesNotRemoveADeactivatedAccount`, `LoginRateLimitIT` |
 
 **Test esistenti adattati in T3** (supporto e configurazione; nessuna asserzione cambiata o tolta):
 

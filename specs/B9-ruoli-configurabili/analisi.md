@@ -52,6 +52,11 @@ Ognuna è una PR utilizzabile da sola, in quest'ordine.
   come rete di sicurezza per chi usa più istanze (la base ne prevede una).
 - **R4** **Ultimo admin attivo**: non si può eliminare, disattivare né privare di `ROLE_ADMIN`, da
   nessuna strada (`409`). Da B9b conta chi ha un qualsiasi ruolo amministratore (R7a). Il controllo sta nel servizio, con lock contro due richieste simultanee.
+- **R4a** *(aggiunto dopo la revisione, deciso dall'utente il 2026-12-23)* Registrarsi con il login o
+  l'email di un account disattivato → `400`, e l'account resta: si sostituiscono solo le registrazioni
+  mai confermate. Prima lo si cancellava, quindi la disattivazione non era un blocco.
+- **R4b** *(come sopra)* Il limite dei tentativi di login vale anche per il percorso in forma
+  codificata (`/api/%61uthenticate`).
 
 ### B9b — Permessi e ruoli
 
