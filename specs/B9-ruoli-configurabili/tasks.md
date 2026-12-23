@@ -9,10 +9,10 @@ PR per parte.
 
 | Id | Task | Proprietario | AC | Dipende da | Stato | Nota |
 |----|------|--------------|----|------------|-------|------|
-| T1 | `UserAccessService` con cache (60 s, svuotata alle modifiche) e convertitore del JWT che legge ruoli e stato dal database | coder | AC1, AC2, AC4 | — | [x] | D4. Cache per id utente, svuotata a fine transazione; id e login del token confrontati con il database; `401`/`503` problem+json; login ed endpoint pubblici dell'account ignorano il token |
-| T2 | Protezione dell'ultimo admin in `UserService`, con lock; `409` problem+json | coder | AC3 | — | [x] | Lock sulla riga `ROLE_ADMIN`; `409` con `message` `error.lastAdmin` |
-| T3 | IT: stesso token prima e dopo la modifica, token alterato nei ruoli, concorrenza, numero di letture; adattare i test con token senza utente; aggiornare `sicurezza.md` | coder | AC1–AC4 | T1, T2 | [x] | `UserAccessIT`, `UserAccessTokenIT`, `UserAccessServiceTest`. Test esistenti toccati: vedi sotto |
-| T4 | Chiave `error.lastAdmin` | etichette | AC15 | T2 | [x] | `error.json` it/en, fatta dal coder; verificata in `alert-error.spec.ts` |
+| T1 | `UserAccessService` con cache (60 s, svuotata alle modifiche) e convertitore del JWT che legge ruoli e stato dal database | coder | AC1, AC2, AC4 | — | [x] | D4. Cache per id utente, svuotata a fine transazione; id e login del token confrontati con il database; `401`/`503` problem+json; login ed endpoint pubblici dell'account ignorano il token. Revisione: `@DynamicUpdate` su `User` e lock in modifica e attivazione, login senza cache, `403` con corpo, `userId` solo intero |
+| T2 | Protezione dell'ultimo admin in `UserService`, con lock; `409` problem+json | coder | AC3 | — | [x] | Lock sulla riga `ROLE_ADMIN`; `409` con `message` `error.lastAdmin`, anche per `DELETE /api/authorities/ROLE_ADMIN` |
+| T3 | IT: stesso token prima e dopo la modifica, token alterato nei ruoli, concorrenza, numero di letture; adattare i test con token senza utente; aggiornare `sicurezza.md` | coder | AC1–AC4 | T1, T2 | [x] | `UserAccessIT`, `UserAccessTokenIT`, `UserAccessServiceTest`, `UserAccessAuthoritiesConverterTest`. Test esistenti toccati: vedi sotto |
+| T4 | Chiave `error.lastAdmin` | etichette | AC15 | T2 | [x] | `error.json` it/en, fatta dal coder; verificata in `alert-error.spec.ts`. Revisione: aggiunte `error.http.401` e `error.http.503` |
 
 **Test esistenti adattati in T3** (supporto e configurazione; nessuna asserzione cambiata o tolta):
 
@@ -21,7 +21,7 @@ PR per parte.
   database. I ruoli vengono da lì e non dal token.
 - `ProdManagementExposureIT`: tolta `OAuth2ResourceServerAutoConfiguration`, che serviva solo a leggere il claim `auth`.
 - `src/test/resources/config/application.yml`: tolta la proprietà `authorities-claim-name`, come in quello principale.
-- `alert-error.spec.ts`: aggiunto il caso del `409`.
+- `alert-error.spec.ts`: aggiunti i casi del `409` e della risposta senza corpo.
 
 ## B9b — Permessi e ruoli
 

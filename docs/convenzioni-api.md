@@ -97,6 +97,7 @@ Gli errori sono `application/problem+json`:
 - **`401 Unauthorized`** della security chain (token assente, scaduto, o di un utente disattivato o
   cancellato): header `WWW-Authenticate` e corpo problem+json. **`503`** se ruoli e stato dell'utente non
   sono leggibili: errore temporaneo, il token non va cancellato (B9, [`sicurezza.md`](sicurezza.md) §4.2).
+- **`403 Forbidden`**: corpo problem+json anche quando a rifiutare è la security chain (B9).
 - **`409 Conflict`** (type `.../problem/last-admin`, `message` `error.lastAdmin`): la modifica toglierebbe
   l'ultimo amministratore attivo (B9).
 - **`429 Too Many Requests`**: restituito dal rate limit sui tentativi di autenticazione

@@ -215,6 +215,7 @@ o cancellato restavano validi fino alla scadenza (24 ore, 30 giorni con *Ricorda
   `application/problem+json` con `WWW-Authenticate`, sempre con lo stesso messaggio. Il confronto
   dell'id impedisce che un token vecchio passi a un nuovo account con lo stesso login. Cambiare il
   login di un utente chiude quindi le sue sessioni.
+- Anche il `403` della security chain ha il corpo problem+json (`ProblemAccessDeniedHandler`).
 - **Database non leggibile → `503`**, mai accesso e mai ripiego sul claim. Non è un `401` perché il
   frontend cancellerebbe un token ancora valido.
 - Il claim **`auth` resta nel token** per compatibilità, ma non decide nulla: non va letto né nel
@@ -229,14 +230,27 @@ solo per ciò che non passa da `UserService`: un'altra istanza dell'app, una mod
 database. Codice del consumer che modifica utenti o ruoli senza `UserService` deve chiamare
 `UserAccessService.evictAfterTransaction(userId)`.
 
+**Scritture concorrenti.** Una modifica dell'utente (password, profilo, reset) non annulla una
+disattivazione fatta nello stesso momento: `User` ha `@DynamicUpdate` e scrive solo le colonne cambiate.
+La modifica dell'admin e l'attivazione leggono l'utente dal database con un lock. Il link di
+registrazione perde valore quando l'account viene attivato, anche se lo attiva l'admin: non può più
+riattivare un account disattivato.
+
+**Login e cache degli utenti.** Il login legge password, stato e ruoli dal database, non da
+`usersByLogin` e `usersByEmail`: una voce vecchia non fa passare credenziali superate. Queste cache si
+svuotano anche a fine transazione, ma durano un'ora e non riconoscono una lettura a cavallo del commit:
+in quel caso raro `GET /api/account` e il dettaglio di un utente possono mostrare dati vecchi. Nessun
+controllo di accesso le usa.
+
 **Ultimo admin.** `UserService` rifiuta con **`409`** (`error.lastAdmin`) di eliminare, disattivare o
 privare di `ROLE_ADMIN` l'unico admin **attivo**. Il controllo prende un lock sulla riga di
 `ROLE_ADMIN` in `jhi_authority` fino al commit, così due admin che si tolgono a vicenda non passano
-entrambi. `DELETE /api/authorities/ROLE_ADMIN` è impedito dalla chiave esterna finché qualcuno ha il
-ruolo. Codice del consumer che scrive direttamente con `UserRepository` aggira il controllo.
+entrambi. Anche `DELETE /api/authorities/ROLE_ADMIN` risponde `409`. Codice del
+consumer che scrive direttamente con `UserRepository` aggira il controllo.
 
 **Rigenerazione di JHipster.** Sono modificati a mano, e vanno ricontrollati, `SecurityConfiguration`,
-`SecurityJwtConfiguration`, `CacheConfiguration`, `UserService`, `ExceptionTranslator` e
+`SecurityJwtConfiguration`, `CacheConfiguration`, `User` (`@DynamicUpdate`), `UserService`,
+`DomainUserDetailsService`, `AuthorityResource`, `ExceptionTranslator`, `alert-error.ts` e
 `application.yml` (tolta `spring.security.oauth2.resourceserver.jwt.authorities-claim-name`).
 `UserAccessIT` e `UserAccessTokenIT` falliscono se i ruoli tornano a venire dal token.
 
