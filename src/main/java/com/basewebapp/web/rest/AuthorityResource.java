@@ -2,7 +2,9 @@ package com.basewebapp.web.rest;
 
 import com.basewebapp.domain.Authority;
 import com.basewebapp.repository.AuthorityRepository;
+import com.basewebapp.security.AuthoritiesConstants;
 import com.basewebapp.web.rest.errors.BadRequestAlertException;
+import com.basewebapp.web.rest.errors.LastAdminRequiredException;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -90,11 +92,16 @@ public class AuthorityResource {
      *
      * @param id the id of the authority to delete.
      * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}.
+     * @throws LastAdminRequiredException {@code 409 (Conflict)} if the authority is {@code ROLE_ADMIN}.
      */
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
     public ResponseEntity<Void> deleteAuthority(@PathVariable("id") String id) {
         LOG.debug("REST request to delete Authority : {}", id);
+        if (AuthoritiesConstants.ADMIN.equals(id)) {
+            // B9: senza ROLE_ADMIN non resterebbe nessun amministratore.
+            throw new LastAdminRequiredException();
+        }
         authorityRepository.deleteById(id);
         return ResponseEntity.noContent()
             .headers(HeaderUtil.createEntityDeletionAlert(applicationName, true, ENTITY_NAME, id))

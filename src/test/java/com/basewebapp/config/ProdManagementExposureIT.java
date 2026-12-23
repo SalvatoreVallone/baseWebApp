@@ -30,7 +30,6 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
-import org.springframework.boot.security.oauth2.server.resource.autoconfigure.OAuth2ResourceServerAutoConfiguration;
 import org.springframework.boot.servlet.autoconfigure.actuate.web.ServletManagementContextAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
@@ -63,8 +62,6 @@ import tech.jhipster.config.metric.JHipsterMetricsEndpointConfiguration;
     classes = { SecurityConfigurationSlice.class, JwtAuthenticationTestUtils.class }
 )
 @ImportAutoConfiguration({
-    // Converte il claim "auth" del JWT in authority (spring.security.oauth2.resourceserver.jwt.*).
-    OAuth2ResourceServerAutoConfiguration.class,
     WebMvcAutoConfiguration.class,
     JacksonAutoConfiguration.class,
     HttpMessageConvertersAutoConfiguration.class,

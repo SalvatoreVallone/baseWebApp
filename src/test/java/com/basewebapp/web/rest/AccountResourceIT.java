@@ -305,6 +305,30 @@ class AccountResourceIT {
 
     @Test
     @Transactional
+    void testRegisterDoesNotRemoveADeactivatedAccount() throws Exception {
+        User suspended = new User();
+        suspended.setLogin("suspended");
+        suspended.setEmail("suspended@example.com");
+        suspended.setPassword(RandomStringUtils.insecure().nextAlphanumeric(60));
+        suspended.setActivated(false);
+        Long suspendedId = userRepository.saveAndFlush(suspended).getId();
+
+        ManagedUserVM sameLogin = createInvalidUser("suspended", "password", "Bob", "Green", "bob@example.com", true);
+        ManagedUserVM sameEmail = createInvalidUser("bob", "password", "Bob", "Green", "suspended@example.com", true);
+        for (ManagedUserVM registration : List.of(sameLogin, sameEmail)) {
+            restAccountMockMvc
+                .perform(post("/api/register").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(registration)))
+                .andExpect(status().isBadRequest());
+        }
+
+        assertThat(userRepository.findOneByLogin("suspended")).map(User::getId).contains(suspendedId);
+        assertThat(userRepository.findOneByLogin("bob")).isEmpty();
+
+        userService.deleteUser("suspended");
+    }
+
+    @Test
+    @Transactional
     void testRegisterDuplicateEmail() throws Exception {
         // First user
         ManagedUserVM firstUser = new ManagedUserVM();

@@ -3,6 +3,8 @@ package com.basewebapp.config;
 import static com.basewebapp.security.SecurityUtils.JWT_ALGORITHM;
 
 import com.basewebapp.management.SecurityMetersService;
+import com.basewebapp.security.access.UserAccessAuthoritiesConverter;
+import com.basewebapp.security.access.UserAccessService;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.nimbusds.jose.util.Base64;
 import javax.crypto.SecretKey;
@@ -16,6 +18,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 
 @Configuration
 public class SecurityJwtConfiguration {
@@ -53,6 +56,14 @@ public class SecurityJwtConfiguration {
     @Bean
     public JwtEncoder jwtEncoder() {
         return new NimbusJwtEncoder(new ImmutableSecret<>(getSecretKey()));
+    }
+
+    /** B9: ruoli e stato dell'utente dal database a ogni richiesta, non dal claim {@code auth}. */
+    @Bean
+    public JwtAuthenticationConverter jwtAuthenticationConverter(UserAccessService userAccessService) {
+        var converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(new UserAccessAuthoritiesConverter(userAccessService));
+        return converter;
     }
 
     private SecretKey getSecretKey() {
