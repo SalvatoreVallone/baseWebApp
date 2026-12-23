@@ -52,6 +52,16 @@ public interface UserAccessRepository extends org.springframework.data.repositor
     @Query("select u from User u where u.activationKey = :activationKey")
     Optional<User> lockUserByActivationKey(@Param("activationKey") String activationKey);
 
+    /** Come {@link #lockUser}: una registrazione concorrente vede l'attivazione appena confermata. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.login = :login")
+    Optional<User> lockUserByLogin(@Param("login") String login);
+
+    /** Come {@link #lockUserByLogin}, per email. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where lower(u.email) = lower(:email)")
+    Optional<User> lockUserByEmail(@Param("email") String email);
+
     /** L'utente con i ruoli dal database, non dalla cache di secondo livello. */
     @Query("select u from User u left join fetch u.authorities where u.id = :userId")
     Optional<User> findWithAuthorities(@Param("userId") Long userId);

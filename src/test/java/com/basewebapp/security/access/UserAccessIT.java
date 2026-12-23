@@ -350,6 +350,21 @@ class UserAccessIT {
     }
 
     @Test
+    void activationShouldWinOverConcurrentRegistration() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.USER);
+        setActivated(List.of(alice.getId()), false);
+        saveActivationKey(alice, ACTIVATION_KEY, Instant.now());
+        AdminUserDTO again = dto(alice);
+        CompletableFuture<User> second = transaction.execute(status -> {
+            assertThat(userService.activateRegistration(ACTIVATION_KEY)).isPresent();
+            userRepository.flush();
+            return startBlocked(() -> userService.registerUser(again, "attacker-password"));
+        });
+        assertThatThrownBy(() -> second.get(10, TimeUnit.SECONDS)).hasMessageContaining("already used");
+        assertStored(alice, true, AuthoritiesConstants.USER);
+    }
+
+    @Test
     void registrationLinkShouldNotReactivateADeactivatedAccount() {
         User alice = createUser(ALICE, AuthoritiesConstants.USER);
         setActivated(List.of(alice.getId()), false);

@@ -109,18 +109,21 @@ public class UserService {
     }
 
     public User registerUser(AdminUserDTO userDTO, String password) {
-        userRepository.findOneByLogin(userDTO.getLogin().toLowerCase()).ifPresent(existingUser -> {
+        // B9: con lock, altrimenti cancellerebbe un account attivato nel frattempo.
+        userAccessRepository.lockUserByLogin(userDTO.getLogin().toLowerCase()).ifPresent(existingUser -> {
             boolean removed = removeNonActivatedUser(existingUser);
             if (!removed) {
                 throw new UsernameAlreadyUsedException();
             }
         });
-        userRepository.findOneByEmailIgnoreCase(userDTO.getEmail()).ifPresent(existingUser -> {
-            boolean removed = removeNonActivatedUser(existingUser);
-            if (!removed) {
-                throw new EmailAlreadyUsedException();
-            }
-        });
+        Optional.ofNullable(userDTO.getEmail())
+            .flatMap(userAccessRepository::lockUserByEmail)
+            .ifPresent(existingUser -> {
+                boolean removed = removeNonActivatedUser(existingUser);
+                if (!removed) {
+                    throw new EmailAlreadyUsedException();
+                }
+            });
         User newUser = new User();
         String encryptedPassword = passwordEncoder.encode(password);
         newUser.setLogin(userDTO.getLogin().toLowerCase());
@@ -246,12 +249,18 @@ public class UserService {
     }
 
     public void deleteUser(String login) {
-        userRepository.findOneByLogin(login).ifPresent(user -> {
-            checkNotLastAdmin(user.getId());
-            userRepository.delete(user);
-            this.clearUserCaches(user);
-            LOG.debug("Deleted User: {}", user);
-        });
+        userRepository
+            .findOneByLogin(login)
+            .map(User::getId)
+            .ifPresent(id -> {
+                checkNotLastAdmin(id);
+                // B9: con lock, altrimenti un cambio di ruoli concorrente fa fallire la cancellazione.
+                userAccessRepository.lockUser(id).ifPresent(user -> {
+                    userRepository.delete(user);
+                    this.clearUserCaches(user);
+                    LOG.debug("Deleted User: {}", user);
+                });
+            });
     }
 
     /**
