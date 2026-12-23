@@ -119,6 +119,15 @@ describe('Alert Error Component', () => {
       expect(comp.alerts()[0].translationKey).toBe('Bad Request');
     });
 
+    it.each([400, 403, 503])('should fall back to the status message on status %i without body', status => {
+      // GIVEN
+      const response = new HttpErrorResponse({ url: 'http://localhost:8080/api/foos', headers: new HttpHeaders(), status, error: null });
+      eventManager.broadcast({ name: 'baseWebApp.httpError', content: response });
+      // THEN
+      expect(comp.alerts()).toHaveLength(1);
+      expect(comp.alerts()[0].translationKey).toBe(`error.http.${status}`);
+    });
+
     it('should display an alert on status 400 for invalid parameters', () => {
       // GIVEN
       const response = new HttpErrorResponse({

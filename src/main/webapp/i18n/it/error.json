@@ -3,10 +3,12 @@
     "title": "Pagina di errore!",
     "http": {
       "400": "Richiesta non valida.",
+      "401": "Accesso non effettuato o sessione non più valida.",
       "403": "Non si dispone dei privilegi sufficienti per accedere a questa pagina.",
       "404": "La pagina non esiste.",
       "405": "Il metodo HTTP utilizzato non è supportato per questo URL.",
-      "500": "Errore interno del server."
+      "500": "Errore interno del server.",
+      "503": "Il servizio è temporaneamente non disponibile."
     },
     "concurrencyFailure": "Un altro utente ha modificato questi dati nello stesso momento. Le tue modifiche sono state rifiutate.",
     "validation": "Errore di validazione sul server.",

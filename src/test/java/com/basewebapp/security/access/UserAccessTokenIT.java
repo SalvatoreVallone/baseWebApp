@@ -61,7 +61,13 @@ class UserAccessTokenIT {
         String forged = createValidTokenForUser(jwtKey, "user", List.of(AuthoritiesConstants.ADMIN));
 
         call(AUTHENTICATED, forged).andExpect(status().isNoContent());
-        call(ADMIN_ONLY, forged).andExpect(status().isForbidden());
+        call(ADMIN_ONLY, forged)
+            .andExpect(status().isForbidden())
+            .andExpect(header().exists(WWW_AUTHENTICATE))
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(jsonPath("$.path").value(ADMIN_ONLY))
+            .andExpect(jsonPath("$.message").value("error.http.403"));
     }
 
     @Test

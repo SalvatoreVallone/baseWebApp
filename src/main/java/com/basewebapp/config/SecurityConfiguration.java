@@ -6,6 +6,7 @@ import com.basewebapp.management.SecurityMetersService;
 import com.basewebapp.security.*;
 import com.basewebapp.web.filter.LoginRateLimitFilter;
 import com.basewebapp.web.filter.SpaWebFilter;
+import com.basewebapp.web.rest.errors.ProblemAccessDeniedHandler;
 import com.basewebapp.web.rest.errors.ProblemAuthenticationEntryPoint;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
@@ -20,7 +21,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
-import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
@@ -129,7 +129,7 @@ public class SecurityConfiguration {
             })
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(exceptions ->
-                exceptions.authenticationEntryPoint(authenticationEntryPoint).accessDeniedHandler(new BearerTokenAccessDeniedHandler())
+                exceptions.authenticationEntryPoint(authenticationEntryPoint).accessDeniedHandler(new ProblemAccessDeniedHandler())
             )
             // B9: ruoli e stato dell'utente dal database, non dal claim "auth". Vedi docs/sicurezza.md §4.2.
             .oauth2ResourceServer(oauth2 ->
