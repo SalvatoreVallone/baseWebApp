@@ -146,8 +146,13 @@ public class UserService {
         return newUser;
     }
 
+    /**
+     * Libera login ed email di una registrazione mai confermata. Un account disattivato dall'admin non ha
+     * la chiave di attivazione e resta: altrimenti chiunque potrebbe cancellarlo registrandosi al suo
+     * posto (B9, docs/sicurezza.md §4.2).
+     */
     private boolean removeNonActivatedUser(User existingUser) {
-        if (existingUser.isActivated()) {
+        if (existingUser.isActivated() || existingUser.getActivationKey() == null) {
             return false;
         }
         userRepository.delete(existingUser);
