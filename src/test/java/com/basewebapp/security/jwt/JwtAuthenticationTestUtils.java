@@ -3,7 +3,9 @@ package com.basewebapp.security.jwt;
 import static com.basewebapp.security.AuthoritiesConstants.ADMIN;
 import static com.basewebapp.security.SecurityUtils.AUTHORITIES_CLAIM;
 import static com.basewebapp.security.SecurityUtils.JWT_ALGORITHM;
+import static com.basewebapp.security.SecurityUtils.USER_ID_CLAIM;
 
+import com.basewebapp.security.access.TestUserAccessService;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.nimbusds.jose.util.Base64;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -47,7 +49,11 @@ public class JwtAuthenticationTestUtils {
             .issuedAt(now)
             .expiresAt(now.plusSeconds(60))
             .subject(user)
-            .claims(customClaim -> customClaim.put(AUTHORITIES_CLAIM, authorities))
+            .claims(customClaim -> {
+                customClaim.put(AUTHORITIES_CLAIM, authorities);
+                // B9: come i token veri; senza userId il token è rifiutato.
+                TestUserAccessService.userId(user).ifPresent(userId -> customClaim.put(USER_ID_CLAIM, userId));
+            })
             .build();
 
         JwsHeader jwsHeader = JwsHeader.with(JWT_ALGORITHM).build();

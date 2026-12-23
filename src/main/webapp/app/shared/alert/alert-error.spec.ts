@@ -61,6 +61,29 @@ describe('Alert Error Component', () => {
       expect(comp.alerts()[1].translationKey).toBe('Second Error Message');
     });
 
+    // B9: il 409 dell'ultimo amministratore, come lo restituisce ExceptionTranslator
+    it('should display the translated message of a 409 problem', () => {
+      // GIVEN
+      const response = new HttpErrorResponse({
+        url: 'http://localhost:8080/api/admin/users/admin',
+        headers: new HttpHeaders(),
+        status: 409,
+        statusText: 'Conflict',
+        error: {
+          type: 'https://www.jhipster.tech/problem/last-admin',
+          title: 'Conflict',
+          status: 409,
+          detail: 'At least one active administrator is required',
+          path: '/api/admin/users/admin',
+          message: 'error.lastAdmin',
+        },
+      });
+      eventManager.broadcast({ name: 'baseWebApp.httpError', content: response });
+      // THEN
+      expect(comp.alerts()).toHaveLength(1);
+      expect(comp.alerts()[0].translationKey).toBe('error.lastAdmin');
+    });
+
     it('should display an alert on status 400 for generic error', () => {
       // GIVEN
       const response = new HttpErrorResponse({
@@ -94,6 +117,15 @@ describe('Alert Error Component', () => {
       // THEN
       expect(comp.alerts()).toHaveLength(1);
       expect(comp.alerts()[0].translationKey).toBe('Bad Request');
+    });
+
+    it.each([400, 403, 503])('should fall back to the status message on status %i without body', status => {
+      // GIVEN
+      const response = new HttpErrorResponse({ url: 'http://localhost:8080/api/foos', headers: new HttpHeaders(), status, error: null });
+      eventManager.broadcast({ name: 'baseWebApp.httpError', content: response });
+      // THEN
+      expect(comp.alerts()).toHaveLength(1);
+      expect(comp.alerts()[0].translationKey).toBe(`error.http.${status}`);
     });
 
     it('should display an alert on status 400 for invalid parameters', () => {

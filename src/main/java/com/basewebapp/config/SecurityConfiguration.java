@@ -6,6 +6,8 @@ import com.basewebapp.management.SecurityMetersService;
 import com.basewebapp.security.*;
 import com.basewebapp.web.filter.LoginRateLimitFilter;
 import com.basewebapp.web.filter.SpaWebFilter;
+import com.basewebapp.web.rest.errors.ProblemAccessDeniedHandler;
+import com.basewebapp.web.rest.errors.ProblemAuthenticationEntryPoint;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,11 +18,15 @@ import org.springframework.security.config.annotation.web.configurers.HeadersCon
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
-import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import tech.jhipster.config.JHipsterProperties;
 
 @Configuration
@@ -35,16 +41,20 @@ public class SecurityConfiguration {
 
     private final ObjectProvider<ApiAuthorizationCustomizer> apiAuthorizationCustomizers;
 
+    private final JwtAuthenticationConverter jwtAuthenticationConverter;
+
     public SecurityConfiguration(
         JHipsterProperties jHipsterProperties,
         LoginRateLimiter loginRateLimiter,
         SecurityMetersService securityMetersService,
-        ObjectProvider<ApiAuthorizationCustomizer> apiAuthorizationCustomizers
+        ObjectProvider<ApiAuthorizationCustomizer> apiAuthorizationCustomizers,
+        JwtAuthenticationConverter jwtAuthenticationConverter
     ) {
         this.jHipsterProperties = jHipsterProperties;
         this.loginRateLimiter = loginRateLimiter;
         this.securityMetersService = securityMetersService;
         this.apiAuthorizationCustomizers = apiAuthorizationCustomizers;
+        this.jwtAuthenticationConverter = jwtAuthenticationConverter;
     }
 
     @Bean
@@ -54,6 +64,7 @@ public class SecurityConfiguration {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) {
+        var authenticationEntryPoint = new ProblemAuthenticationEntryPoint();
         http.cors(withDefaults())
             .csrf(csrf -> csrf.disable())
             .addFilterAfter(new SpaWebFilter(), BasicAuthenticationFilter.class)
@@ -118,11 +129,33 @@ public class SecurityConfiguration {
             })
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(exceptions ->
-                exceptions
-                    .authenticationEntryPoint(new BearerTokenAuthenticationEntryPoint())
-                    .accessDeniedHandler(new BearerTokenAccessDeniedHandler())
+                exceptions.authenticationEntryPoint(authenticationEntryPoint).accessDeniedHandler(new ProblemAccessDeniedHandler())
             )
-            .oauth2ResourceServer(oauth2 -> oauth2.jwt(withDefaults()));
+            // B9: ruoli e stato dell'utente dal database, non dal claim "auth". Vedi docs/sicurezza.md §4.2.
+            .oauth2ResourceServer(oauth2 ->
+                oauth2
+                    .bearerTokenResolver(bearerTokenResolver())
+                    .authenticationEntryPoint(authenticationEntryPoint)
+                    .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+            );
         return http.build();
+    }
+
+    /**
+     * B9: login, registrazione, attivazione e reset della password ignorano il token. Il frontend lo
+     * allega a ogni richiesta: senza, un token non più valido (scaduto, utente disattivato o
+     * cancellato) farebbe rispondere {@code 401} anche a chi sta facendo un nuovo login.
+     */
+    private static BearerTokenResolver bearerTokenResolver() {
+        var paths = PathPatternRequestMatcher.withDefaults();
+        RequestMatcher ignoresToken = new OrRequestMatcher(
+            paths.matcher(HttpMethod.POST, "/api/authenticate"),
+            paths.matcher("/api/register"),
+            paths.matcher("/api/activate"),
+            paths.matcher("/api/account/reset-password/init"),
+            paths.matcher("/api/account/reset-password/finish")
+        );
+        var defaultResolver = new DefaultBearerTokenResolver();
+        return request -> ignoresToken.matches(request) ? null : defaultResolver.resolve(request);
     }
 }

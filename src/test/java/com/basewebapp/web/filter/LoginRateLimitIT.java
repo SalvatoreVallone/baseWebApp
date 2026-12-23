@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.basewebapp.IntegrationTest;
 import com.basewebapp.web.rest.vm.LoginVM;
+import java.net.URI;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -62,6 +63,11 @@ class LoginRateLimitIT {
             .andExpect(jsonPath("$.status").value(429))
             .andExpect(jsonPath("$.path").value("/api/authenticate"))
             .andExpect(jsonPath("$.id_token").doesNotExist());
+
+        // La forma codificata raggiunge lo stesso endpoint: non deve aggirare il limite.
+        mockMvc
+            .perform(post(URI.create("/api/%61uthenticate")).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isTooManyRequests());
 
         // Il GET di verifica della sessione non è soggetto al rate limit.
         mockMvc.perform(get("/api/authenticate")).andExpect(status().isUnauthorized());

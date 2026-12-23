@@ -17,10 +17,14 @@ import org.apache.commons.lang3.StringUtils;
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * A user.
  */
+// B9: si scrivono solo le colonne cambiate. Senza, chi cambia la propria password mentre un admin lo
+// disattiva riscriverebbe anche activated = true, letto prima. Vedi docs/sicurezza.md §4.2.
+@DynamicUpdate
 @Entity
 @Table(name = "jhi_user")
 @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)

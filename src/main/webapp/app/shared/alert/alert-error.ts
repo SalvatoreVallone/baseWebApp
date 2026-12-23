@@ -87,9 +87,11 @@ export class AlertError implements OnDestroy {
       this.addErrorAlert(message.errorKey, message.errorKey, alertData);
     } else if (message.errorMessage) {
       this.addErrorAlert(message.errorMessage);
-    } else if (httpErrorResponse.error !== '' && httpErrorResponse.error.fieldErrors) {
+    } else if (!httpErrorResponse.error) {
+      this.handleEmptyError(httpErrorResponse);
+    } else if (httpErrorResponse.error.fieldErrors) {
       this.handleFieldsError(httpErrorResponse);
-    } else if (httpErrorResponse.error !== '' && httpErrorResponse.error.message) {
+    } else if (httpErrorResponse.error.message) {
       this.addErrorAlert(
         httpErrorResponse.error.detail ?? httpErrorResponse.error.message,
         httpErrorResponse.error.message,
@@ -101,7 +103,9 @@ export class AlertError implements OnDestroy {
   }
 
   private handleDefaultError(httpErrorResponse: HttpErrorResponse): void {
-    if (httpErrorResponse.error !== '' && httpErrorResponse.error.message) {
+    if (!httpErrorResponse.error) {
+      this.handleEmptyError(httpErrorResponse);
+    } else if (httpErrorResponse.error.message) {
       this.addErrorAlert(
         httpErrorResponse.error.detail ?? httpErrorResponse.error.message,
         httpErrorResponse.error.message,
@@ -110,6 +114,11 @@ export class AlertError implements OnDestroy {
     } else {
       this.addErrorAlert(httpErrorResponse.error, httpErrorResponse.error);
     }
+  }
+
+  /** B9: risposta senza corpo (es. da un proxy); senza una traduzione per lo stato resta il messaggio di Angular. */
+  private handleEmptyError(httpErrorResponse: HttpErrorResponse): void {
+    this.addErrorAlert(httpErrorResponse.message, `error.http.${httpErrorResponse.status}`);
   }
 
   private handleFieldsError(httpErrorResponse: HttpErrorResponse): void {

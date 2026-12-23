@@ -94,6 +94,12 @@ Gli errori sono `application/problem+json`:
 - Errori di business custom: estendere `BadRequestAlertException` (o lanciare una sottoclasse di
   `AbstractThrowableProblem`) con `type`/`title`/`status` coerenti.
 - Non esporre stacktrace o dettagli interni in prod (default JHipster già conservativo).
+- **`401 Unauthorized`** della security chain (token assente, scaduto, o di un utente disattivato o
+  cancellato): header `WWW-Authenticate` e corpo problem+json. **`503`** se ruoli e stato dell'utente non
+  sono leggibili: errore temporaneo, il token non va cancellato (B9, [`sicurezza.md`](sicurezza.md) §4.2).
+- **`403 Forbidden`**: corpo problem+json anche quando a rifiutare è la security chain (B9).
+- **`409 Conflict`** (type `.../problem/last-admin`, `message` `error.lastAdmin`): la modifica toglierebbe
+  l'ultimo amministratore attivo (B9).
 - **`429 Too Many Requests`**: restituito dal rate limit sui tentativi di autenticazione
   (type `.../problem/too-many-requests`) con header **`Retry-After`** in secondi. I client — web e
   nativi — devono trattarlo come errore temporaneo: messaggio dedicato e **nessun** ritentativo
@@ -208,6 +214,8 @@ Sintesi verificata sulla base (2026-10-04); la review sistematica e l'hardening 
   (non cookie). Se si introduce auth via cookie, **riattivare** il CSRF.
 - **XSS:** API JSON + auto-escaping Angular + CSP. Evitare `innerHTML`/`bypassSecurityTrust` su input
   utente. Irrigidimento CSP/HSTS in prod → step B2.
+- **Ruoli (B9):** letti dal database a ogni richiesta (cache di 60 secondi svuotata alle modifiche), non
+  dal token: vedi [`sicurezza.md`](sicurezza.md) §4.2.
 - **Access control (B7):** le regole di `SecurityConfiguration`, in ordine (vince la prima che
   corrisponde):
   1. risorse statiche ed endpoint pubblici di framework (`/api/authenticate`, `/api/register`,
