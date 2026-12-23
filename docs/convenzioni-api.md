@@ -99,7 +99,10 @@ Gli errori sono `application/problem+json`:
   sono leggibili: errore temporaneo, il token non va cancellato (B9, [`sicurezza.md`](sicurezza.md) §4.2).
 - **`403 Forbidden`**: corpo problem+json anche quando a rifiutare è la security chain (B9).
 - **`409 Conflict`** (type `.../problem/last-admin`, `message` `error.lastAdmin`): la modifica toglierebbe
-  l'ultimo amministratore attivo (B9).
+  l'ultimo amministratore attivo (B9). Con `message` `error.dataIntegrity`: il database rifiuta la
+  modifica (record ancora riferito da altri, valore duplicato, colonna obbligatoria vuota). Il testo è
+  generico e il `detail` non cita tabelle o vincoli in nessun profilo: se serve un messaggio preciso, il
+  servizio controlla prima e lancia un errore proprio.
 - **`429 Too Many Requests`**: restituito dal rate limit sui tentativi di autenticazione
   (type `.../problem/too-many-requests`) con header **`Retry-After`** in secondi. I client — web e
   nativi — devono trattarlo come errore temporaneo: messaggio dedicato e **nessun** ritentativo
@@ -254,5 +257,6 @@ Sintesi verificata sulla base (2026-10-04); la review sistematica e l'hardening 
   tutti gli endpoint registrati sotto `/api/**` e li chiama come anonimo, `ROLE_USER` e `ROLE_ADMIN`:
   l'esito atteso viene dalle stesse regole, più le eccezioni che la sottoclasse dichiara in
   `exceptions()`. Nella base la sottoclasse è `ApiAuthorizationMatrixIT`; il consumer ne scrive una
-  con le sole aperture dei suoi customizer. Un endpoint aperto e non dichiarato fa fallire il test con
+  con le sole aperture dei suoi customizer. La transazione con rollback è nella classe astratta: le
+  chiamate come admin sono vere, `DELETE` compresi, e non devono lasciare modifiche nel database. Un endpoint aperto e non dichiarato fa fallire il test con
   metodo e percorso.

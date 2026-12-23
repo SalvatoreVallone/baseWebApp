@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -211,6 +212,8 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
             return ErrorConstants.ERR_VALIDATION;
         } else if (err instanceof ConcurrencyFailureException || err.getCause() instanceof ConcurrencyFailureException) {
             return ErrorConstants.ERR_CONCURRENCY_FAILURE;
+        } else if (err instanceof DataIntegrityViolationException) {
+            return ErrorConstants.ERR_DATA_INTEGRITY;
         }
         return null;
     }
@@ -226,20 +229,26 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         // The message of such an exception is its whole body, the message key of the problem tells the error
         if (err instanceof ErrorResponseException exp && exp.getBody() instanceof ProblemDetailWithCause) return null;
 
+        // In ogni profilo: il messaggio del database cita tabelle, colonne, vincoli e valori
+        if (err instanceof DataIntegrityViolationException) return "The operation conflicts with existing data";
+
+        String message = err.getCause() != null ? err.getCause().getMessage() : err.getMessage();
         Collection<String> activeProfiles = List.of(env.getActiveProfiles());
         if (activeProfiles.contains(JHipsterConstants.SPRING_PROFILE_PRODUCTION)) {
             if (err instanceof HttpMessageConversionException) return "Unable to convert http message";
             if (err instanceof DataAccessException) return "Failure during data access";
             if (err instanceof PropertyReferenceException) return "Invalid sort property";
-            if (containsPackageName(err.getMessage())) return "Unexpected runtime exception";
+            if (containsPackageName(message)) return "Unexpected runtime exception";
         }
-        return err.getCause() != null ? err.getCause().getMessage() : err.getMessage();
+        return message;
     }
 
     private HttpStatus getMappedStatus(Throwable err) {
         // Where we disagree with Spring defaults
         if (err instanceof AccessDeniedException) return HttpStatus.FORBIDDEN;
         if (err instanceof ConcurrencyFailureException) return HttpStatus.CONFLICT;
+        // Record ancora riferito da altri, valore duplicato, colonna obbligatoria vuota
+        if (err instanceof DataIntegrityViolationException) return HttpStatus.CONFLICT;
         if (err instanceof AuthenticationException) return HttpStatus.UNAUTHORIZED;
         if (err instanceof ConstraintViolationException) return HttpStatus.BAD_REQUEST;
         return null;

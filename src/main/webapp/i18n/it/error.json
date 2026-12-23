@@ -11,6 +11,7 @@
       "503": "Il servizio è temporaneamente non disponibile."
     },
     "concurrencyFailure": "Un altro utente ha modificato questi dati nello stesso momento. Le tue modifiche sono state rifiutate.",
+    "dataIntegrity": "Operazione non riuscita: i dati sono in conflitto con altri già presenti o collegati.",
     "validation": "Errore di validazione sul server.",
     "lastAdmin": "Deve restare almeno un amministratore attivo."
   }
