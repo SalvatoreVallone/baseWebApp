@@ -10,7 +10,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +17,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -31,7 +31,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <p>Protegge solo le richieste <strong>POST</strong> ai percorsi configurati
  * ({@code application.security.login-rate-limit.paths}): il {@code GET /api/authenticate}, che
- * verifica solo la sessione corrente, non è interessato.</p>
+ * verifica solo la sessione corrente, non è interessato. Il confronto usa lo stesso matcher della
+ * security chain, sul percorso decodificato: con la URI grezza {@code /api/%61uthenticate} farebbe il
+ * login senza essere contato.</p>
  */
 public class LoginRateLimitFilter extends OncePerRequestFilter {
 
@@ -92,13 +94,12 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
         if (!loginRateLimiter.isEnabled() || !HttpMethod.POST.matches(request.getMethod())) {
             return Optional.empty();
         }
-        List<String> paths = loginRateLimiter.protectedPaths();
-        if (paths.isEmpty()) {
-            return Optional.empty();
-        }
-        // Request URI includes the contextPath if any, removed it.
-        String path = request.getRequestURI().substring(request.getContextPath().length());
-        return paths.stream().filter(path::equals).findFirst();
+        PathPatternRequestMatcher.Builder matchers = PathPatternRequestMatcher.withDefaults();
+        return loginRateLimiter
+            .protectedPaths()
+            .stream()
+            .filter(path -> matchers.matcher(path).matches(request))
+            .findFirst();
     }
 
     /**
