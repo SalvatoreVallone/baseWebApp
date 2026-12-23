@@ -77,7 +77,7 @@ export class UserManagementFormService {
         validators: [Validators.maxLength(50)],
       }),
       email: new FormControl(userManagementRawValue.email, {
-        validators: [Validators.required, Validators.email, Validators.minLength(5), Validators.maxLength(191)],
+        validators: [Validators.required, Validators.email, Validators.minLength(5), Validators.maxLength(254)],
       }),
       activated: new FormControl(userManagementRawValue.activated),
       langKey: new FormControl(userManagementRawValue.langKey, {

@@ -57,6 +57,17 @@ describe('UserManagement Form Service', () => {
           }),
         );
       });
+
+      it('should accept an email of 254 characters and reject one of 255, like the API', () => {
+        const formGroup = service.createUserManagementFormGroup();
+        const email = (length: number): string => `${'a'.repeat(64)}@${'b'.repeat(length - 70)}.test`;
+
+        formGroup.controls.email.setValue(email(254));
+        expect(formGroup.controls.email.hasError('maxlength')).toBe(false);
+
+        formGroup.controls.email.setValue(email(255));
+        expect(formGroup.controls.email.hasError('maxlength')).toBe(true);
+      });
     });
 
     describe('getUserManagement', () => {
