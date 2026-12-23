@@ -9,11 +9,16 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionStatus;
 
 /**
  * Prova di {@link AbstractApiAuthorizationMatrixIT} (B7, AC7): un customizer apre a tutti gli
  * autenticati le letture di un CRUD; se l'apertura non è dichiarata fra le eccezioni la matrice
- * fallisce indicando metodo e percorso, se è dichiarata passa. Contesto a fette, senza database.
+ * fallisce indicando metodo e percorso, se è dichiarata passa. Contesto a fette, senza database: la
+ * transazione che la matrice pretende è finta.
  */
 class ApiAuthorizationMatrixSelfTestIT {
 
@@ -51,6 +56,35 @@ class ApiAuthorizationMatrixSelfTestIT {
         @Bean
         ApiAuthorizationCustomizer openReadsToAuthenticated() {
             return authz -> authz.requestMatchers(HttpMethod.GET, "/api/test-entities/**").authenticated();
+        }
+
+        @Bean
+        PlatformTransactionManager transactionManagerWithoutDatabase() {
+            return new NoOpTransactionManager();
+        }
+    }
+
+    @SuppressWarnings("serial")
+    static class NoOpTransactionManager extends AbstractPlatformTransactionManager {
+
+        @Override
+        protected Object doGetTransaction() {
+            return new Object();
+        }
+
+        @Override
+        protected void doBegin(Object transaction, TransactionDefinition definition) {
+            // Nessun database.
+        }
+
+        @Override
+        protected void doCommit(DefaultTransactionStatus status) {
+            // Nessun database.
+        }
+
+        @Override
+        protected void doRollback(DefaultTransactionStatus status) {
+            // Nessun database.
         }
     }
 }
