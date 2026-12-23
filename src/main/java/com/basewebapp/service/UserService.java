@@ -24,6 +24,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tech.jhipster.security.RandomUtil;
 
 /**
@@ -67,7 +69,8 @@ public class UserService {
         // La activation key non va nei log: chi li legge potrebbe attivare l'account al posto
         // dell'utente. Vedi docs/sicurezza.md §5.2 (triage CodeQL, step B3b).
         LOG.debug("Activating user from the submitted activation key");
-        return userRepository.findOneByActivationKey(key).map(user -> {
+        // B9: con lock, altrimenti un doppio clic sul link potrebbe riattivare un account disattivato nel frattempo.
+        return userAccessRepository.lockUserByActivationKey(key).map(user -> {
             // activate given user for the registration key.
             user.setActivated(true);
             user.setActivationKey(null);
@@ -200,9 +203,11 @@ public class UserService {
             // Prima di leggere l'utente: chi aspetta il lock deve vedere le modifiche di chi lo aveva.
             checkNotLastAdmin(userDTO.getId());
         }
-        return Optional.of(userRepository.findById(userDTO.getId()))
-            .filter(Optional::isPresent)
-            .map(Optional::get)
+        // B9: stato e ruoli attuali, bloccati fino al commit: su una lettura vecchia Hibernate non scriverebbe
+        // una modifica che gli sembra già fatta (disattivazione o ruolo tolto).
+        return userAccessRepository
+            .lockUser(userDTO.getId())
+            .flatMap(user -> userAccessRepository.findWithAuthorities(user.getId()))
             .map(user -> {
                 this.clearUserCaches(user);
                 user.setLogin(userDTO.getLogin().toLowerCase());
@@ -212,6 +217,10 @@ public class UserService {
                     user.setEmail(userDTO.getEmail().toLowerCase());
                 }
                 user.setImageUrl(userDTO.getImageUrl());
+                if (user.isActivated() || userDTO.isActivated()) {
+                    // B9: l'attivazione è avvenuta: il link della registrazione non deve riattivare l'account.
+                    user.setActivationKey(null);
+                }
                 user.setActivated(userDTO.isActivated());
                 user.setLangKey(userDTO.getLangKey());
                 Set<Authority> managedAuthorities = user.getAuthorities();
@@ -253,6 +262,7 @@ public class UserService {
         SecurityUtils.getCurrentUserLogin()
             .flatMap(userRepository::findOneByLogin)
             .ifPresent(user -> {
+                this.clearUserCaches(user);
                 user.setFirstName(firstName);
                 user.setLastName(lastName);
                 if (email != null) {
@@ -341,11 +351,26 @@ public class UserService {
     }
 
     private void clearUserCaches(User user) {
-        // B9: stato e ruoli usati per autorizzare le richieste, svuotati solo dopo il commit.
+        // B9: stato e ruoli usati per autorizzare le richieste, svuotati solo a fine transazione.
         userAccessService.evictAfterTransaction(user.getId());
-        Objects.requireNonNull(cacheManager.getCache(UserRepository.USERS_BY_LOGIN_CACHE)).evictIfPresent(user.getLogin());
-        if (user.getEmail() != null) {
-            Objects.requireNonNull(cacheManager.getCache(UserRepository.USERS_BY_EMAIL_CACHE)).evictIfPresent(user.getEmail());
+        String login = user.getLogin();
+        String email = user.getEmail();
+        evictUser(login, email);
+        // B9: di nuovo a fine transazione, perché una richiesta concorrente può rimetterci lo stato vecchio.
+        TransactionSynchronizationManager.registerSynchronization(
+            new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    evictUser(login, email);
+                }
+            }
+        );
+    }
+
+    private void evictUser(String login, String email) {
+        Objects.requireNonNull(cacheManager.getCache(UserRepository.USERS_BY_LOGIN_CACHE)).evictIfPresent(login);
+        if (email != null) {
+            Objects.requireNonNull(cacheManager.getCache(UserRepository.USERS_BY_EMAIL_CACHE)).evictIfPresent(email);
         }
     }
 }

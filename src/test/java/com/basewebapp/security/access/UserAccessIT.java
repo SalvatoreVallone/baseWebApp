@@ -16,6 +16,7 @@ import com.basewebapp.IntegrationTest;
 import com.basewebapp.domain.User;
 import com.basewebapp.repository.AuthorityRepository;
 import com.basewebapp.repository.UserAccessRepository;
+import com.basewebapp.repository.UserAccessRepository.UserAccessRow;
 import com.basewebapp.repository.UserRepository;
 import com.basewebapp.security.AuthoritiesConstants;
 import com.basewebapp.service.LastAdminException;
@@ -29,6 +30,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -36,6 +38,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -49,6 +52,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -72,6 +77,8 @@ class UserAccessIT {
     private static final String ALICE = PREFIX + "alice";
     private static final String BOB = PREFIX + "bob";
     private static final String PASSWORD = "b9-password";
+    private static final String RESET_KEY = "b9-reset-key";
+    private static final String ACTIVATION_KEY = "b9-activation-key";
     private static final String ADMIN_ONLY = "/api/admin/users";
     private static final String AUTHENTICATED = "/api/authenticate";
 
@@ -175,10 +182,10 @@ class UserAccessIT {
         User alice = createUser(ALICE, AuthoritiesConstants.USER);
         String token = login(ALICE);
         setActivated(List.of(alice.getId()), false);
-        saveActivationKey(alice, "b9-activation-key", Instant.now());
+        saveActivationKey(alice, ACTIVATION_KEY, Instant.now());
         call(AUTHENTICATED, token).andExpect(status().isUnauthorized());
 
-        userService.activateRegistration("b9-activation-key");
+        userService.activateRegistration(ACTIVATION_KEY);
 
         call(AUTHENTICATED, token).andExpect(status().isNoContent());
     }
@@ -285,10 +292,158 @@ class UserAccessIT {
             update(alice, dto -> dto.setAuthorities(Set.of(AuthoritiesConstants.USER)));
             userRepository.flush();
             // Un altro thread, quindi un'altra transazione: prima del commit vede ancora il ruolo vecchio.
-            assertThat(CompletableFuture.supplyAsync(() -> statusOf(ADMIN_ONLY, token)).join()).isEqualTo(200);
+            inAnotherTransaction(() -> assertThat(statusOf(ADMIN_ONLY, token)).isEqualTo(200));
         });
 
         call(ADMIN_ONLY, token).andExpect(status().isForbidden());
+    }
+
+    // --- Scritture concorrenti: una disattivazione non si annulla
+
+    static Stream<Arguments> userWrites() {
+        BiConsumer<UserService, User> changePassword = (service, user) -> service.changePassword(PASSWORD, "b9-new-password");
+        BiConsumer<UserService, User> updateAccount = (service, user) -> service.updateUser("New", "Name", user.getEmail(), "it", null);
+        BiConsumer<UserService, User> requestReset = (service, user) ->
+            assertThat(service.requestPasswordReset(user.getEmail())).isPresent();
+        BiConsumer<UserService, User> completeReset = (service, user) ->
+            assertThat(service.completePasswordReset("b9-new-password", RESET_KEY)).isPresent();
+        return Stream.of(
+            Arguments.of("changePassword", changePassword),
+            Arguments.of("updateUser", updateAccount),
+            Arguments.of("requestPasswordReset", requestReset),
+            Arguments.of("completePasswordReset", completeReset)
+        );
+    }
+
+    /**
+     * L'utente ha già letto il proprio account quando l'admin lo disattiva e gli toglie un ruolo; poi fa
+     * il commit. Se riscrivesse tutte le colonne, tornerebbe attivo.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("userWrites")
+    void userWriteShouldNotUndoAConcurrentDeactivation(String name, BiConsumer<UserService, User> write) throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER);
+        String token = login(ALICE);
+        transaction.executeWithoutResult(status -> {
+            User stored = userRepository.findById(alice.getId()).orElseThrow();
+            stored.setResetKey(RESET_KEY);
+            stored.setResetDate(Instant.now());
+        });
+
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(ALICE, null));
+        try {
+            transaction.executeWithoutResult(status -> {
+                write.accept(userService, alice);
+                inAnotherTransaction(() ->
+                    update(alice, dto -> {
+                        dto.setActivated(false);
+                        dto.setAuthorities(Set.of(AuthoritiesConstants.USER));
+                    })
+                );
+            });
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+
+        assertStored(alice, false, AuthoritiesConstants.USER);
+        call(AUTHENTICATED, token).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void registrationLinkShouldNotReactivateADeactivatedAccount() {
+        User alice = createUser(ALICE, AuthoritiesConstants.USER);
+        setActivated(List.of(alice.getId()), false);
+        saveActivationKey(alice, ACTIVATION_KEY, Instant.now());
+
+        // Attivato dall'admin senza usare il link, poi disattivato.
+        update(alice, dto -> dto.setActivated(true));
+        update(alice, dto -> dto.setActivated(false));
+
+        assertThat(userService.activateRegistration(ACTIVATION_KEY)).isEmpty();
+        assertStored(alice, false, AuthoritiesConstants.USER);
+    }
+
+    @Test
+    void pendingRegistrationEditedByAnAdminShouldStillBeActivable() {
+        User alice = createUser(ALICE, AuthoritiesConstants.USER);
+        setActivated(List.of(alice.getId()), false);
+        saveActivationKey(alice, ACTIVATION_KEY, Instant.now());
+
+        update(alice, dto -> {
+            dto.setActivated(false);
+            dto.setFirstName("Alice");
+        });
+
+        assertThat(userService.activateRegistration(ACTIVATION_KEY)).isPresent();
+    }
+
+    /** Secondo clic sul link, o disattivazione dell'admin, mentre la prima attivazione non ha ancora fatto il commit. */
+    @Test
+    void concurrentActivationShouldNotWinOverLaterChanges() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.USER);
+        setActivated(List.of(alice.getId()), false);
+        saveActivationKey(alice, ACTIVATION_KEY, Instant.now());
+
+        CompletableFuture<Optional<User>> secondClick = transaction.execute(status -> {
+            assertThat(userService.activateRegistration(ACTIVATION_KEY)).isPresent();
+            return startBlocked(() -> userService.activateRegistration(ACTIVATION_KEY));
+        });
+        assertThat(secondClick.get(10, TimeUnit.SECONDS)).isEmpty();
+
+        setActivated(List.of(alice.getId()), false);
+        saveActivationKey(alice, ACTIVATION_KEY, Instant.now());
+        CompletableFuture<Optional<AdminUserDTO>> deactivation = transaction.execute(status -> {
+            assertThat(userService.activateRegistration(ACTIVATION_KEY)).isPresent();
+            AdminUserDTO dto = dto(alice);
+            dto.setActivated(false);
+            return startBlocked(() -> userService.updateUser(dto));
+        });
+        assertThat(deactivation.get(10, TimeUnit.SECONDS)).isPresent();
+        assertStored(alice, false, AuthoritiesConstants.USER);
+    }
+
+    // --- Cache usersByLogin e usersByEmail
+
+    @Test
+    void readDuringTheUpdateShouldNotKeepTheOldUserInCache() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.USER);
+        String token = login(ALICE);
+
+        transaction.executeWithoutResult(status -> {
+            update(alice, dto -> dto.setFirstName("New"));
+            userRepository.flush();
+            inAnotherTransaction(() -> {
+                assertThat(statusOf("/api/account", token)).isEqualTo(200);
+                assertThat(userRepository.findOneWithAuthoritiesByEmailIgnoreCase(alice.getEmail())).isPresent();
+            });
+        });
+
+        call("/api/account", token).andExpect(jsonPath("$.firstName").value("New"));
+        assertThat(userRepository.findOneWithAuthoritiesByEmailIgnoreCase(alice.getEmail()).orElseThrow().getFirstName()).isEqualTo("New");
+    }
+
+    /** Il login non legge le cache: nemmeno una voce vecchia fa passare password o stato precedenti. */
+    @Test
+    void staleCacheShouldNotAcceptOldCredentials() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.USER);
+        fillUserCaches(alice);
+        transaction.executeWithoutResult(status ->
+            userRepository.findById(alice.getId()).orElseThrow().setPassword(passwordEncoder.encode("b9-new-password"))
+        );
+
+        // Scrittura diretta: le cache hanno ancora la password vecchia.
+        assertThat(
+            passwordEncoder.matches(PASSWORD, userRepository.findOneWithAuthoritiesByLogin(ALICE).orElseThrow().getPassword())
+        ).isTrue();
+        tryLogin(ALICE, PASSWORD).andExpect(status().isUnauthorized());
+        tryLogin(alice.getEmail(), PASSWORD).andExpect(status().isUnauthorized());
+        tryLogin(alice.getEmail(), "b9-new-password").andExpect(status().isOk());
+
+        setActivated(List.of(alice.getId()), false);
+        tryLogin(ALICE, "b9-new-password").andExpect(status().isUnauthorized());
+        // Azzera i tentativi falliti contati dal rate limit, condiviso con gli altri test.
+        setActivated(List.of(alice.getId()), true);
+        tryLogin(ALICE, "b9-new-password").andExpect(status().isOk());
     }
 
     // --- AC3: ultimo admin attivo
@@ -312,13 +467,9 @@ class UserAccessIT {
 
         expectLastAdminProblem(mvc.perform(delete("/api/admin/users/{login}", ALICE).header(AUTHORIZATION, BEARER + token)));
 
-        // Il ruolo assegnato non si elimina: lo impedisce la chiave esterna di jhi_user_authority.
-        int deleteRoleStatus = mvc
-            .perform(delete("/api/authorities/{id}", AuthoritiesConstants.ADMIN).header(AUTHORIZATION, BEARER + token))
-            .andReturn()
-            .getResponse()
-            .getStatus();
-        assertThat(deleteRoleStatus).isGreaterThanOrEqualTo(400);
+        expectLastAdminProblem(
+            mvc.perform(delete("/api/authorities/{id}", AuthoritiesConstants.ADMIN).header(AUTHORIZATION, BEARER + token))
+        );
 
         assertThat(activeAdmins()).containsExactly(alice.getId());
         call(ADMIN_ONLY, token).andExpect(status().isOk());
@@ -380,19 +531,14 @@ class UserAccessIT {
         AdminUserDTO aliceDto = dto(alice);
         AdminUserDTO bobDto = dto(bob);
         setActivated(initialAdmins, false);
-        CountDownLatch secondStarted = new CountDownLatch(1);
 
         CompletableFuture<Void> secondRemoval = transaction.execute(status -> {
             first.accept(userService, bobDto);
             userRepository.flush();
-            CompletableFuture<Void> running = CompletableFuture.runAsync(() -> {
-                secondStarted.countDown();
+            return startBlocked(() -> {
                 second.accept(userService, aliceDto);
+                return null;
             });
-            assertThat(awaitUninterruptibly(secondStarted)).isTrue();
-            // La seconda resta in attesa del lock finché la prima non fa il commit.
-            assertThatThrownBy(() -> running.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
-            return running;
         });
 
         assertThatThrownBy(() -> secondRemoval.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(LastAdminException.class);
@@ -496,6 +642,41 @@ class UserAccessIT {
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.type").value("https://www.jhipster.tech/problem/last-admin"))
             .andExpect(jsonPath("$.message").value("error.lastAdmin"));
+    }
+
+    /** Avvia l'azione in un altro thread e verifica che resti in attesa del lock della transazione in corso. */
+    private static <T> CompletableFuture<T> startBlocked(Supplier<T> action) {
+        CountDownLatch started = new CountDownLatch(1);
+        CompletableFuture<T> running = CompletableFuture.supplyAsync(() -> {
+            started.countDown();
+            return action.get();
+        });
+        assertThat(awaitUninterruptibly(started)).isTrue();
+        assertThatThrownBy(() -> running.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+        return running;
+    }
+
+    /** Un altro thread, quindi un'altra transazione, conclusa prima di tornare. */
+    private static void inAnotherTransaction(Runnable action) {
+        CompletableFuture.runAsync(action).orTimeout(10, TimeUnit.SECONDS).join();
+    }
+
+    private void assertStored(User user, boolean activated, String... authorities) {
+        List<UserAccessRow> rows = userAccessRepository.findAccessRows(user.getId());
+        assertThat(rows).extracting(UserAccessRow::getAuthority).containsExactlyInAnyOrder(authorities);
+        assertThat(rows).extracting(UserAccessRow::getActivated).containsOnly(activated);
+    }
+
+    private void fillUserCaches(User user) {
+        assertThat(userRepository.findOneWithAuthoritiesByLogin(user.getLogin())).isPresent();
+        assertThat(userRepository.findOneWithAuthoritiesByEmailIgnoreCase(user.getEmail())).isPresent();
+    }
+
+    private ResultActions tryLogin(String username, String password) throws Exception {
+        LoginVM credentials = new LoginVM();
+        credentials.setUsername(username);
+        credentials.setPassword(password);
+        return mvc.perform(post(AUTHENTICATED).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(credentials)));
     }
 
     private static boolean awaitUninterruptibly(CountDownLatch latch) {

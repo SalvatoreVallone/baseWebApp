@@ -2,7 +2,7 @@ package com.basewebapp.security;
 
 import com.basewebapp.domain.Authority;
 import com.basewebapp.domain.User;
-import com.basewebapp.repository.UserRepository;
+import com.basewebapp.repository.UserAccessRepository;
 import java.util.*;
 import org.hibernate.validator.internal.constraintvalidators.bv.EmailValidator;
 import org.slf4j.Logger;
@@ -23,10 +23,11 @@ public class DomainUserDetailsService implements UserDetailsService {
 
     private static final Logger LOG = LoggerFactory.getLogger(DomainUserDetailsService.class);
 
-    private final UserRepository userRepository;
+    // B9: password, stato e ruoli dal database e non dalle cache di UserRepository. Vedi docs/sicurezza.md §4.2.
+    private final UserAccessRepository userAccessRepository;
 
-    public DomainUserDetailsService(UserRepository userRepository) {
-        this.userRepository = userRepository;
+    public DomainUserDetailsService(UserAccessRepository userAccessRepository) {
+        this.userAccessRepository = userAccessRepository;
     }
 
     @Override
@@ -35,15 +36,15 @@ public class DomainUserDetailsService implements UserDetailsService {
         LOG.debug("Authenticating {}", login);
 
         if (new EmailValidator().isValid(login, null)) {
-            return userRepository
-                .findOneWithAuthoritiesByEmailIgnoreCase(login)
+            return userAccessRepository
+                .findForLoginByEmail(login)
                 .map(user -> createSpringSecurityUser(login, user))
                 .orElseThrow(() -> new UsernameNotFoundException("User with email " + login + " was not found in the database"));
         }
 
         String lowercaseLogin = login.toLowerCase(Locale.ENGLISH);
-        return userRepository
-            .findOneWithAuthoritiesByLogin(lowercaseLogin)
+        return userAccessRepository
+            .findForLoginByLogin(lowercaseLogin)
             .map(user -> createSpringSecurityUser(lowercaseLogin, user))
             .orElseThrow(() -> new UsernameNotFoundException("User " + lowercaseLogin + " was not found in the database"));
     }
