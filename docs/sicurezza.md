@@ -241,7 +241,9 @@ riattivare un account disattivato.
 **Registrazione.** Login ed email di un account disattivato restano occupati: `POST /api/register`
 risponde `400`. Una nuova registrazione prende il posto solo di una mai confermata, cioè con la chiave di
 attivazione ancora presente. Prima dello step B9 chiunque poteva cancellare un account disattivato
-registrandosi con il suo login o la sua email.
+registrandosi con il suo login o la sua email. Resta sostituibile solo un account che l'admin aveva
+attivato a mano e poi disattivato **prima** dell'aggiornamento allo step B9: ha ancora la chiave di
+attivazione e non si distingue da una registrazione in attesa.
 
 **Login e cache degli utenti.** Il login legge password, stato e ruoli dal database, non da
 `usersByLogin` e `usersByEmail`: una voce vecchia non fa passare credenziali superate. Queste cache si
