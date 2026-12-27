@@ -50,6 +50,35 @@ class ApiAuthorizationMatrixSelfTestIT {
         }
     }
 
+    /** Un customizer troppo largo aprirebbe anche {@code /api/v1/admin/**}: la matrice lo segnala (B12). */
+    @Nested
+    @ApiAuthorizationSliceTest
+    @Import(OpenApiV1Customizer.class)
+    class UndeclaredAdminOpening extends AbstractApiAuthorizationMatrixIT {
+
+        @Override
+        @Test
+        protected void apiEndpointsRespectTheAuthorizationMatrix() {
+            assertThatThrownBy(super::apiEndpointsRespectTheAuthorizationMatrix)
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("GET /api/v1/admin/test-area as ROLE_USER: expected 403, got 200");
+        }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class OpenApiV1Customizer {
+
+        @Bean
+        ApiAuthorizationCustomizer openApiV1ToAuthenticated() {
+            return authz -> authz.requestMatchers("/api/v1/**").authenticated();
+        }
+
+        @Bean
+        PlatformTransactionManager transactionManagerWithoutDatabase() {
+            return new NoOpTransactionManager();
+        }
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     static class OpenReadsCustomizer {
 

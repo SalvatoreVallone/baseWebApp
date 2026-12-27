@@ -37,8 +37,8 @@ import org.springframework.web.util.pattern.PathPatternParser;
  * {@code ROLE_ADMIN} con MockMvc. L'esito atteso viene dalla prima regola che corrisponde, nello
  * stesso ordine di {@code SecurityConfiguration}: regole di framework, poi le
  * {@linkplain #exceptions() eccezioni} dichiarate dalla sottoclasse (gli endpoint aperti con un
- * {@link ApiAuthorizationCustomizer}), poi i default ({@code /api/v1/**} autenticato, il resto
- * {@code ROLE_ADMIN}).</p>
+ * {@link ApiAuthorizationCustomizer}), poi i default ({@code /api/v1/admin/**} {@code ROLE_ADMIN}, il
+ * resto di {@code /api/v1/**} autenticato, tutto il resto {@code ROLE_ADMIN}).</p>
  *
  * <ul>
  *   <li>Accesso negato atteso: anonimo → {@code 401} con l'header {@code WWW-Authenticate};
@@ -122,6 +122,7 @@ public abstract class AbstractApiAuthorizationMatrixIT {
     /** Default di {@code SecurityConfiguration}, valutati dopo le eccezioni. */
     private static final List<AccessRule> DEFAULT_RULES = List.of(
         AccessRule.of(HttpMethod.GET, "/api/v1/version", Access.PUBLIC),
+        AccessRule.anyMethod("/api/v1/admin/**", Access.ADMIN),
         AccessRule.anyMethod("/api/v1/**", Access.AUTHENTICATED),
         AccessRule.anyMethod("/api/**", Access.ADMIN)
     );

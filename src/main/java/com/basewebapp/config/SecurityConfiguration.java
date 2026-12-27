@@ -122,6 +122,9 @@ public class SecurityConfiguration {
                 // prettier-ignore
                 authz
                     .requestMatchers(HttpMethod.GET, "/api/v1/version").permitAll()
+                    // B12: una facciata admin senza @PreAuthorize nasce chiusa; un customizer può
+                    // aprirne una singola area. Vedi docs/convenzioni-api.md §7.
+                    .requestMatchers("/api/v1/admin/**").hasAuthority(AuthoritiesConstants.ADMIN)
                     .requestMatchers("/api/v1/**").authenticated()
                     // Hardening B7: default sicuro per i CRUD generati da JHipster (/api/<entità>):
                     // solo ADMIN, anche per un'entità senza @EntityAuthority. Vedi docs/sicurezza.md.

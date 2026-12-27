@@ -8,7 +8,8 @@ import org.springframework.security.config.annotation.web.configurers.AuthorizeH
  *
  * <p>Di default ogni endpoint sotto {@code /api/**} che non sia di framework né sotto
  * {@code /api/v1/**} (in pratica i CRUD generati da JHipster) richiede {@code ROLE_ADMIN}, e
- * {@code /api/v1/**} richiede l'autenticazione. Un consumer apre esplicitamente quello che serve
+ * {@code /api/v1/**} richiede l'autenticazione, tranne {@code /api/v1/admin/**}, che richiede
+ * {@code ROLE_ADMIN} (B12). Un consumer apre esplicitamente quello che serve
  * dichiarando uno o più bean di questo tipo, senza modificare
  * {@code com.basewebapp.config.SecurityConfiguration} né il codice generato.</p>
  *
@@ -16,8 +17,8 @@ import org.springframework.security.config.annotation.web.configurers.AuthorizeH
  * nell'ordine dato da {@code @Order}, <em>dopo</em> le regole di framework (risorse statiche ed
  * endpoint pubblici, {@code /api/admin/**}, {@code /api/account/**}, {@code GET /api/users},
  * {@code /v3/api-docs/**}, {@code /management/**}) e <em>prima</em> dei default
- * ({@code GET /api/v1/version} pubblico, {@code /api/v1/**} autenticato, {@code /api/**}
- * {@code ROLE_ADMIN}). Poiché vince la prima regola che corrisponde, un customizer non può
+ * ({@code GET /api/v1/version} pubblico, {@code /api/v1/admin/**} {@code ROLE_ADMIN},
+ * {@code /api/v1/**} autenticato, {@code /api/**} {@code ROLE_ADMIN}). Poiché vince la prima regola che corrisponde, un customizer non può
  * scavalcare le regole di framework: un matcher su {@code /api/admin/**} o su
  * {@code /management/**} non ha effetto.</p>
  *
