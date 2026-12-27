@@ -1,5 +1,8 @@
 package com.basewebapp.web.rest.errors;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -34,6 +37,18 @@ class ExceptionTranslatorIT {
             .andExpect(status().isConflict())
             .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.message").value(ErrorConstants.ERR_CONCURRENCY_FAILURE));
+    }
+
+    /** Violazione vera: {@code ROLE_USER} è assegnato agli utenti iniziali, quindi la chiave esterna ne impedisce la cancellazione. */
+    @Test
+    void testDataIntegrityViolation() throws Exception {
+        mockMvc
+            .perform(delete("/api/authorities/" + AuthoritiesConstants.USER))
+            .andExpect(status().isConflict())
+            .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.message").value(ErrorConstants.ERR_DATA_INTEGRITY))
+            .andExpect(jsonPath("$.detail").value("The operation conflicts with existing data"))
+            .andExpect(content().string(not(containsString("jhi_user_authority"))));
     }
 
     @Test

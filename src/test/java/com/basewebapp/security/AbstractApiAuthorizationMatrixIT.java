@@ -19,9 +19,11 @@ import org.springframework.http.MediaType;
 import org.springframework.http.server.PathContainer;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -48,12 +50,15 @@ import org.springframework.web.util.pattern.PathPatternParser;
  *   di {@code GET /api/authenticate} senza token, non è un rifiuto della sicurezza.</li>
  * </ul>
  *
- * <p>Uso: la sottoclasse concreta dà il contesto (di solito {@code @IntegrationTest},
- * {@code @AutoConfigureMockMvc} e {@code @Transactional}, perché le chiamate come admin arrivano ai
- * servizi) e dichiara solo le eccezioni. Le entità nuove sono coperte senza scrivere test: nascono
+ * <p>Uso: la sottoclasse concreta dà il contesto (di solito {@code @IntegrationTest} e
+ * {@code @AutoConfigureMockMvc}) e dichiara solo le eccezioni. Le chiamate come admin arrivano ai
+ * servizi, {@code DELETE} comprese: {@code @Transactional} sta su questa classe, e non sulla
+ * sottoclasse, perché per un metodo ereditato Spring legge l'annotazione della classe che lo
+ * dichiara. Il test verifica che la transazione sia attiva, così il rollback annulla ogni modifica. Le entità nuove sono coperte senza scrivere test: nascono
  * admin-only e la matrice lo verifica. Un endpoint aperto senza dichiararlo fa fallire il test con
  * metodo e percorso.</p>
  */
+@Transactional
 public abstract class AbstractApiAuthorizationMatrixIT {
 
     /** Livello di accesso minimo di un endpoint. */
@@ -160,6 +165,8 @@ public abstract class AbstractApiAuthorizationMatrixIT {
 
     @Test
     protected void apiEndpointsRespectTheAuthorizationMatrix() throws Exception {
+        assertThat(TestTransaction.isActive()).as("test-managed transaction, needed to roll back the calls made as admin").isTrue();
+
         Set<String> endpoints = apiEndpoints();
         List<String> violations = new ArrayList<>();
         for (String endpoint : endpoints) {
