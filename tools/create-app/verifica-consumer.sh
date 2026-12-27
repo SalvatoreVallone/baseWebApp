@@ -6,11 +6,12 @@
 #   FASI="ac8 ac9 ac11 ac10"   fasi da eseguire, in quest'ordine (default: tutte). AC10 per ultima:
 #                              importa le entità di esempio e modifica il consumer.
 #
-# - AC8  backend: checkstyle (nohttp) e verify completo con Docker, test chiave presenti e verdi.
+# - AC8  backend: checkstyle (nohttp e regole Java) e verify completo con Docker, test chiave presenti e verdi.
 # - AC9  frontend: npm ci, lint, prettier, test, build di produzione, controllo i18n --rigoroso.
 # - AC11 immagine Jib (-Pprod) e compose di produzione (Caddy + app + Postgres), smoke-test.sh e
 #        titolo della pagina, come il job pr-scenarios di image.yml.
-# - AC10 prima entità: JDL di esempio di docs/guida-entita-jdl.md §2, verify con i test generati;
+# - AC10 prima entità: JDL di esempio di docs/guida-entita-jdl.md §2, script che completa il codice
+#        generato (tools/regole-java, B12) e regole Java, verify con i test generati;
 #        poi, tolta l'annotazione da Invoice, JdlEntityAuthorityTest deve fallire nominando Invoice.
 #
 # Richiede Java 21, Node 24, Docker, jq, curl, openssl e, per AC11, almeno un commit nel consumer.
@@ -68,10 +69,12 @@ riepilogo_test() {
 ac8() {
     passo "AC8 checkstyle (nohttp)"
     ./mvnw -ntp checkstyle:check
+    passo "AC8 regole Java"
+    ./mvnw -ntp checkstyle:check@regole-java
     passo "AC8 verify completo"
     ./mvnw "${mvn_args[@]}" verify
     riepilogo_test
-    for t in TechnicalStructureTest ApiAuthorizationMatrixIT ApiAuthorizationMatrixSelfTestIT JdlEntityAuthorityTest AiMlStarterIT; do
+    for t in TechnicalStructureTest SecurityRulesTest ApiAuthorizationMatrixIT ApiAuthorizationMatrixSelfTestIT JdlEntityAuthorityTest AiMlStarterIT; do
         test_verde "$t"
     done
 }
@@ -152,10 +155,15 @@ ac10() {
         errore "ApiAuthorizationMatrixIT dichiara eccezioni per le entità generate"
     fi
     grep -rq '"/api/customers"\|/customers' src/main/java --include='CustomerResource.java' || errore "CustomerResource non generato"
+    passo "AC10 codice generato completato (docs/guida-entita-jdl.md §3) e regole Java"
+    node tools/regole-java/completa-generato.mjs > "$consumer/target/completati.txt"
+    [ -s "$consumer/target/completati.txt" ] || errore "completa-generato.mjs non ha cambiato nessun file"
+    xargs npx --no-install prettier --write < "$consumer/target/completati.txt"
+    ./mvnw -ntp checkstyle:check@regole-java
     passo "AC10 verify con le entità"
     ./mvnw "${mvn_args[@]}" verify
     riepilogo_test
-    for t in CustomerResourceIT InvoiceResourceIT ApiAuthorizationMatrixIT JdlEntityAuthorityTest; do
+    for t in CustomerResourceIT InvoiceResourceIT SecurityRulesTest ApiAuthorizationMatrixIT JdlEntityAuthorityTest; do
         test_verde "$t"
     done
     passo "AC10 senza @EntityAuthority su Invoice, JdlEntityAuthorityTest deve fallire"

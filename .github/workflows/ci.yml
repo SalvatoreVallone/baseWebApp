@@ -42,6 +42,9 @@ jobs:
         run: |
           node --test tools/liquibase/*.test.mjs
           node tools/liquibase/controlla-append-only.mjs --base "$BASE_REF"
+      - name: Test dello script che completa il codice generato
+        # B12 — vedi docs/guida-entita-jdl.md §3.
+        run: node --test tools/regole-java/*.test.mjs
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
