@@ -1,6 +1,7 @@
 package com.basewebapp.web.rest.vm;
 
 import com.basewebapp.service.dto.AdminUserDTO;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -26,6 +27,16 @@ public class ManagedUserVM extends AdminUserDTO {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    /**
+     * In registrazione l'email è obbligatoria: senza, l'account non si potrebbe mai attivare. Nella
+     * gestione utenti admin e in {@code /api/account} resta facoltativa, come in {@link AdminUserDTO}.
+     */
+    @NotNull
+    @Override
+    public String getEmail() {
+        return super.getEmail();
     }
 
     // prettier-ignore

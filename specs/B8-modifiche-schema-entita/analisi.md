@@ -301,6 +301,8 @@ versionato e vuoto, D4 a), D5 a), D6 come raccomandato.
     lunghe, ma tocca `jhi_user` nei DB di tutti i consumer al primo aggiornamento.
   - *Raccomandata a)* per B8, che resta sullo scopo, con b) come fix piccolo successivo se l'utente
     lo vuole.
+  - *Esito:* a) in B8; b) fatta dopo il merge come fix piccolo (2026-12-20,
+    `20261220231023_updated_entity_User_email.xml`): lo scostamento non è più dichiarato.
 - **D6 — Nome e autore dei changelog scritti a mano.**
   - *Raccomandato:* `<timestamp>_updated_entity_<Entità>_<cosa>.xml`, simile ai nomi di JHipster ma
     distinguibile.
