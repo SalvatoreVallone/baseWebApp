@@ -4,7 +4,7 @@ import com.basewebapp.config.ApiVersioningConfiguration;
 import com.basewebapp.config.SecurityConfigurationSlice;
 import com.basewebapp.security.jwt.JwtAuthenticationTestUtils;
 import com.basewebapp.web.rest.TestEntityResource;
-import com.basewebapp.web.rest.api.TestAdminApi;
+import com.basewebapp.web.rest.api.TestAdminAreaApi;
 import com.basewebapp.web.rest.api.TestPublicApi;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -21,7 +21,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 /**
  * Contesto "a fette" per i test delle autorizzazioni di B7: la security chain vera
  * ({@link SecurityConfigurationSlice}), il versioning di {@code /api/v1} e i controller di test
- * {@link TestEntityResource}, {@link TestPublicApi} e {@link TestAdminApi}. Niente database: gira
+ * {@link TestEntityResource}, {@link TestPublicApi} e {@link TestAdminAreaApi}. Niente database: gira
  * anche senza Docker.
  * I customizer di prova si aggiungono con {@code @Import} sulla classe di test.
  */
@@ -37,7 +37,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
         ApiVersioningConfiguration.class,
         TestEntityResource.class,
         TestPublicApi.class,
-        TestAdminApi.class,
+        TestAdminAreaApi.class,
     }
 )
 // Spring MVC vero: serve il RequestMappingHandlerMapping della matrice e il prefisso di @ApiV1.

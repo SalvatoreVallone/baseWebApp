@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
  */
 @ApiV1
 @RequestMapping("/admin")
-public class TestAdminApi {
+public class TestAdminAreaApi {
 
     @GetMapping("/test-area")
     public ResponseEntity<Void> getArea() {

@@ -72,7 +72,7 @@ class ApiAuthorizationDefaultsIT {
 
     @Test
     void apiV1AdminShouldBeReservedToAdminsByDefault() throws Exception {
-        // TestAdminApi non ha @PreAuthorize: conta solo il default.
+        // TestAdminAreaApi non ha @PreAuthorize: conta solo il default.
         mockMvc.perform(get("/api/v1/admin/test-area")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/admin/test-area").with(USER)).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/admin/test-area").with(ADMIN)).andExpect(status().isOk());
