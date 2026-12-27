@@ -23,7 +23,11 @@ public record InferenceResponse(String provider, String task, List<Prediction> p
         raw = raw == null ? Map.of() : Map.copyOf(raw);
     }
 
-    /** L'ipotesi con il punteggio più alto, se presente. */
+    /**
+     * L'ipotesi con il punteggio più alto, se presente.
+     *
+     * @return l'ipotesi, vuota se il modello non ne ha restituite
+     */
     public Optional<Prediction> best() {
         return predictions.stream().max(Comparator.comparingDouble(Prediction::score));
     }

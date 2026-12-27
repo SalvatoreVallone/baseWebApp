@@ -23,6 +23,17 @@ import org.springframework.web.client.RestClient;
 @ConditionalOnProperty(prefix = "platform.ai", name = "enabled", matchIfMissing = true)
 public class AiMlIntegrationAutoConfiguration {
 
+    /**
+     * Crea il registry con, nell'ordine, i bean dell'applicazione, gli adapter REST configurati e il mock, se attivo.
+     * A parità di nome vince il primo.
+     *
+     * @param properties la configurazione {@code platform.ai.*}
+     * @param applicationProviders i provider dichiarati come bean dall'applicazione, nell'ordine di {@code @Order}
+     * @param restClientBuilder il builder dell'applicazione per le chiamate HTTP; se manca se ne usa uno nuovo
+     * @return il registry
+     * @throws ProviderNotFoundException se {@code platform.ai.default-provider} non corrisponde a nessun provider
+     * @throws IllegalArgumentException se a un adapter REST manca {@code base-url}
+     */
     @Bean
     @ConditionalOnMissingBean
     public InferenceProviderRegistry inferenceProviderRegistry(

@@ -19,6 +19,14 @@ public record InferenceRequest(String task, Map<String, Object> inputs, Map<Stri
         metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
     }
 
+    /**
+     * Crea una richiesta senza metadati.
+     *
+     * @param task il task richiesto
+     * @param inputs payload applicativo, {@code null} per nessuno
+     * @return la richiesta
+     * @throws NullPointerException se il task, una chiave o un valore del payload è {@code null}
+     */
     public static InferenceRequest of(String task, Map<String, Object> inputs) {
         return new InferenceRequest(task, inputs, Map.of());
     }

@@ -81,6 +81,14 @@ public class RestInferenceProvider implements InferenceProvider {
         return new InferenceResponse(name, request.task(), parsePredictions(body), rawWithoutPredictions(body));
     }
 
+    /**
+     * Legge le ipotesi dalla risposta del servizio.
+     *
+     * @param body il corpo JSON della risposta
+     * @return le ipotesi, nell'ordine del servizio; vuoto se il servizio non ne ha restituite
+     * @throws InferenceException se {@code predictions} manca o non è un array, o se un elemento non ha
+     *         {@code label} o uno {@code score} numerico
+     */
     private List<Prediction> parsePredictions(Map<String, Object> body) {
         Object predictions = body.get(PREDICTIONS_FIELD);
         if (predictions == null) {
@@ -106,6 +114,12 @@ public class RestInferenceProvider implements InferenceProvider {
         return parsed;
     }
 
+    /**
+     * I campi della risposta oltre alle ipotesi, per {@link InferenceResponse#raw()}.
+     *
+     * @param body il corpo JSON della risposta, che non viene modificato
+     * @return una copia senza {@code predictions}
+     */
     private Map<String, Object> rawWithoutPredictions(Map<String, Object> body) {
         Map<String, Object> raw = new LinkedHashMap<>(body);
         raw.remove(PREDICTIONS_FIELD);
