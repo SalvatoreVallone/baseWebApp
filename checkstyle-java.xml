@@ -14,6 +14,10 @@
         <property name="files" value="[\\/]src[\\/]test[\\/]"/>
         <property name="checks" value="Javadoc|NonEmptyAtclause"/>
     </module>
+    <module name="SuppressionSingleFilter">
+        <property name="files" value="[\\/]src[\\/]test[\\/]"/>
+        <property name="id" value="JavadocSenzaTesto"/>
+    </module>
     <!-- Criteria generati da JHipster (opzione filter): sono solo accessori. -->
     <module name="SuppressionSingleFilter">
         <property name="files" value="[\\/]service[\\/]criteria[\\/]\w+Criteria\.java$"/>
@@ -36,6 +40,14 @@
         </module>
         <module name="NonEmptyAtclauseDescription"/>
         <module name="InvalidJavadocPosition"/>
+        <!-- {@inheritDoc} vale come Javadoc solo su un override. -->
+        <module name="MissingOverride"/>
+        <!-- Un Javadoc vuoto o con i soli tag non dice cosa fa il metodo. -->
+        <module name="MatchXpath">
+            <property name="id" value="JavadocSenzaTesto"/>
+            <property name="query" value="//BLOCK_COMMENT_BEGIN[COMMENT_CONTENT[matches(@text, '^\*(\\[nrt]|[\s*])*(@|$)')]]"/>
+            <message key="matchxpath.match" value="Javadoc senza testo: scrivere cosa fa il metodo."/>
+        </module>
         <!-- I nodi dei commenti sono ammessi: quello sopra una dichiarazione sta dentro il primo nome del tipo. -->
         <module name="MatchXpath">
             <property name="id" value="NomeQualificato"/>

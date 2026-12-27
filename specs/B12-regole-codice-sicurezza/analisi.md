@@ -315,6 +315,9 @@ Tutte decise dall'utente il 2026-12-27: opzione **A** per D1, D2, D3 e D4.
 Provato con Checkstyle 14.5.0 da riga di comando e dal plugin Maven. XPath corretto durante B12a: quello
 della bozza non vedeva un nome qualificato subito sotto un commento o un Javadoc.
 
+Dopo la revisione di B12b si aggiungono `MissingOverride` e `JavadocSenzaTesto`: un Javadoc vuoto, di soli
+tag o con `{@inheritDoc}` su un metodo che non è un override passava il controllo.
+
 ```xml
 <?xml version="1.0"?>
 <!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
@@ -326,6 +329,10 @@ della bozza non vedeva un nome qualificato subito sotto un commento o un Javadoc
     <module name="SuppressionSingleFilter">
         <property name="files" value="[\\/]src[\\/]test[\\/]"/>
         <property name="checks" value="Javadoc|NonEmptyAtclause"/>
+    </module>
+    <module name="SuppressionSingleFilter">
+        <property name="files" value="[\\/]src[\\/]test[\\/]"/>
+        <property name="id" value="JavadocSenzaTesto"/>
     </module>
     <!-- Criteria generati da JHipster (opzione filter): sono solo accessori. -->
     <module name="SuppressionSingleFilter">
@@ -349,6 +356,14 @@ della bozza non vedeva un nome qualificato subito sotto un commento o un Javadoc
         </module>
         <module name="NonEmptyAtclauseDescription"/>
         <module name="InvalidJavadocPosition"/>
+        <!-- {@inheritDoc} vale come Javadoc solo su un override. -->
+        <module name="MissingOverride"/>
+        <!-- Un Javadoc vuoto o con i soli tag non dice cosa fa il metodo. -->
+        <module name="MatchXpath">
+            <property name="id" value="JavadocSenzaTesto"/>
+            <property name="query" value="//BLOCK_COMMENT_BEGIN[COMMENT_CONTENT[matches(@text, '^\*(\\[nrt]|[\s*])*(@|$)')]]"/>
+            <message key="matchxpath.match" value="Javadoc senza testo: scrivere cosa fa il metodo."/>
+        </module>
         <module name="MatchXpath">
             <property name="id" value="NomeQualificato"/>
             <property name="query" value="//DOT[not(ancestor::IMPORT or ancestor::STATIC_IMPORT or ancestor::PACKAGE_DEF)][IDENT[last()][matches(@text, '^[A-Z]')]][DOT][not(DOT//*[not(self::DOT or self::IDENT or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN or self::BLOCK_COMMENT_END or self::COMMENT_CONTENT)])][not(DOT//IDENT[matches(@text, '^[A-Z]')])][not(IDENT[last()]/@text = (//IMPORT/DOT/IDENT[last()]/@text, //CLASS_DEF/IDENT/@text, //INTERFACE_DEF/IDENT/@text, //RECORD_DEF/IDENT/@text, //ENUM_DEF/IDENT/@text, //ANNOTATION_DEF/IDENT/@text))]"/>
