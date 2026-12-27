@@ -130,7 +130,7 @@ La base non ha caricamento di file, redirect verso indirizzi forniti dall'utente
 |---|---|---|---|
 | **S1** | media | **XSS nella direttiva `jhiTranslate`**: `translate.directive.ts:47` scrive `innerHTML` senza sanificare, parametri compresi. Provato: `[translateValues]="{ id: '<img src=x onerror=…>' }"` arriva intatto nella pagina. Nella base oggi non è sfruttabile (login con caratteri limitati; un ruolo con `<` è rifiutato, per caso, da `new URI`), ma le finestre di cancellazione passano `{ id }` e un consumer può passare un nome scritto da un utente. La CSP di prod è una seconda barriera, non in dev | **correggere**: `DomSanitizer.sanitize(SecurityContext.HTML, …)`. Provato: `onerror` sparisce, `<strong>` e link restano, 341 test verdi |
 | **S2** | media, nei consumer | **`GET /api/<entità>/count` generato senza `@PreAuthorize`** (opzione `filter`), anche con `@EntityAuthority`: visto in `InvoiceResource.countInvoices`. Il default admin lo copre; ma se un consumer apre `/api/invoices/**` con un customizer, manca la seconda chiave e il conteggio, con filtri su ogni campo, si apre (dedotto dalle regole, non provato) | **correggere** nello script (R5) e bloccare con R8.2 |
-| **S3** | bassa | **`reset-password/finish` senza `key` risponde 500**, pubblico. `AccountResource.java`: corpo senza `@Valid`; `findOneByResetKey(null)` diventa `reset_key is null` e trova gli utenti senza reset in corso. Non permette di cambiare password solo perché la data di reset è nulla | **correggere**: `@Valid`, `@NotBlank` su `key` e sui campi di `PasswordChangeDTO` → 400 |
+| **S3** | bassa | **`reset-password/finish` senza `key` risponde 500**, pubblico. `AccountResource.java`: corpo senza `@Valid`; `findOneByResetKey(null)` diventa `reset_key is null` e trova gli utenti senza reset in corso. Non permette di cambiare password solo perché la data di reset è nulla | **correggere**: `@Valid`, `@NotBlank` su `key`, `@NotEmpty` sui campi di `PasswordChangeDTO` → 400. Non `@NotBlank`: la registrazione ammette una password di soli spazi, e chi ce l'ha deve poterla cambiare (revisione di B12a) |
 | **S4** | bassa | **500 con email assente**: `findOneByEmailIgnoreCase(null)` diventa `email is null`. La registrazione accetta un account senza email; con due account così, `POST /api/account` e `POST /api/admin/users` senza email rispondono 500 (provato) | **correggere**: nessuna ricerca se l'email è nulla |
 | **S5** | bassa, nei consumer | **Ordinamento libero nei CRUD generati**: `?sort=proprietario.password` risponde 200, ordinato per hash della password (provato). Una proprietà inesistente dà 500 | **accettato per gli endpoint admin**; elenco ammesso obbligatorio se l'endpoint si apre a non admin (Allegato B). Il 500 si propone per B11 |
 | **S6** | bassa | Gli errori di validazione riportano il valore rifiutato, anche una password troppo corta, a chi l'ha inviata e nei log DEBUG | **accettato**: in prod il messaggio è mascherato (letto nel codice, non provato) e il livello è INFO |
@@ -312,7 +312,8 @@ Tutte decise dall'utente il 2026-12-27: opzione **A** per D1, D2, D3 e D4.
 
 ## Allegato A — `checkstyle-java.xml`
 
-Provato con Checkstyle 14.5.0 da riga di comando e dal plugin Maven.
+Provato con Checkstyle 14.5.0 da riga di comando e dal plugin Maven. XPath corretto durante B12a: quello
+della bozza non vedeva un nome qualificato subito sotto un commento o un Javadoc.
 
 ```xml
 <?xml version="1.0"?>
@@ -350,7 +351,7 @@ Provato con Checkstyle 14.5.0 da riga di comando e dal plugin Maven.
         <module name="InvalidJavadocPosition"/>
         <module name="MatchXpath">
             <property name="id" value="NomeQualificato"/>
-            <property name="query" value="//DOT[not(ancestor::IMPORT or ancestor::STATIC_IMPORT or ancestor::PACKAGE_DEF)][IDENT[last()][matches(@text, '^[A-Z]')]][DOT][not(DOT//*[not(self::DOT or self::IDENT)])][not(DOT//IDENT[matches(@text, '^[A-Z]')])][not(IDENT[last()]/@text = (//IMPORT/DOT/IDENT[last()]/@text, //CLASS_DEF/IDENT/@text, //INTERFACE_DEF/IDENT/@text, //RECORD_DEF/IDENT/@text, //ENUM_DEF/IDENT/@text, //ANNOTATION_DEF/IDENT/@text))]"/>
+            <property name="query" value="//DOT[not(ancestor::IMPORT or ancestor::STATIC_IMPORT or ancestor::PACKAGE_DEF)][IDENT[last()][matches(@text, '^[A-Z]')]][DOT][not(DOT//*[not(self::DOT or self::IDENT or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN or self::BLOCK_COMMENT_END or self::COMMENT_CONTENT)])][not(DOT//IDENT[matches(@text, '^[A-Z]')])][not(IDENT[last()]/@text = (//IMPORT/DOT/IDENT[last()]/@text, //CLASS_DEF/IDENT/@text, //INTERFACE_DEF/IDENT/@text, //RECORD_DEF/IDENT/@text, //ENUM_DEF/IDENT/@text, //ANNOTATION_DEF/IDENT/@text))]"/>
             <message key="matchxpath.match" value="Nome di classe qualificato: usare un import."/>
         </module>
         <!-- Omonimia con una classe dello stesso package: Checkstyle non la vede, si dichiara col motivo. -->

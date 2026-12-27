@@ -50,8 +50,8 @@ Tutto l'accesso dati è via **Spring Data JPA**: metodi derivati e `@Query` JPQL
 in SQL/JPQL. Provati `' or 1=1 --` e simili su activate e authorities: 400 e 404.
 
 - **Regola:** una query custom usa sempre parametri (`:param` / `@Param`), mai concatenazione di input.
-  `SecurityRulesTest` vieta JDBC, query native, `JpaSort.unsafe` ed `EntityManager.createQuery(String)`
-  (tranne i `*WithBagRelationshipsImpl` generati, con testo fisso).
+  `SecurityRulesTest` vieta JDBC (anche quello di Spring), query native, `JpaSort.unsafe` e il JPQL da
+  stringa (`createQuery`, `createSelectionQuery`, `createMutationQuery`, tranne i `*WithBagRelationshipsImpl` generati, con testo fisso).
 - **Valori nulli:** un metodo derivato con argomento `null` cerca `is null` e può trovare più righe. In B12
   corretti il reset della password senza chiave e l'email assente in `/api/account` e
   `/api/admin/users`, che rispondevano 500.
@@ -77,7 +77,7 @@ in SQL/JPQL. Provati `' or 1=1 --` e simili su activate e authorities: 400 e 404
 applicabile.
 
 Resta vero finché nessun cookie o sessione autentica, il token non si accetta da cookie o indirizzo e il
-CORS elenca solo origini fidate. `SecurityRulesTest` vieta `Cookie`, `ResponseCookie` e `HttpSession`;
+CORS elenca solo origini fidate. `SecurityRulesTest` vieta `Cookie`, `ResponseCookie`, `@CookieValue` e `HttpSession`;
 `TokenAuthenticationIT` verifica che un token valido in un cookie o nell'indirizzo riceva `401`,
 `AuthenticateControllerIT` che il login non imposti cookie.
 > ⚠️ **Se** si passa ad auth basata su cookie, il CSRF **va riattivato** (token CSRF + `SameSite`).

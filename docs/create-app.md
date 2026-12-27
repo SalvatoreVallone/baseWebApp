@@ -192,6 +192,7 @@ nel manifest e cancella i file temporanei.
 | `package-lock.json` | Si tiene la versione della base (`git checkout --theirs package-lock.json`) e si rigenera con `npm install` |
 | `.yo-rc.json` | Si tengono `entities` e `lastLiquibaseTimestamp` del consumer (cambiano a ogni entità e changelog incrementale) e il resto della base, compreso `"incrementalChangelog": true` (B8) |
 | `src/main/resources/config/liquibase/master.xml` | Changelog della base e del consumer, in coda: mai riscrivere quelli già applicati (append-only) |
+| `src/main/java/<package>/config/CacheConfiguration.java` | A ogni consumer con entità (B12 ha cambiato la struttura del file). Si tiene la versione della base (`git checkout --theirs <file>`), si riportano prima di `// jhipster-needle-ehcache-add-entry` le righe `createCache(cm, …)` delle proprie entità e collezioni, poi si esegue `completa-generato.mjs` (`guida-entita-jdl.md` §3), che sistema gli import |
 | File di framework modificati dal consumer | Meglio non modificarli: il consumer estende con i punti previsti (`ApiAuthorizationCustomizer`, `@ApiV1`, documenti propri). Se capita, si riporta la propria modifica sopra quella della base |
 
 ## 6. Agganciare un consumer copiato a mano
