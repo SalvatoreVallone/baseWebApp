@@ -65,6 +65,12 @@ public class UserService {
         this.userAccessService = userAccessService;
     }
 
+    /**
+     * Activates the account of a registration. The key works only once.
+     *
+     * @param key the activation key received by email.
+     * @return the activated user, empty if nobody has the key.
+     */
     public Optional<User> activateRegistration(String key) {
         // La activation key non va nei log: chi li legge potrebbe attivare l'account al posto
         // dell'utente. Vedi docs/sicurezza.md §5.2 (triage CodeQL, step B3b).
@@ -80,6 +86,13 @@ public class UserService {
         });
     }
 
+    /**
+     * Sets the new password chosen with the reset link. The key works only once and for 24 hours.
+     *
+     * @param newPassword the new password in clear text, already checked by the caller.
+     * @param key the reset key received by email, not null.
+     * @return the user, empty if nobody has the key or it has expired.
+     */
     public Optional<User> completePasswordReset(String newPassword, String key) {
         // La reset key non va nei log: chi li legge potrebbe reimpostare la password
         // dell'utente. Vedi docs/sicurezza.md §5.2 (triage CodeQL, step B3b).
@@ -96,6 +109,12 @@ public class UserService {
             });
     }
 
+    /**
+     * Creates a new reset key, which replaces the previous one. Sending it by email is up to the caller.
+     *
+     * @param mail the email of the user, not null; upper and lower case make no difference.
+     * @return the user with the key, empty if there is no activated user with this email.
+     */
     public Optional<User> requestPasswordReset(String mail) {
         return userRepository
             .findOneByEmailIgnoreCase(mail)
@@ -108,6 +127,17 @@ public class UserService {
             });
     }
 
+    /**
+     * Registers a user, not activated and with only {@code ROLE_USER}: any authorities and state in the DTO are ignored. A
+     * previous registration never confirmed, with the same login or email, is deleted. Sending the activation email is up to
+     * the caller.
+     *
+     * @param userDTO the data of the user, with the login.
+     * @param password the password in clear text, already checked by the caller.
+     * @return the saved user, with its activation key.
+     * @throws UsernameAlreadyUsedException if the login belongs to an activated or deactivated account.
+     * @throws EmailAlreadyUsedException if the email belongs to an activated or deactivated account.
+     */
     public User registerUser(AdminUserDTO userDTO, String password) {
         // B9: con lock, altrimenti cancellerebbe un account attivato nel frattempo.
         userAccessRepository.lockUserByLogin(userDTO.getLogin().toLowerCase()).ifPresent(existingUser -> {
@@ -153,6 +183,9 @@ public class UserService {
      * Libera login ed email di una registrazione mai confermata. Un account disattivato dall'admin non ha
      * la chiave di attivazione e resta: altrimenti chiunque potrebbe cancellarlo registrandosi al suo
      * posto (B9, docs/sicurezza.md §4.2).
+     *
+     * @param existingUser l'utente che ha già il login o l'email, bloccato dal chiamante
+     * @return vero se è stato cancellato, falso se l'account resta e la registrazione va rifiutata
      */
     private boolean removeNonActivatedUser(User existingUser) {
         if (existingUser.isActivated() || existingUser.getActivationKey() == null) {
@@ -164,6 +197,14 @@ public class UserService {
         return true;
     }
 
+    /**
+     * Creates a user on behalf of an administrator: already activated, with a random password and a reset key to choose the
+     * real one. Sending the email with the link is up to the caller, who also checks that login and email are free.
+     *
+     * @param userDTO the data of the user; names of authorities that do not exist are ignored, and without a language the
+     *     default one is used.
+     * @return the saved user, with its reset key.
+     */
     public User createUser(AdminUserDTO userDTO) {
         User user = new User();
         user.setLogin(userDTO.getLogin().toLowerCase());
@@ -200,10 +241,11 @@ public class UserService {
     }
 
     /**
-     * Update all information for a specific user, and return the modified user.
+     * Update all information for a specific user, and return the modified user. A null email leaves the current one, and
+     * names of authorities that do not exist are ignored.
      *
-     * @param userDTO user to update.
-     * @return updated user.
+     * @param userDTO user to update, found by id; its authorities must not be null.
+     * @return updated user, empty if the id does not exist.
      * @throws LastAdminException if the update would leave no active administrator.
      */
     public Optional<AdminUserDTO> updateUser(AdminUserDTO userDTO) {
@@ -248,6 +290,12 @@ public class UserService {
             .map(AdminUserDTO::new);
     }
 
+    /**
+     * Deletes a user; if the login does not exist it does nothing.
+     *
+     * @param login the login of the user, in lower case as it is saved.
+     * @throws LastAdminException if the user is the only active administrator.
+     */
     public void deleteUser(String login) {
         userRepository
             .findOneByLogin(login)
@@ -264,11 +312,12 @@ public class UserService {
     }
 
     /**
-     * Update basic information (first name, last name, email, language) for the current user.
+     * Update basic information (first name, last name, email, language) for the current user. It does nothing if the user is
+     * not authenticated or no longer exists.
      *
      * @param firstName first name of user.
      * @param lastName  last name of user.
-     * @param email     email of user.
+     * @param email     email of user, null to keep the current one.
      * @param langKey   language key.
      * @param imageUrl  image URL of user.
      */
@@ -290,6 +339,14 @@ public class UserService {
             });
     }
 
+    /**
+     * Changes the password of the current user. It does nothing if the user is not authenticated or no longer exists. The
+     * tokens already issued stay valid.
+     *
+     * @param currentClearTextPassword the current password in clear text.
+     * @param newPassword the new password in clear text, already checked by the caller.
+     * @throws InvalidPasswordException if the current password is wrong.
+     */
     @Transactional
     public void changePassword(String currentClearTextPassword, String newPassword) {
         SecurityUtils.getCurrentUserLogin()
@@ -306,28 +363,52 @@ public class UserService {
             });
     }
 
+    /**
+     * Gets the users with all their data, deactivated ones included.
+     *
+     * @param pageable the page and sort to apply; the caller checks the sort properties.
+     * @return the requested page.
+     */
     @Transactional(readOnly = true)
     public Page<AdminUserDTO> getAllManagedUsers(Pageable pageable) {
         return userRepository.findAll(pageable).map(AdminUserDTO::new);
     }
 
+    /**
+     * Gets the activated users, with only id and login.
+     *
+     * @param pageable the page and sort to apply; the caller checks the sort properties.
+     * @return the requested page.
+     */
     @Transactional(readOnly = true)
     public Page<UserDTO> getAllPublicUsers(Pageable pageable) {
         return userRepository.findAllByIdNotNullAndActivatedIsTrue(pageable).map(UserDTO::new);
     }
 
+    /**
+     * Gets a user with its authorities, from the cache if present.
+     *
+     * @param login the login, in lower case as it is saved.
+     * @return the user, empty if it does not exist.
+     */
     @Transactional(readOnly = true)
     public Optional<User> getUserWithAuthoritiesByLogin(String login) {
         return userRepository.findOneWithAuthoritiesByLogin(login);
     }
 
+    /**
+     * Gets the current user with its authorities, from the cache if present.
+     *
+     * @return the user, empty if it is not authenticated or no longer exists.
+     */
     @Transactional(readOnly = true)
     public Optional<User> getUserWithAuthorities() {
         return SecurityUtils.getCurrentUserLogin().flatMap(userRepository::findOneWithAuthoritiesByLogin);
     }
 
     /**
-     * Not activated users should be automatically deleted after 3 days.
+     * Not activated users should be automatically deleted after 3 days. Users deactivated by an administrator, who have no
+     * activation key, are kept.
      * <p>
      * This is scheduled to get fired every day, at 01:00 (am).
      */
@@ -355,6 +436,9 @@ public class UserService {
      * B9: rifiuta una modifica che toglierebbe l'ultimo amministratore attivo. Il lock sulla riga di
      * {@code ROLE_ADMIN} mette in fila le modifiche simultanee fino al commit: senza, due admin che si
      * declassano a vicenda passerebbero entrambi il controllo. Vedi docs/sicurezza.md §4.2.
+     *
+     * @param userId id dell'utente da cancellare, disattivare o privare del ruolo
+     * @throws LastAdminException se l'utente è l'unico amministratore attivo
      */
     private void checkNotLastAdmin(Long userId) {
         userAccessRepository.lockAuthority(AuthoritiesConstants.ADMIN);
@@ -364,6 +448,13 @@ public class UserService {
         }
     }
 
+    /**
+     * Removes the user from every cache: now, so that this transaction does not read old data, and again when it ends. It
+     * needs a transaction in progress. If login or email change, call it before and after: the entries of the old and of the
+     * new values are different.
+     *
+     * @param user the user changed, already saved if it is new: the id is needed.
+     */
     private void clearUserCaches(User user) {
         // B9: stato e ruoli usati per autorizzare le richieste, svuotati solo a fine transazione.
         userAccessService.evictAfterTransaction(user.getId());
@@ -381,6 +472,12 @@ public class UserService {
         );
     }
 
+    /**
+     * Removes the user from the caches by login and by email, immediately.
+     *
+     * @param login the login of the user.
+     * @param email the email of the user, null if it has none.
+     */
     private void evictUser(String login, String email) {
         Objects.requireNonNull(cacheManager.getCache(UserRepository.USERS_BY_LOGIN_CACHE)).evictIfPresent(login);
         if (email != null) {

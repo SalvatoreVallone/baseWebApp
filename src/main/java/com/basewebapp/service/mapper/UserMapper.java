@@ -20,26 +20,62 @@ import org.springframework.stereotype.Service;
 @Service
 public class UserMapper {
 
+    /**
+     * Converts users to DTOs with only the public data, skipping the null ones.
+     *
+     * @param users the users to convert.
+     * @return the DTOs, in the same order.
+     */
     public List<UserDTO> usersToUserDTOs(List<User> users) {
         return users.stream().filter(Objects::nonNull).map(this::userToUserDTO).toList();
     }
 
+    /**
+     * Converts a user to a DTO with only id and login.
+     *
+     * @param user the user to convert, not null.
+     * @return the DTO.
+     */
     public UserDTO userToUserDTO(User user) {
         return new UserDTO(user);
     }
 
+    /**
+     * Converts users to DTOs with all their data, skipping the null ones.
+     *
+     * @param users the users to convert, with their authorities loaded.
+     * @return the DTOs, in the same order.
+     */
     public List<AdminUserDTO> usersToAdminUserDTOs(List<User> users) {
         return users.stream().filter(Objects::nonNull).map(this::userToAdminUserDTO).toList();
     }
 
+    /**
+     * Converts a user to a DTO with all its data except password and keys.
+     *
+     * @param user the user to convert, not null and with its authorities loaded.
+     * @return the DTO.
+     */
     public AdminUserDTO userToAdminUserDTO(User user) {
         return new AdminUserDTO(user);
     }
 
+    /**
+     * Converts DTOs to users, skipping the null ones.
+     *
+     * @param userDTOs the DTOs to convert.
+     * @return the users, in the same order and not attached to the persistence context.
+     */
     public List<User> userDTOsToUsers(List<AdminUserDTO> userDTOs) {
         return userDTOs.stream().filter(Objects::nonNull).map(this::userDTOToUser).toList();
     }
 
+    /**
+     * Converts a DTO to a user. Password and keys, which the DTO does not have, stay null.
+     *
+     * @param userDTO the DTO to convert.
+     * @return the user, not attached to the persistence context; null if the DTO is null.
+     */
     public User userDTOToUser(AdminUserDTO userDTO) {
         if (userDTO == null) {
             return null;
@@ -63,6 +99,12 @@ public class UserMapper {
         }
     }
 
+    /**
+     * Builds the authorities from their names, without checking that they exist.
+     *
+     * @param authoritiesAsString the names, null for none.
+     * @return the authorities, never null.
+     */
     private Set<Authority> authoritiesFromStrings(Set<String> authoritiesAsString) {
         Set<Authority> authorities = new HashSet<>();
 
@@ -80,6 +122,12 @@ public class UserMapper {
         return authorities;
     }
 
+    /**
+     * Builds a user with only the id, to refer to an existing one without reading it.
+     *
+     * @param id the id of the user.
+     * @return the user, null if the id is null.
+     */
     public User userFromId(Long id) {
         if (id == null) {
             return null;
@@ -89,6 +137,12 @@ public class UserMapper {
         return user;
     }
 
+    /**
+     * Converts a related user to a DTO with only the id. MapStruct uses it with the name {@code id}.
+     *
+     * @param user the related user.
+     * @return the reduced DTO, null if the user is null.
+     */
     @Named("id")
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "id", source = "id")
@@ -101,6 +155,12 @@ public class UserMapper {
         return userDto;
     }
 
+    /**
+     * Converts related users to DTOs with only the id. MapStruct uses it with the name {@code idSet}.
+     *
+     * @param users the related users.
+     * @return the reduced DTOs, empty if the set is null.
+     */
     @Named("idSet")
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "id", source = "id")
@@ -117,6 +177,12 @@ public class UserMapper {
         return userSet;
     }
 
+    /**
+     * Converts a related user to a DTO with only id and login. MapStruct uses it with the name {@code login}.
+     *
+     * @param user the related user.
+     * @return the reduced DTO, null if the user is null.
+     */
     @Named("login")
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "id", source = "id")
@@ -131,6 +197,12 @@ public class UserMapper {
         return userDto;
     }
 
+    /**
+     * Converts related users to DTOs with only id and login. MapStruct uses it with the name {@code loginSet}.
+     *
+     * @param users the related users.
+     * @return the reduced DTOs, empty if the set is null.
+     */
     @Named("loginSet")
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "id", source = "id")

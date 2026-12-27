@@ -54,6 +54,7 @@ public class Authority implements Serializable, Persistable<String> {
         this.name = name;
     }
 
+    /** Called by JPA after the authority is read or inserted: from now on it is no longer new. */
     @PostLoad
     @PostPersist
     public void updateEntityState() {
@@ -72,6 +73,12 @@ public class Authority implements Serializable, Persistable<String> {
         return !this.isPersisted;
     }
 
+    /**
+     * Marks the authority as already in the database, so that saving it again updates the row instead of inserting it: the
+     * id is the name, always present, and does not tell the two cases apart.
+     *
+     * @return this authority, to chain calls.
+     */
     public Authority setIsPersisted() {
         this.isPersisted = true;
         return this;
