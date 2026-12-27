@@ -954,6 +954,30 @@ class AccountResourceIT {
 
     @Test
     @Transactional
+    @WithMockUser("change-password-blank")
+    void testChangePasswordMadeOfSpaces() throws Exception {
+        User user = new User();
+        user.setLogin("change-password-blank");
+        user.setEmail("change-password-blank@example.com");
+        user.setPassword(passwordEncoder.encode("     "));
+        userRepository.saveAndFlush(user);
+
+        restAccountMockMvc
+            .perform(
+                post("/api/account/change-password")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(new PasswordChangeDTO("     ", "new password")))
+            )
+            .andExpect(status().isOk());
+
+        User updatedUser = userRepository.findOneByLogin("change-password-blank").orElseThrow();
+        assertThat(passwordEncoder.matches("new password", updatedUser.getPassword())).isTrue();
+
+        userService.deleteUser("change-password-blank");
+    }
+
+    @Test
+    @Transactional
     @WithMockUser("save-account-without-email")
     void testSaveAccountWithoutEmail() throws Exception {
         // Con due utenti senza email la ricerca per email nulla ne troverebbe due e fallirebbe.

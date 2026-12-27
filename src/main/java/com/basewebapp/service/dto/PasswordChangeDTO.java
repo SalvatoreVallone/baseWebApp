@@ -1,6 +1,6 @@
 package com.basewebapp.service.dto;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import java.io.Serial;
 import java.io.Serializable;
 
@@ -12,10 +12,11 @@ public class PasswordChangeDTO implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    @NotBlank
+    // Non @NotBlank: la registrazione ammette una password di soli spazi, che si deve poter cambiare.
+    @NotEmpty
     private String currentPassword;
 
-    @NotBlank
+    @NotEmpty
     private String newPassword;
 
     public PasswordChangeDTO() {
