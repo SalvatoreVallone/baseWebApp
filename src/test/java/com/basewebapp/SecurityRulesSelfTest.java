@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -14,6 +15,12 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import javax.sql.DataSource;
+import org.hibernate.Session;
+import org.hibernate.StatelessSession;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.JpaSort;
@@ -21,7 +28,12 @@ import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.http.ResponseCookie;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.simple.SimpleJdbcInsert;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -48,7 +60,7 @@ class SecurityRulesSelfTest {
             BodyController.class,
             ClassLevelController.class
         );
-        assertThat(violations).singleElement().asString().contains("MixedController.count");
+        assertThat(violations).singleElement().asString().contains("MixedController.count", "permitAll()");
     }
 
     @Test
@@ -64,13 +76,24 @@ class SecurityRulesSelfTest {
     }
 
     @Test
+    void springJdbcAndMethodReferencesAreReported() {
+        for (Class<?> example : List.of(SpringJdbcClient.class, SpringNamedParameters.class, SpringInsert.class, JdbcReference.class)) {
+            assertThat(violations(SecurityRulesTest.noRawSql, example)).as(example.getSimpleName()).isNotEmpty();
+        }
+        assertThat(violations(SecurityRulesTest.noRawSql, NativeReference.class)).singleElement().asString().contains("createNativeQuery");
+    }
+
+    @Test
     void jpqlFromStringIsReportedOutsideGeneratedClasses() {
         List<String> violations = violations(
             SecurityRulesTest.noJpqlFromStrings,
             JpqlFromString.class,
             InvoiceRepositoryWithBagRelationshipsImpl.class
         );
-        assertThat(violations).singleElement().asString().contains("JpqlFromString.find");
+        assertThat(violations).hasSize(5);
+        assertThat(String.join(" ", violations))
+            .contains("JpqlFromString.find", "JpqlFromString.reference", "createSelectionQuery", "createMutationQuery", "stateless")
+            .doesNotContain("JpqlFromString.criteria", "WithBagRelationshipsImpl");
     }
 
     @Test
@@ -84,7 +107,8 @@ class SecurityRulesSelfTest {
     void cookiesAndSessionsAreReported() {
         assertThat(violations(SecurityRulesTest.noCookiesOrSessions, ServletCookie.class)).isNotEmpty();
         assertThat(violations(SecurityRulesTest.noCookiesOrSessions, SpringCookie.class)).isNotEmpty();
-        assertThat(violations(SecurityRulesTest.noCookiesOrSessions, Session.class)).isNotEmpty();
+        assertThat(violations(SecurityRulesTest.noCookiesOrSessions, HttpSessionUse.class)).isNotEmpty();
+        assertThat(violations(SecurityRulesTest.noCookiesOrSessions, CookieParameter.class)).isNotEmpty();
         assertThatCode(() ->
             SecurityRulesTest.noCookiesOrSessions.check(new ClassFileImporter().importClasses(BodyController.class))
         ).doesNotThrowAnyException();
@@ -102,6 +126,9 @@ class SecurityRulesSelfTest {
 
         @PostMapping("/valid")
         void valid(@Valid @RequestBody String body) {}
+
+        @PostMapping("/validated")
+        void validated(@Validated @RequestBody String body) {}
 
         @PostMapping("/constraint")
         void constraint(@RequestBody @Size(max = 10) String body) {}
@@ -154,10 +181,62 @@ class SecurityRulesSelfTest {
         }
     }
 
+    static class SpringJdbcClient {
+
+        void run(DataSource dataSource, String input) {
+            JdbcClient.create(dataSource).sql(input).update();
+        }
+    }
+
+    static class SpringNamedParameters {
+
+        void run(NamedParameterJdbcOperations jdbc, String input) {
+            jdbc.update(input, Map.of());
+        }
+    }
+
+    static class SpringInsert {
+
+        Object run(DataSource dataSource, String input) {
+            return new SimpleJdbcInsert(dataSource).withTableName(input);
+        }
+    }
+
+    static class JdbcReference {
+
+        Consumer<String> run(JdbcTemplate jdbc) {
+            return jdbc::execute;
+        }
+    }
+
+    static class NativeReference {
+
+        Function<String, Object> run(EntityManager em) {
+            return em::createNativeQuery;
+        }
+    }
+
     static class JpqlFromString {
 
         void find(EntityManager em, String input) {
             em.createQuery("select u from User u where u.login = '" + input + "'");
+        }
+
+        Function<String, Object> reference(EntityManager em) {
+            return em::createQuery;
+        }
+
+        void hibernate(Session session, String input) {
+            session.createSelectionQuery(input, String.class);
+            session.createMutationQuery(input);
+        }
+
+        void stateless(StatelessSession session, String input) {
+            session.createQuery(input, String.class);
+        }
+
+        void criteria(EntityManager em, CriteriaQuery<String> query) {
+            em.createQuery(query);
         }
     }
 
@@ -193,7 +272,12 @@ class SecurityRulesSelfTest {
         }
     }
 
-    static class Session {
+    static class CookieParameter {
+
+        void read(@CookieValue("token") String token) {}
+    }
+
+    static class HttpSessionUse {
 
         void store(HttpServletRequest request) {
             request.getSession().setAttribute("a", "b");

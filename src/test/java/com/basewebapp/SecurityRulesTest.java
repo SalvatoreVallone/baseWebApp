@@ -7,10 +7,11 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.AccessTarget.CodeUnitAccessTarget;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaAnnotation;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaMethod;
-import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaParameter;
 import com.tngtech.archunit.core.importer.ImportOption.DoNotIncludeTests;
 import com.tngtech.archunit.junit.AnalyzeClasses;
@@ -27,12 +28,14 @@ import jakarta.validation.Valid;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Set;
 import org.hibernate.query.QueryProducer;
 import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.http.ResponseCookie;
-import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -45,6 +48,9 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @AnalyzeClasses(packagesOf = BaseWebApp.class, importOptions = DoNotIncludeTests.class)
 class SecurityRulesTest {
+
+    /** Metodi di JPA e di Hibernate che, con una stringa come primo argomento, la eseguono come JPQL. */
+    private static final Set<String> JPQL_METHODS = Set.of("createQuery", "createSelectionQuery", "createMutationQuery");
 
     private static final DescribedPredicate<JavaMethod> ENDPOINT = describe("endpoint", method ->
         method.isMetaAnnotatedWith(RequestMapping.class)
@@ -67,8 +73,14 @@ class SecurityRulesTest {
         .should(havePreAuthorizeOnEveryEndpointOrNone())
         .allowEmptyShould(true);
 
+    /** Le regole sulle chiamate guardano anche i method reference, come {@code em::createNativeQuery}. */
     @ArchTest
-    static final ArchRule noRawSql = noClasses().should().callMethodWhere(describe("raw SQL", SecurityRulesTest::isRawSql));
+    static final ArchRule noRawSql = noClasses()
+        .should()
+        .accessTargetWhere(describe("raw SQL", SecurityRulesTest::isRawSql))
+        .orShould()
+        .dependOnClassesThat()
+        .resideInAPackage("org.springframework.jdbc.core..");
 
     /** Le classi {@code *WithBagRelationshipsImpl} sono generate da JHipster, con testo fisso e parametri. */
     @ArchTest
@@ -76,7 +88,7 @@ class SecurityRulesTest {
         .that()
         .haveSimpleNameNotEndingWith("WithBagRelationshipsImpl")
         .should()
-        .callMethodWhere(describe("JPQL built from a string", SecurityRulesTest::isJpqlFromString));
+        .accessTargetWhere(describe("JPQL built from a string", SecurityRulesTest::isJpqlFromString));
 
     @ArchTest
     static final ArchRule noNativeQueries = noMethods()
@@ -88,7 +100,7 @@ class SecurityRulesTest {
     static final ArchRule noCookiesOrSessions = noClasses()
         .should()
         .dependOnClassesThat()
-        .belongToAnyOf(Cookie.class, ResponseCookie.class, HttpSession.class);
+        .belongToAnyOf(Cookie.class, ResponseCookie.class, CookieValue.class, HttpSession.class);
 
     private static ArchCondition<JavaMethod> validateTheRequestBody() {
         return new ArchCondition<>("have @Valid or a constraint on every @RequestBody") {
@@ -108,6 +120,7 @@ class SecurityRulesTest {
     private static boolean isValidated(JavaParameter parameter) {
         return (
             parameter.isAnnotatedWith(Valid.class) ||
+            parameter.isAnnotatedWith(Validated.class) ||
             parameter
                 .getAnnotations()
                 .stream()
@@ -129,30 +142,34 @@ class SecurityRulesTest {
                 }
                 open.forEach(method ->
                     events.add(
-                        SimpleConditionEvent.violated(method, method.getFullName() + " has no @PreAuthorize, unlike other endpoints")
+                        SimpleConditionEvent.violated(
+                            method,
+                            method.getFullName() +
+                                " has no @PreAuthorize, unlike other endpoints: if it is public on purpose, add @PreAuthorize(\"permitAll()\")"
+                        )
                     )
                 );
             }
         };
     }
 
-    private static boolean isRawSql(JavaMethodCall call) {
-        JavaClass owner = call.getTargetOwner();
+    private static boolean isRawSql(JavaAccess<?> access) {
+        JavaClass owner = access.getTargetOwner();
         return (
-            owner.isAssignableTo(JdbcOperations.class) ||
             owner.isAssignableTo(Statement.class) ||
             owner.isAssignableTo(Connection.class) ||
             ((owner.isAssignableTo(EntityManager.class) || owner.isAssignableTo(QueryProducer.class)) &&
-                call.getName().startsWith("createNative")) ||
-            (owner.isAssignableTo(JpaSort.class) && "unsafe".equals(call.getName()))
+                access.getName().startsWith("createNative")) ||
+            (owner.isAssignableTo(JpaSort.class) && "unsafe".equals(access.getName()))
         );
     }
 
-    private static boolean isJpqlFromString(JavaMethodCall call) {
+    private static boolean isJpqlFromString(JavaAccess<?> access) {
         return (
-            call.getTargetOwner().isAssignableTo(EntityManager.class) &&
-            "createQuery".equals(call.getName()) &&
-            call.getTarget().getRawParameterTypes().getFirst().isEquivalentTo(String.class)
+            (access.getTargetOwner().isAssignableTo(EntityManager.class) || access.getTargetOwner().isAssignableTo(QueryProducer.class)) &&
+            JPQL_METHODS.contains(access.getName()) &&
+            access.getTarget() instanceof CodeUnitAccessTarget target &&
+            target.getRawParameterTypes().getFirst().isEquivalentTo(String.class)
         );
     }
 
