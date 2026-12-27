@@ -112,15 +112,24 @@ export default defineConfig(
       'no-restricted-syntax': [
         'error',
         {
-          selector: 'AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML|srcdoc)$/]',
+          selector:
+            'AssignmentExpression > MemberExpression.left:matches([property.name=/^(innerHTML|outerHTML|srcdoc)$/], [property.value=/^(innerHTML|outerHTML|srcdoc)$/])',
           message: 'Vietato: usare un binding di Angular o DomSanitizer.sanitize(SecurityContext.HTML, ...).',
         },
         {
-          selector: 'CallExpression > MemberExpression.callee[property.name=/^(bypassSecurityTrust\\w*|insertAdjacentHTML)$/]',
+          selector:
+            'CallExpression > MemberExpression.callee[property.name=/^(bypassSecurityTrust\\w*|insertAdjacentHTML|setHTMLUnsafe|createContextualFragment)$/]',
           message: 'Vietato: salta la sanificazione di Angular.',
         },
         {
-          selector: "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]",
+          selector:
+            "CallExpression[callee.property.name=/^(write|writeln)$/]:matches([callee.object.name='document'], [callee.object.property.name='document'])",
+          message: 'Vietato: scrive HTML non sanificato.',
+        },
+        {
+          // Renderer2.setProperty(el, 'innerHTML', v), Renderer2.setAttribute(el, 'srcdoc', v) ed Element.setAttribute('srcdoc', v).
+          selector:
+            'CallExpression[callee.property.name=/^(setProperty|setAttribute)$/]:matches([arguments.0.value=/^srcdoc$/i], [arguments.1.value=/^(innerHTML|outerHTML|srcdoc)$/i])',
           message: 'Vietato: scrive HTML non sanificato.',
         },
       ],
@@ -145,7 +154,7 @@ export default defineConfig(
       'no-restricted-syntax': [
         'error',
         {
-          selector: 'BoundAttribute[name=/^(innerHTML|outerHTML|srcdoc)$/]',
+          selector: 'BoundAttribute[name=/^(innerHTML|outerHTML|srcdoc)$/i]',
           message: 'Vietato [innerHTML], [outerHTML] e [srcdoc] nei template: usare {{ }}.',
         },
       ],
