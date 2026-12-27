@@ -108,6 +108,22 @@ export default defineConfig(
       'no-labels': 'error',
       'no-new': 'error',
       'no-new-wrappers': 'error',
+      // B12: niente HTML non sanificato nella pagina. Vedi docs/sicurezza.md §3.2.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML|srcdoc)$/]',
+          message: 'Vietato: usare un binding di Angular o DomSanitizer.sanitize(SecurityContext.HTML, ...).',
+        },
+        {
+          selector: 'CallExpression > MemberExpression.callee[property.name=/^(bypassSecurityTrust\\w*|insertAdjacentHTML)$/]',
+          message: 'Vietato: salta la sanificazione di Angular.',
+        },
+        {
+          selector: "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]",
+          message: 'Vietato: scrive HTML non sanificato.',
+        },
+      ],
       'object-shorthand': ['error', 'always', { avoidExplicitReturnArrows: true }],
       radix: 'error',
       'spaced-comment': ['warn', 'always'],
@@ -125,6 +141,14 @@ export default defineConfig(
     rules: {
       '@angular-eslint/template/click-events-have-key-events': 'off',
       '@angular-eslint/template/interactive-supports-focus': 'off',
+      // B12: come sopra, per i template.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'BoundAttribute[name=/^(innerHTML|outerHTML|srcdoc)$/]',
+          message: 'Vietato [innerHTML], [outerHTML] e [srcdoc] nei template: usare {{ }}.',
+        },
+      ],
     },
   },
   // jhipster-needle-eslint-add-config - JHipster will add additional config here
