@@ -8,6 +8,8 @@ import com.basewebapp.security.LoginRateLimiter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
 import java.io.IOException;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -175,9 +177,7 @@ class LoginRateLimitFilterTest {
         }
 
         @Override
-        public void doFilter(jakarta.servlet.ServletRequest request, jakarta.servlet.ServletResponse response)
-            throws IOException, ServletException
-        {
+        public void doFilter(ServletRequest request, ServletResponse response) throws IOException, ServletException {
             invoked = true;
             ((MockHttpServletResponse) response).setStatus(status.value());
         }

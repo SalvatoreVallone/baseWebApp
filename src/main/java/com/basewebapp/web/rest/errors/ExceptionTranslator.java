@@ -2,6 +2,8 @@ package com.basewebapp.web.rest.errors;
 
 import static org.springframework.core.annotation.AnnotatedElementUtils.findMergedAnnotation;
 
+import com.basewebapp.service.LastAdminException;
+import com.basewebapp.service.UsernameAlreadyUsedException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
@@ -91,18 +93,16 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
     }
 
     private ProblemDetailWithCause getProblemDetailWithCause(Throwable ex) {
-        if (
-            ex instanceof com.basewebapp.service.UsernameAlreadyUsedException
-        ) return (ProblemDetailWithCause) new LoginAlreadyUsedException().getBody();
+        if (ex instanceof UsernameAlreadyUsedException) return (ProblemDetailWithCause) new LoginAlreadyUsedException().getBody();
+        // Nome qualificato: omonima di EmailAlreadyUsedException di questo package.
         if (
             ex instanceof com.basewebapp.service.EmailAlreadyUsedException
         ) return (ProblemDetailWithCause) new EmailAlreadyUsedException().getBody();
+        // Nome qualificato: omonima di InvalidPasswordException di questo package.
         if (
             ex instanceof com.basewebapp.service.InvalidPasswordException
         ) return (ProblemDetailWithCause) new InvalidPasswordException().getBody();
-        if (
-            ex instanceof com.basewebapp.service.LastAdminException
-        ) return (ProblemDetailWithCause) new LastAdminRequiredException().getBody();
+        if (ex instanceof LastAdminException) return (ProblemDetailWithCause) new LastAdminRequiredException().getBody();
 
         if (ex instanceof AuthenticationException) {
             // Ensure no information about existing users is revealed via failed authentication attempts

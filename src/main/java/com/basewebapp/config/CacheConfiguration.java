@@ -1,7 +1,12 @@
 package com.basewebapp.config;
 
+import com.basewebapp.domain.Authority;
+import com.basewebapp.domain.User;
+import com.basewebapp.repository.UserRepository;
 import com.basewebapp.security.access.UserAccessService;
 import java.time.Duration;
+import javax.cache.Cache;
+import javax.cache.CacheManager;
 import org.ehcache.config.builders.*;
 import org.ehcache.jsr107.Eh107Configuration;
 import org.hibernate.cache.jcache.ConfigSettings;
@@ -19,57 +24,69 @@ public class CacheConfiguration {
     /** Durata massima di stato e ruoli in cache (B9): rete di sicurezza con più istanze. Vedi docs/sicurezza.md §4.2. */
     private static final Duration USER_ACCESS_TIME_TO_LIVE = Duration.ofSeconds(60);
 
-    private final javax.cache.configuration.Configuration<Object, Object> jcacheConfiguration;
+    private final long maxEntries;
 
-    private final javax.cache.configuration.Configuration<Object, Object> userAccessCacheConfiguration;
+    private final Duration timeToLive;
 
     public CacheConfiguration(JHipsterProperties jHipsterProperties) {
         var ehcache = jHipsterProperties.getCache().getEhcache();
 
-        jcacheConfiguration = createConfiguration(ehcache.getMaxEntries(), Duration.ofSeconds(ehcache.getTimeToLiveSeconds()));
-        userAccessCacheConfiguration = createConfiguration(ehcache.getMaxEntries(), USER_ACCESS_TIME_TO_LIVE);
-    }
-
-    private static javax.cache.configuration.Configuration<Object, Object> createConfiguration(long maxEntries, Duration timeToLive) {
-        return Eh107Configuration.fromEhcacheCacheConfiguration(
-            CacheConfigurationBuilder.newCacheConfigurationBuilder(Object.class, Object.class, ResourcePoolsBuilder.heap(maxEntries))
-                .withExpiry(ExpiryPolicyBuilder.timeToLiveExpiration(timeToLive))
-                .build()
-        );
+        maxEntries = ehcache.getMaxEntries();
+        timeToLive = Duration.ofSeconds(ehcache.getTimeToLiveSeconds());
     }
 
     @Bean
-    public HibernatePropertiesCustomizer hibernatePropertiesCustomizer(javax.cache.CacheManager cacheManager) {
+    public HibernatePropertiesCustomizer hibernatePropertiesCustomizer(CacheManager cacheManager) {
         return hibernateProperties -> hibernateProperties.put(ConfigSettings.CACHE_MANAGER, cacheManager);
     }
 
     @Bean
     public JCacheManagerCustomizer cacheManagerCustomizer() {
         return cm -> {
-            createCache(cm, UserAccessService.USER_ACCESS_CACHE, userAccessCacheConfiguration);
-            createCache(cm, com.basewebapp.repository.UserRepository.USERS_BY_LOGIN_CACHE);
-            createCache(cm, com.basewebapp.repository.UserRepository.USERS_BY_EMAIL_CACHE);
-            createCache(cm, com.basewebapp.domain.User.class.getName());
-            createCache(cm, com.basewebapp.domain.Authority.class.getName());
-            createCache(cm, com.basewebapp.domain.User.class.getName() + ".authorities");
+            createCache(cm, UserAccessService.USER_ACCESS_CACHE, USER_ACCESS_TIME_TO_LIVE);
+            createCache(cm, UserRepository.USERS_BY_LOGIN_CACHE);
+            createCache(cm, UserRepository.USERS_BY_EMAIL_CACHE);
+            createCache(cm, User.class.getName());
+            createCache(cm, Authority.class.getName());
+            createCache(cm, User.class.getName() + ".authorities");
             // jhipster-needle-ehcache-add-entry
         };
     }
 
-    private void createCache(javax.cache.CacheManager cm, String cacheName) {
-        createCache(cm, cacheName, jcacheConfiguration);
+    /**
+     * Creates a cache with the time to live set in the JHipster properties.
+     *
+     * @param cm the cache manager.
+     * @param cacheName the name of the cache.
+     */
+    private void createCache(CacheManager cm, String cacheName) {
+        createCache(cm, cacheName, timeToLive);
     }
 
-    private void createCache(
-        javax.cache.CacheManager cm,
-        String cacheName,
-        javax.cache.configuration.Configuration<Object, Object> configuration
-    ) {
-        javax.cache.Cache<Object, Object> cache = cm.getCache(cacheName);
+    /**
+     * Creates a cache, or empties it if it already exists: with a restarted context the manager may be the same.
+     *
+     * @param cm the cache manager.
+     * @param cacheName the name of the cache.
+     * @param timeToLive how long an entry stays in the cache after it is written.
+     */
+    private void createCache(CacheManager cm, String cacheName, Duration timeToLive) {
+        Cache<Object, Object> cache = cm.getCache(cacheName);
         if (cache != null) {
             cache.clear();
         } else {
-            cm.createCache(cacheName, configuration);
+            cm.createCache(
+                cacheName,
+                Eh107Configuration.fromEhcacheCacheConfiguration(
+                    CacheConfigurationBuilder.newCacheConfigurationBuilder(
+                        Object.class,
+                        Object.class,
+                        ResourcePoolsBuilder.heap(maxEntries)
+                    )
+                        .withExpiry(ExpiryPolicyBuilder.timeToLiveExpiration(timeToLive))
+                        .build()
+                )
+            );
         }
     }
 }

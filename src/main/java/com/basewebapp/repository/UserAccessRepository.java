@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Sono query, che vanno sempre al database: non passano dalle cache {@code usersByLogin} e
  * {@code usersByEmail} né dalla cache di secondo livello di Hibernate, che durano molto di più.</p>
  */
-public interface UserAccessRepository extends org.springframework.data.repository.Repository<User, Long> {
+public interface UserAccessRepository extends Repository<User, Long> {
     /** Una riga per ruolo; una sola riga con {@code authority} nulla se l'utente non ha ruoli. */
     interface UserAccessRow {
         String getLogin();

@@ -2,6 +2,7 @@ package com.basewebapp;
 
 import com.basewebapp.config.AsyncSyncConfiguration;
 import com.basewebapp.config.DatabaseTestcontainer;
+import com.basewebapp.config.JacksonHibernateConfiguration;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -14,11 +15,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(
-    classes = {
-        BaseWebApp.class,
-        AsyncSyncConfiguration.class,
-        com.basewebapp.config.JacksonHibernateConfiguration.class,
-        DatabaseTestcontainer.class,
-    }
+    classes = { BaseWebApp.class, AsyncSyncConfiguration.class, JacksonHibernateConfiguration.class, DatabaseTestcontainer.class }
 )
 public @interface IntegrationTest {}
