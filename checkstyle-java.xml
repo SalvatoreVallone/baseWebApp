@@ -9,9 +9,10 @@
         Oggi c'è solo il controllo dei nomi qualificati; i moduli Javadoc arrivano con B12b.
     -->
     <module name="TreeWalker">
+        <!-- I nodi dei commenti sono ammessi: quello sopra una dichiarazione sta dentro il primo nome del tipo. -->
         <module name="MatchXpath">
             <property name="id" value="NomeQualificato"/>
-            <property name="query" value="//DOT[not(ancestor::IMPORT or ancestor::STATIC_IMPORT or ancestor::PACKAGE_DEF)][IDENT[last()][matches(@text, '^[A-Z]')]][DOT][not(DOT//*[not(self::DOT or self::IDENT)])][not(DOT//IDENT[matches(@text, '^[A-Z]')])][not(IDENT[last()]/@text = (//IMPORT/DOT/IDENT[last()]/@text, //CLASS_DEF/IDENT/@text, //INTERFACE_DEF/IDENT/@text, //RECORD_DEF/IDENT/@text, //ENUM_DEF/IDENT/@text, //ANNOTATION_DEF/IDENT/@text))]"/>
+            <property name="query" value="//DOT[not(ancestor::IMPORT or ancestor::STATIC_IMPORT or ancestor::PACKAGE_DEF)][IDENT[last()][matches(@text, '^[A-Z]')]][DOT][not(DOT//*[not(self::DOT or self::IDENT or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN or self::BLOCK_COMMENT_END or self::COMMENT_CONTENT)])][not(DOT//IDENT[matches(@text, '^[A-Z]')])][not(IDENT[last()]/@text = (//IMPORT/DOT/IDENT[last()]/@text, //CLASS_DEF/IDENT/@text, //INTERFACE_DEF/IDENT/@text, //RECORD_DEF/IDENT/@text, //ENUM_DEF/IDENT/@text, //ANNOTATION_DEF/IDENT/@text))]"/>
             <message key="matchxpath.match" value="Nome di classe qualificato: usare un import."/>
         </module>
         <!-- Omonimia con una classe dello stesso package: Checkstyle non la vede, si dichiara col motivo. -->
