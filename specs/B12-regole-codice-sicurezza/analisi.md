@@ -1,6 +1,6 @@
 # B12 — Regole del codice e verifica di sicurezza
 
-**Stato:** bozza · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-23
+**Stato:** approvata · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-23
 
 ## Contesto e obiettivo
 
@@ -283,13 +283,15 @@ Su copie nello scratchpad, mai nel repo.
 
 ## Domande aperte
 
-- [ ] **D1 — Codice generato dopo.**
+Tutte decise dall'utente il 2026-12-27: opzione **A** per D1, D2, D3 e D4.
+
+- [x] **D1 — Codice generato dopo.**
   **A (consigliata)** script dopo la generazione, più il coder per ciò che resta. Provata: da 68 a 9
   violazioni, e la rigenerazione non perde nulla.
   **B** solo il coder a mano: i Javadoc si riscrivono a ogni rigenerazione.
   **C** escludere il generato: contraddice la scelta già fatta e lascia aperto `/count` (S2).
   **D** blueprint JHipster: stesso risultato, ma da adeguare a ogni versione del generatore.
-- [ ] **D2 — `/api/v1/admin/**` riservato agli admin nella base** (proposta dell'utente).
+- [x] **D2 — `/api/v1/admin/**` riservato agli admin nella base** (proposta dell'utente).
   **A (consigliata)** default in `SecurityConfiguration`, **dopo** i customizer e prima di
   `/api/v1/**`, con la regola gemella in `DEFAULT_RULES` della matrice. Una facciata dimenticata nasce
   chiusa, e B9b può aprire una singola area con un permesso (provato).
@@ -298,12 +300,12 @@ Su copie nello scratchpad, mai nel repo.
   **C** customizer con priorità massima, come in ristoWebApp: stesso limite di B (provato).
   Con A la copia di ristoWebApp convive senza conflitti e resta più rigida; la toglierà quando adotta
   B9b. Un customizer troppo largo (`/api/v1/**` pubblico) aprirebbe anche admin, ma la matrice fallisce.
-- [ ] **D3 — Una PR o due.**
+- [x] **D3 — Una PR o due.**
   **A (consigliata)** due: **B12a** strumenti, nomi qualificati, script, sicurezza, agenti; **B12b** i soli
   Javadoc, circa 190 correzioni in una quarantina di file, e l'attivazione del loro controllo. Così le
   modifiche al comportamento non si perdono fra i commenti e B12b si verifica con l'AC4.
   **B** una sola PR, con commit separati.
-- [ ] **D4 — Javadoc sui costruttori** (59 senza: 54 nella base, 5 nello starter).
+- [x] **D4 — Javadoc sui costruttori** (59 senza: 54 nella base, 5 nello starter).
   **A (consigliata)** non obbligatorio, ma controllato se c'è: quasi tutti ricevono solo i bean, e il
   Javadoc ripeterebbe i nomi.
   **B** obbligatorio: 59 in più, e altri a ogni entità generata.
