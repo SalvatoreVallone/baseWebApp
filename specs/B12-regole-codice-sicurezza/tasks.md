@@ -25,8 +25,8 @@ Divisione in due PR secondo D3 = A. Prima di T4 e T8 va unito `claude/fix-difett
 | T10 | Javadoc di `domain`, `repository`, `service` con `dto` e `mapper` | coder | AC1, AC4 | T2, T4 | [x] | Un commit. Nei repository il Javadoc dice cosa succede con un argomento `null` |
 | T11 | Javadoc di `web` | coder | AC1, AC4 | T2, T4 | [x] | Un commit. Corretti anche testi non veri: gli errori di `AccountResource` sono 400, non 500; `GET /api/users` è solo admin |
 | T12 | Javadoc di starter e `consumer-check` | coder | AC1, AC4 | T1 | [x] | Un commit, nessuna release |
-| T13 | Moduli Javadoc in `checkstyle-java.xml`; prove negative; confronto del bytecode | coder | AC1, AC2, AC4 | T9–T12 | [x] | 183 violazioni → 0. Prove negative per ogni tipo, in produzione, interfacce, starter e test. 103 classi con `-g:none` identiche a quelle di B12a. Aggiornati anche CI, agenti, skill e documenti |
-| T14 | Prova completa su un consumer: `create-app`, entità, script, `verify`, rigenerazione | coder | AC5, AC6, AC10 | T6, T13 | [x] | JDL di *Prove eseguite*: 54 violazioni → 0 dopo lo script, senza interventi a mano; `verify` verde (121 + 318 test, `SecurityRulesTest` compreso); rigenerazione senza differenze |
+| T13 | Moduli Javadoc in `checkstyle-java.xml`; prove negative; confronto del bytecode | coder | AC1, AC2, AC4 | T9–T12 | [x] | 183 violazioni → 0. Dopo la revisione rifiuta anche i Javadoc vuoti, di soli tag o con `{@inheritDoc}` fuori da un override. Prove negative per ogni tipo, in produzione, interfacce, starter e test. 103 classi con `-g:none` identiche a quelle di B12a. Aggiornati anche CI, agenti, skill e documenti |
+| T14 | Prova completa su un consumer: `create-app`, entità, script, `verify`, rigenerazione | coder | AC5, AC6, AC10 | T6, T13 | [x] | JDL di *Prove eseguite*: 54 violazioni → 0 dopo lo script, senza interventi a mano; `verify` verde (121 + 318 test, `SecurityRulesTest` compreso); rigenerazione senza differenze. Con il controllo più severo della revisione ancora 0 violazioni |
 
 Nessun task per `etichette`: non ci sono chiavi nuove.
 
@@ -40,4 +40,4 @@ Per B12b:
 
 - [x] Comandi della skill `verifica` per le aree toccate, con esito riportato (2026-12-27)
 - [x] Controllo i18n senza chiavi mancanti (2026-12-27)
-- [ ] Revisione del `revisore`, che legge i Javadoc e non solo l'esito del controllo
+- [x] Revisione del `revisore`, che legge i Javadoc e non solo l'esito del controllo (2026-12-27: approvata, punti segnalati corretti)
