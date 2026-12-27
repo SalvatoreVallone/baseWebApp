@@ -16,6 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Sono query, che vanno sempre al database: non passano dalle cache {@code usersByLogin} e
  * {@code usersByEmail} né dalla cache di secondo livello di Hibernate, che durano molto di più.</p>
+ *
+ * <p>Con un argomento {@code null} non trovano nulla: nelle {@code @Query} il confronto con {@code null}
+ * non è mai vero, a differenza dei metodi derivati di {@link UserRepository}.</p>
  */
 public interface UserAccessRepository extends Repository<User, Long> {
     /** Una riga per ruolo; una sola riga con {@code authority} nulla se l'utente non ha ruoli. */

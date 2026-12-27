@@ -40,7 +40,7 @@ public final class SecurityUtils {
      * Reads the login from the principal, which depends on how the user was authenticated.
      *
      * @param authentication the current authentication, null if there is none.
-     * @return the login, null for an anonymous access or an unknown principal.
+     * @return the login, null without an authentication, for an anonymous access or for an unknown principal.
      */
     private static String extractPrincipal(Authentication authentication) {
         // AnonymousAuthenticationToken has a String principal that would fall through below

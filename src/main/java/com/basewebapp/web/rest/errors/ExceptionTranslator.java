@@ -107,8 +107,9 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * Chooses the starting problem of an exception: the one of the matching web exception for those of the service layer, the
-     * one already in the exception if there is, otherwise a new one with only the status.
+     * Chooses the starting problem of an exception: the one of the matching web exception for those of the service layer, a
+     * generic "Invalid credentials" for the authentication errors, so that they do not reveal which users exist, the one
+     * already in the exception if it is a {@link ProblemDetailWithCause}, otherwise a new one with only the status.
      *
      * @param ex the exception to translate.
      * @return the problem, still to be completed.

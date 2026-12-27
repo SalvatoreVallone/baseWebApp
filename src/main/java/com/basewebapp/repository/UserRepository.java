@@ -68,7 +68,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * Finds a user with its authorities, from the {@code usersByLogin} cache if present: it can be out of date, so do not use
      * it to authorize.
      *
-     * @param login the login, in lower case as it is saved.
+     * @param login the login, not null and in lower case as it is saved.
      * @return the user, empty if it does not exist; a missing user is not cached.
      */
     @Cacheable(cacheNames = USERS_BY_LOGIN_CACHE, unless = "#result == null")
@@ -78,7 +78,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     /**
      * Finds a user by login.
      *
-     * @param login the login, in lower case as it is saved.
+     * @param login the login, not null and in lower case as it is saved.
      * @return the user, empty if it does not exist.
      */
     Optional<User> findOneByLogin(String login);

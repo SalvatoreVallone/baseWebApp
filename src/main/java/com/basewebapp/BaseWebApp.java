@@ -32,7 +32,7 @@ public class BaseWebApp {
     }
 
     /**
-     * Initializes baseWebApp.
+     * Checks the active profiles: "dev" together with "prod" or "cloud" is logged as an error, and the startup goes on.
      * <p>
      * Spring profiles can be configured with a program argument --spring.profiles.active=your-active-profile
      * <p>
