@@ -25,7 +25,7 @@
 
 | Categoria | Stato base | Note |
 |-----------|-----------|------|
-| A01 Broken Access Control | ✅ buono | Dallo step B7: CRUD generati e ogni altro `/api/**` non di framework riservati a `ROLE_ADMIN` (default sicuro: un'entità nuova nasce chiusa), `/api/v1/**` autenticato, `/api/account/**` autenticato, `GET /api/users` admin; aperture solo con un bean `ApiAuthorizationCustomizer` del consumer, valutato dopo le regole di framework (che comprendono `/management/**` e `/v3/api-docs/**`: il consumer non può aprirli); entità del JDL annotate `@EntityAuthority(ROLE_ADMIN)`, quindi anche con `@PreAuthorize` admin sul controller generato; endpoint pubblici solo con matcher esplicito; `@PreAuthorize` per regole fini. Il test della matrice degli accessi (`AbstractApiAuthorizationMatrixIT`) verifica anonimo/utente/admin su ogni endpoint registrato. Dettaglio in [`convenzioni-api.md`](convenzioni-api.md) §7. Dallo step B9 ruoli e stato dell'account si leggono dal database a ogni richiesta, non dal token, e l'ultimo admin attivo non si può togliere (§4.2). Isolamento per-utente: responsabilità del dominio (vedi §7). |
+| A01 Broken Access Control | ✅ buono | Dallo step B7: CRUD generati e ogni altro `/api/**` non di framework riservati a `ROLE_ADMIN` (default sicuro: un'entità nuova nasce chiusa), `/api/v1/admin/**` solo admin (B12) e il resto di `/api/v1/**` autenticato, `/api/account/**` autenticato, `GET /api/users` admin; aperture solo con un bean `ApiAuthorizationCustomizer` del consumer, valutato dopo le regole di framework (che comprendono `/management/**` e `/v3/api-docs/**`: il consumer non può aprirli); entità del JDL annotate `@EntityAuthority(ROLE_ADMIN)`, quindi anche con `@PreAuthorize` admin sul controller generato; endpoint pubblici solo con matcher esplicito; `@PreAuthorize` per regole fini. Il test della matrice degli accessi (`AbstractApiAuthorizationMatrixIT`) verifica anonimo/utente/admin su ogni endpoint registrato. Dettaglio in [`convenzioni-api.md`](convenzioni-api.md) §7. Dallo step B9 ruoli e stato dell'account si leggono dal database a ogni richiesta, non dal token, e l'ultimo admin attivo non si può togliere (§4.2). Isolamento per-utente: responsabilità del dominio (vedi §7). |
 | A02 Cryptographic Failures | ✅/⚠️ | Password con BCrypt; JWT firmato. TLS: demandato al reverse proxy/host (HSTS ora forzato, §4). Cifratura at-rest dati sensibili: a carico del consumer. |
 | A03 Injection (SQLi/XSS) | ✅ buono | Solo Spring Data JPA parametrizzato (nessuna query nativa/concatenata). XSS: API JSON + auto-escaping Angular + CSP. Vedi §3. |
 | A04 Insecure Design | ✅ | Stateless, separazione ruoli, principio del minimo privilegio sugli endpoint. |
@@ -40,26 +40,60 @@
 
 ## 3. Dettaglio injection / XSS / CSRF (verifica richiesta)
 
+Ultima verifica completa: B12, 2026-12-23, su tutti gli endpoint e sul codice generato da JHipster. Le
+regole automatiche sono in `SecurityRulesTest` (ArchUnit) e in `eslint.config.ts`, e valgono anche nei
+consumer.
+
 ### 3.1 SQL injection — nessun rischio nella base
-Tutto l'accesso dati è via **Spring Data JPA** (metodi derivati, binding dei parametri). Nessuna
-`@Query` custom, nessuna query **nativa**, nessuna concatenazione di stringhe in SQL/JPQL.
-**Regola per il futuro:** se serve una query custom, usare sempre parametri (`:param` / `@Param`),
-mai concatenazione di input.
+Tutto l'accesso dati è via **Spring Data JPA**: metodi derivati e `@Query` JPQL con parametri `:param`
+(`UserRepository`, `UserAccessRepository`). Nessuna query **nativa**, nessuna concatenazione di stringhe
+in SQL/JPQL. Provati `' or 1=1 --` e simili su activate e authorities: 400 e 404.
+
+- **Regola:** una query custom usa sempre parametri (`:param` / `@Param`), mai concatenazione di input.
+  `SecurityRulesTest` vieta JDBC, query native, `JpaSort.unsafe` ed `EntityManager.createQuery(String)`
+  (tranne i `*WithBagRelationshipsImpl` generati, con testo fisso).
+- **Valori nulli:** un metodo derivato con argomento `null` cerca `is null` e può trovare più righe. In B12
+  corretti il reset della password senza chiave e l'email assente in `/api/account` e
+  `/api/admin/users`, che rispondevano 500.
+- **Ordinamento:** `UserResource` e `PublicUserResource` ammettono solo un elenco di proprietà. I CRUD
+  generati no: `?sort=proprietario.password` ordina per l'hash della password. **Accettato** finché
+  l'endpoint è riservato agli admin; se si apre ad altri l'elenco ammesso è obbligatorio.
 
 ### 3.2 XSS — baseline buona
-- Il backend espone **JSON**, non HTML templato.
-- Angular applica **auto-escaping** contestuale; evitare `bypassSecurityTrust*`.
-- Due `innerHTML` interni a JHipster (alert e direttiva i18n) sono alimentati da stringhe
-  **controllate dallo sviluppatore** (messaggi/traduzioni), non da input utente → rischio basso.
-  Non introdurne di nuovi legati a input utente.
+- Il backend espone **JSON**, non HTML templato; le email Thymeleaf usano solo `th:text` e `th:href`.
+- Angular applica **auto-escaping** contestuale. ESLint vieta `innerHTML`, `outerHTML`, `srcdoc`,
+  `insertAdjacentHTML`, `document.write` e `bypassSecurityTrust*`, nel codice e nei template.
+- Tre eccezioni, con il motivo accanto: i due template degli avvisi, il cui messaggio è sanificato da
+  `AlertService`, e la direttiva `jhiTranslate`, che da B12 passa da `DomSanitizer.sanitize`. Prima un
+  valore dei `translateValues` scritto da un utente arrivava intatto nella pagina.
 - **CSP** attiva; in prod è stata irrigidita (§4.1).
+- Il token è in `localStorage`/`sessionStorage`, quindi un XSS potrebbe leggerlo: **rischio accettato**,
+  ed è il motivo delle regole sopra. L'alternativa (cookie `HttpOnly`) richiede di riattivare il CSRF.
 
 ### 3.3 CSRF — corretto by-design
 `csrf.disable()` è appropriato **perché** l'autenticazione è JWT **stateless** con token in
 `localStorage`, inviato come header `Authorization: Bearer` solo a URL same-origin
 (`auth.interceptor.ts`). Il browser non invia il token automaticamente cross-site → CSRF non
 applicabile.
+
+Resta vero finché nessun cookie o sessione autentica, il token non si accetta da cookie o indirizzo e il
+CORS elenca solo origini fidate. `SecurityRulesTest` vieta `Cookie`, `ResponseCookie` e `HttpSession`;
+`TokenAuthenticationIT` verifica che un token valido in un cookie o nell'indirizzo riceva `401`,
+`AuthenticateControllerIT` che il login non imposti cookie.
 > ⚠️ **Se** si passa ad auth basata su cookie, il CSRF **va riattivato** (token CSRF + `SameSite`).
+
+### 3.4 Regola per ogni endpoint (B12)
+
+| Controllo | Come si verifica |
+|-----------|------------------|
+| Accesso esplicito | Test della matrice (B7); `@PreAuthorize` su tutti gli endpoint di un controller o su nessuno (`SecurityRulesTest`) |
+| Corpo validato: `@Valid` o un vincolo su ogni `@RequestBody`, tranne le `PATCH`, dove il corpo è parziale | `SecurityRulesTest` |
+| `String` di percorso e query con `@Pattern` o `@Size` | Revisione |
+| Elenco ammesso per `Sort`/`Pageable` se aperto a non admin | Revisione |
+
+Rischi accettati, oltre a quelli sopra: gli errori di validazione riportano il valore rifiutato a chi l'ha
+inviato (in prod il messaggio è mascherato); `PUT /api/admin/users/{login}` usa l'id del corpo e ignora il
+login del percorso (solo admin, comportamento di JHipster).
 
 ---
 
@@ -551,14 +585,19 @@ Da verificare a **ogni** step (vedi [`sviluppo-autonomo.md`](sviluppo-autonomo.m
 
 - [ ] Nessuna query nativa/concatenata non parametrizzata introdotta.
 - [ ] Ogni nuovo endpoint ha access control esplicito (matcher, `ApiAuthorizationCustomizer` o
-      `@PreAuthorize`); default `ROLE_ADMIN` su `/api/**`, autenticato su `/api/v1/**`.
+      `@PreAuthorize`); default `ROLE_ADMIN` su `/api/**` e `/api/v1/admin/**`, autenticato sul resto
+      di `/api/v1/**`.
+- [ ] `SecurityRulesTest` verde: corpi validati, `@PreAuthorize` su tutti gli endpoint del controller o su
+      nessuno, niente SQL grezzo, niente cookie (§3, B12).
+- [ ] Endpoint con `Sort`/`Pageable` aperto a non admin: elenco ammesso delle proprietà (§3.1).
 - [ ] Test della matrice degli accessi verde; ogni endpoint con accesso diverso dal default (aperto
       con un customizer o chiuso con `@PreAuthorize`) è dichiarato fra le eccezioni della sottoclasse
       di `AbstractApiAuthorizationMatrixIT` (B7).
 - [ ] Ogni entità del JDL ha `@EntityAuthority(ROLE_ADMIN)` (`JdlEntityAuthorityTest` verde, B7).
 - [ ] Nessuna decisione presa sul claim `auth` del token; chi modifica utenti o ruoli fuori da
       `UserService` svuota la cache `userAccess` e non toglie l'ultimo admin (§4.2, B9).
-- [ ] Nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente.
+- [ ] Nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente: `npm run lint` verde senza
+      `eslint-disable` nuovi non motivati (§3.2).
 - [ ] Nessun segreto committato (chiavi, password, token).
 - [ ] `npm audit` di produzione senza High/Critical (gate bloccante in CI) e Trivy sull'immagine della
       PR senza CRITICAL/HIGH con fix (gate bloccante in CI); `npm audit` completo e dependency-check

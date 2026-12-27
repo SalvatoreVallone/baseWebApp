@@ -73,7 +73,18 @@ jhipster jdl entities.jdl
 
 # in CI / rigenerazioni non interattive
 jhipster jdl entities.jdl --force --skip-install --no-insight
+
+# dopo OGNI generazione: completa il codice Java generato, poi lo formatta (B12)
+node tools/regole-java/completa-generato.mjs | xargs -r npx prettier --write
 ```
+
+> **`completa-generato.mjs` (B12).** Porta il codice generato alle regole del progetto: importa le classi
+> che JHipster scrive col nome qualificato, scrive i Javadoc dei metodi che genera sempre uguali, mette su
+> `GET /api/<entità>/count` (opzione `filter`) il `@PreAuthorize` dell'elenco, che nasce senza. Tocca solo i
+> file generati delle entità, `EntityMapper` e `CacheConfiguration`, ed è ripetibile: dopo una
+> rigenerazione `git diff` non mostra cambi. I metodi che non riconosce si completano a mano. Senza lo
+> script la CI fallisce sui nomi qualificati (`checkstyle:check@regole-java`) e, con `filter`, su
+> `SecurityRulesTest`.
 
 Genera/aggiorna: `domain/`, `repository/`, `service/` (+`dto`,`mapper`), `web/rest/`, i changelog
 Liquibase in `src/main/resources/config/liquibase/changelog/` (con i dati finti in `fake-data/`), le
@@ -327,6 +338,7 @@ delle entità di `app.routes.ts` (che resta admin-only).
 Come da [`sviluppo-autonomo.md`](sviluppo-autonomo.md) §4:
 
 ```bash
+./mvnw checkstyle:check@regole-java # regole Java, dopo completa-generato.mjs (§3)
 ./mvnw -DskipTests compile          # backend compila
 ./npmw run build                    # frontend builda (se toccato)
 ./mvnw test                         # test backend (richiedono DB/Testcontainers)
@@ -345,6 +357,10 @@ Come da [`sviluppo-autonomo.md`](sviluppo-autonomo.md) §4:
   (colonne, lunghezze delle `varchar`, `NOT NULL`); i tipi li verifica `hbm2ddl.auto: validate` negli
   IT. Gli scostamenti accettati stanno nell'elenco del test, con il motivo (§3.4).
 - Per un cambio di un'entità esistente, seguiti i casi di §3.2 (changelog scritto o corretto a mano).
+- `SecurityRulesTest` è verde: corpi validati, `@PreAuthorize` su tutti gli endpoint di un controller o su
+  nessuno, niente SQL grezzo, niente cookie (B12, [`sicurezza.md`](sicurezza.md) §3).
+- I CRUD generati ordinano per qualunque proprietà, anche di entità collegate: se le letture si aprono a
+  non admin (§4) serve un elenco ammesso delle proprietà di ordinamento ([`sicurezza.md`](sicurezza.md) §3.1).
 - Verifica le nuove rotte (`/api/<entità>` o la facciata `/api/v1/...`).
 - Ogni entità del JDL ha `@EntityAuthority(ROLE_ADMIN)` (§2): `JdlEntityAuthorityTest` è verde e
   `<Entità>ResourceIT` gira come admin.

@@ -31,6 +31,13 @@
   metodi statici, metodi d'istanza (pubblici → protetti → privati). Gli `inject()` sono campi:
   `private readonly x = inject(X)` va **dopo** i campi pubblici (come in `login.ts`).
 
+## Sicurezza (B12)
+
+- Dati nei template solo con `{{ }}` o binding. Vietati da ESLint `innerHTML`, `outerHTML`, `srcdoc`,
+  `insertAdjacentHTML`, `document.write` e `bypassSecurityTrust*`; HTML inevitabile solo dopo
+  `DomSanitizer.sanitize(SecurityContext.HTML, …)`.
+- Il token viaggia solo nell'header `Authorization` (`auth.interceptor.ts`): mai in un indirizzo o cookie.
+
 ## Errori HTTP
 
 - Distinguere gli status che hanno significati diversi per l'utente: un `429` (rate limit) non è un

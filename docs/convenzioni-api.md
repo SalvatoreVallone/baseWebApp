@@ -195,8 +195,11 @@ npx @openapitools/openapi-generator-cli generate \
 - [ ] Controller in `com.basewebapp.web.rest.api`, annotato `@ApiV1`, `@RequestMapping` relativo.
 - [ ] DTO in/out (non esporre entità JPA direttamente).
 - [ ] Errori via Problem Details (§2).
-- [ ] Liste paginate con `Pageable` + `PaginationUtil` (§3).
-- [ ] Accesso esplicito: il default di `/api/v1/**` è "autenticato"; regole più fini con
+- [ ] Input validato: `@Valid` sul corpo, `@Pattern` o `@Size` sulle `String` di percorso e query.
+- [ ] Liste paginate con `Pageable` + `PaginationUtil` (§3); se l'endpoint è aperto a non admin, elenco
+      ammesso delle proprietà di ordinamento ([`sicurezza.md`](sicurezza.md) §3.1).
+- [ ] Accesso esplicito: il default di `/api/v1/**` è "autenticato", quello di
+      `/api/v1/admin/**` è `ROLE_ADMIN`; regole più fini con
       `@PreAuthorize` sul metodo, aperture (pubblico, un ruolo) con un bean
       `ApiAuthorizationCustomizer` del consumer (§7), **non** modificando `SecurityConfiguration`.
 - [ ] Ogni endpoint con accesso diverso dal default (aperto con un customizer o chiuso con
@@ -227,7 +230,8 @@ Sintesi verificata sulla base (2026-10-04); la review sistematica e l'hardening 
      `/v3/api-docs/**` → `ROLE_ADMIN`; `/management/health`, `/management/health/**`,
      `/management/info` → `permitAll`; `/management/**` → `ROLE_ADMIN`;
   3. regole dei bean `ApiAuthorizationCustomizer` del consumer, in ordine `@Order`;
-  4. `GET /api/v1/version` → `permitAll`; `/api/v1/**` → autenticato;
+  4. `GET /api/v1/version` → `permitAll`; `/api/v1/admin/**` → `ROLE_ADMIN` (B12);
+     `/api/v1/**` → autenticato;
   5. `/api/**` → `ROLE_ADMIN` (i CRUD generati, §1.2).
 
   Il consumer apre quello che serve con un bean, senza modificare `SecurityConfiguration` né il
@@ -248,6 +252,11 @@ Sintesi verificata sulla base (2026-10-04); la review sistematica e l'hardening 
   non deve chiamare `anyRequest()`: l'avvio fallisce. `hasAuthority(USER)` vale anche per gli admin
   solo perché l'utente admin ha anche `ROLE_USER` (dati iniziali di JHipster); in caso contrario
   usare `hasAnyAuthority(USER, ADMIN)`. Regole fini sul singolo metodo: `@PreAuthorize`.
+
+  **Area admin dell'API di dominio (B12).** Una facciata sotto `/api/v1/admin/**` nasce chiusa anche
+  senza `@PreAuthorize`. È un default, valutato dopo i customizer: un consumer può aprire una singola
+  area (es. `/api/v1/admin/orders/**` a un altro ruolo). Un customizer troppo largo, come `/api/v1/**`,
+  aprirebbe anche questa: il test della matrice fallisce.
 
   **Entità generate.** Ogni entità del JDL porta `@EntityAuthority(ROLE_ADMIN)`, quindi il suo
   controller ha anche un `@PreAuthorize` admin: per aprirne le letture servono il customizer **e**

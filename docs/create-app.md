@@ -176,6 +176,14 @@ nel manifest e cancella i file temporanei.
   `config/liquibase/` restano identici; se uno risulta modificato non va committato (`git restore`),
   e in ogni caso il controllo append-only della CI lo fermerebbe. Mai `--recreate-initial-changelog`
   (`guida-entita-jdl.md` §3.1).
+- **Primo aggiornamento con le regole del codice (B12), consumer con entità già generate.** Dopo il
+  merge si esegue `node tools/regole-java/completa-generato.mjs | xargs -r npx prettier --write`, poi
+  `./mvnw checkstyle:check@regole-java`: i nomi qualificati rimasti nel codice proprio si sostituiscono con
+  import, nella stessa PR. Se `SecurityRulesTest` fallisce si corregge il codice, non la regola. Da qui in
+  poi lo script si esegue dopo ogni `jhipster jdl` (`guida-entita-jdl.md` §3).
+- **`/api/v1/admin/**` riservato agli admin (B12).** Una facciata del consumer sotto quel percorso che
+  serviva a utenti non admin riceve `403` finché un `ApiAuthorizationCustomizer` non apre la sua area
+  (`convenzioni-api.md` §7).
 
 ### 5.1 Conflitti ricorrenti
 
@@ -230,7 +238,7 @@ fallita*: per esempio lo script del ref nuovo si aspetta un file che il commit v
 | ---- | ---- | ------ |
 | `node --test tools/create-app/*.test.mjs` | Validazione, residui, segreti, determinismo, aggiornamento pulito e con conflitto, esclusioni, aggancio; nel consumer `incrementalChangelog`, lo script append-only e il suo passo in `ci.yml` (B8) | In locale e nel job leggero |
 | Job *Create-app (consumer di prova)* di `ci.yml` | Test degli script, creazione di `shopOnlineApp` con il controllo dei residui, compilazione e test unitari, i18n `--rigoroso`, lint del consumer | A ogni PR della base |
-| Workflow `create-app.yml` | `tools/create-app/verifica-consumer.sh`: verify completo con IT, frontend, immagine Jib con compose e smoke test, prima entità con `@EntityAuthority(ROLE_ADMIN)` | A mano, ogni lunedì, sulle PR che toccano `tools/create-app/**` |
+| Workflow `create-app.yml` | `tools/create-app/verifica-consumer.sh`: verify completo con IT, frontend, immagine Jib con compose e smoke test, prima entità con `@EntityAuthority(ROLE_ADMIN)` completata da `completa-generato.mjs` (B12) | A mano, ogni lunedì, sulle PR che toccano `tools/create-app/**` |
 
 In locale, con Docker: `bash tools/create-app/verifica-consumer.sh <cartella>` (fasi scelte con
 `FASI="ac8 ac9 ac11 ac10"`).
