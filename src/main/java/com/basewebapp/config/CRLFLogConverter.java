@@ -54,6 +54,12 @@ public class CRLFLogConverter extends CompositeConverter<ILoggingEvent> {
         return in.replaceAll("[\n\r\t]", replacement);
     }
 
+    /**
+     * Tells if an event comes from a framework that logs multi-line text of its own, which is left as it is.
+     *
+     * @param event the event to log.
+     * @return true if the name of its logger starts with one of the safe packages.
+     */
     protected boolean isLoggerSafe(ILoggingEvent event) {
         for (String safeLogger : SAFE_LOGS) {
             if (event.getLoggerName().startsWith(safeLogger)) {
@@ -63,6 +69,13 @@ public class CRLFLogConverter extends CompositeConverter<ILoggingEvent> {
         return false;
     }
 
+    /**
+     * Colors a text for the console.
+     *
+     * @param in the text to color.
+     * @param element the color or style to apply.
+     * @return the text with the ANSI codes, or unchanged if the ANSI output is disabled.
+     */
     protected String toAnsiString(String in, AnsiElement element) {
         return AnsiOutput.toString(element, in);
     }

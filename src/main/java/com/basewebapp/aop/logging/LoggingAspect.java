@@ -99,18 +99,37 @@ public class LoggingAspect {
         }
     }
 
+    /**
+     * Logs the result of a method, only at debug level: it may hold user data.
+     *
+     * @param log the logger of the class that declares the method.
+     * @param joinPoint the method that returned.
+     * @param result the value returned, null for a void method.
+     */
     private void logExit(Logger log, JoinPoint joinPoint, Object result) {
         if (log.isDebugEnabled()) {
             log.debug("Exit: {}() with result = {}", joinPoint.getSignature().getName(), result);
         }
     }
 
+    /**
+     * Logs the arguments that made a method throw an {@link IllegalArgumentException}.
+     *
+     * @param log the logger of the class that declares the method.
+     * @param joinPoint the method that threw the exception.
+     */
     private void logIllegalArgument(Logger log, JoinPoint joinPoint) {
         if (log.isErrorEnabled()) {
             log.error("Illegal argument: {} in {}()", Arrays.toString(joinPoint.getArgs()), joinPoint.getSignature().getName());
         }
     }
 
+    /**
+     * Logs an exception: with message and stack trace in the "dev" profile, with the cause only in the others.
+     *
+     * @param joinPoint the method that threw the exception.
+     * @param e the exception thrown.
+     */
     private void logException(JoinPoint joinPoint, Throwable e) {
         if (env.acceptsProfiles(Profiles.of(JHipsterConstants.SPRING_PROFILE_DEVELOPMENT))) {
             logger(joinPoint).error(

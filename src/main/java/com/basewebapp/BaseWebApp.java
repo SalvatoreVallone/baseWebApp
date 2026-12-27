@@ -71,6 +71,12 @@ public class BaseWebApp {
         logApplicationStartup(env);
     }
 
+    /**
+     * Logs the URLs and the profiles of the application just started. If the host name cannot be resolved, the external
+     * URL falls back to {@code localhost}.
+     *
+     * @param env the environment of the running application.
+     */
     private static void logApplicationStartup(Environment env) {
         String protocol = Optional.ofNullable(env.getProperty("server.ssl.key-store"))
             .map(key -> "https")

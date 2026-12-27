@@ -29,14 +29,30 @@ public class StaticResourcesWebConfiguration implements WebMvcConfigurer {
         initializeResourceHandler(resourceHandlerRegistration);
     }
 
+    /**
+     * Registers the paths of the static files.
+     *
+     * @param registry the registry of Spring MVC.
+     * @return the registration, still without locations and cache.
+     */
     protected ResourceHandlerRegistration appendResourceHandler(ResourceHandlerRegistry registry) {
         return registry.addResourceHandler(RESOURCE_PATHS);
     }
 
+    /**
+     * Sets where the static files are and for how long the browser keeps them.
+     *
+     * @param resourceHandlerRegistration the registration to complete.
+     */
     protected void initializeResourceHandler(ResourceHandlerRegistration resourceHandlerRegistration) {
         resourceHandlerRegistration.addResourceLocations(RESOURCE_LOCATIONS).setCacheControl(getCacheControl());
     }
 
+    /**
+     * Builds the {@code Cache-Control} header of the static files, public because they hold no user data.
+     *
+     * @return the header, valid for the days set in {@code jhipster.http.cache.time-to-live-in-days}.
+     */
     protected CacheControl getCacheControl() {
         return CacheControl.maxAge(getJHipsterHttpCacheProperty(), TimeUnit.DAYS).cachePublic();
     }

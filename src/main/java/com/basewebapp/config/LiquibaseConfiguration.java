@@ -29,6 +29,18 @@ public class LiquibaseConfiguration {
         this.env = env;
     }
 
+    /**
+     * Configures the update of the database schema, run at startup. It does not run with the "no-liquibase" profile or if
+     * {@code spring.liquibase.enabled} is false.
+     *
+     * @param executor the executor of the update in the background, used only with the "dev" profile.
+     * @param liquibaseProperties the {@code spring.liquibase} properties.
+     * @param liquibaseDataSource the data source reserved to Liquibase, if there is one.
+     * @param dataSource the data source of the application, used if Liquibase has none of its own.
+     * @param applicationProperties tells with {@code liquibase.async-start} if the update can run in the background.
+     * @param dataSourceProperties the connection data to use when {@code spring.liquibase} sets only some of its own.
+     * @return the bean that updates the schema.
+     */
     @Bean
     public SpringLiquibase liquibase(
         @Qualifier("taskExecutor") Executor executor,

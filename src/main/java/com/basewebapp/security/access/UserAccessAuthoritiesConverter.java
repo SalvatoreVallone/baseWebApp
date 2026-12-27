@@ -42,6 +42,15 @@ public class UserAccessAuthoritiesConverter implements Converter<Jwt, Collection
             .toList();
     }
 
+    /**
+     * Legge stato e ruoli dell'utente del token.
+     *
+     * @param userId id dell'utente, dal token
+     * @param login login scritto nel token, che deve essere ancora quello dell'utente
+     * @return i dati di accesso di un utente attivo
+     * @throws InvalidBearerTokenException se l'utente non esiste più, è disattivato o ha un altro login ({@code 401})
+     * @throws UserAccessUnavailableException se il database non risponde ({@code 503}): il token può essere ancora valido
+     */
     private UserAccess readUser(Long userId, String login) {
         try {
             return userAccessService
@@ -53,7 +62,11 @@ public class UserAccessAuthoritiesConverter implements Converter<Jwt, Collection
         }
     }
 
-    /** Un solo messaggio per tutti i casi: non dice se l'utente esiste, è disattivato o è un altro. */
+    /**
+     * Un solo messaggio per tutti i casi: non dice se l'utente esiste, è disattivato o è un altro.
+     *
+     * @return l'eccezione, che lancia il chiamante
+     */
     private static InvalidBearerTokenException invalidToken() {
         return new InvalidBearerTokenException("The token is no longer valid");
     }

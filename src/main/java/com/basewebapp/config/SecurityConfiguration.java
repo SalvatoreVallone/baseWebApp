@@ -57,11 +57,24 @@ public class SecurityConfiguration {
         this.jwtAuthenticationConverter = jwtAuthenticationConverter;
     }
 
+    /**
+     * BCrypt encoder: it accepts at most 72 bytes, the reason for {@code ManagedUserVM.PASSWORD_MAX_LENGTH}.
+     *
+     * @return the encoder of the user passwords.
+     */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * Defines the only security chain: response headers, login rate limit, access rules and JWT authentication, without
+     * session or cookies. The first matching rule wins: the framework ones come first, then the
+     * {@link ApiAuthorizationCustomizer} beans, then the defaults for {@code /api/v1/**} and {@code /api/**}.
+     *
+     * @param http the builder of the chain, provided by Spring Security.
+     * @return the security chain.
+     */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) {
         var authenticationEntryPoint = new ProblemAuthenticationEntryPoint();
@@ -148,6 +161,9 @@ public class SecurityConfiguration {
      * B9: login, registrazione, attivazione e reset della password ignorano il token. Il frontend lo
      * allega a ogni richiesta: senza, un token non più valido (scaduto, utente disattivato o
      * cancellato) farebbe rispondere {@code 401} anche a chi sta facendo un nuovo login.
+     *
+     * @return il resolver, che per quei percorsi non trova mai un token e per gli altri legge l'header
+     *     {@code Authorization}
      */
     private static BearerTokenResolver bearerTokenResolver() {
         var paths = PathPatternRequestMatcher.withDefaults();

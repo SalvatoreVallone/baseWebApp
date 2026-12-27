@@ -53,12 +53,20 @@ public class LoginRateLimiter {
         this.clock = clock;
     }
 
-    /** Se il rate limit è attivo. */
+    /**
+     * Se il rate limit è attivo.
+     *
+     * @return vero se è attivo; se è spento nessun tentativo si conta e nessun client si blocca
+     */
     public boolean isEnabled() {
         return config.isEnabled();
     }
 
-    /** I percorsi (metodo POST) da sottoporre a rate limit. */
+    /**
+     * I percorsi (metodo POST) da sottoporre a rate limit.
+     *
+     * @return una copia dei percorsi configurati, vuota se non ce ne sono
+     */
     public List<String> protectedPaths() {
         List<String> paths = config.getPaths();
         return paths == null ? List.of() : List.copyOf(paths);
@@ -91,7 +99,12 @@ public class LoginRateLimiter {
         return Optional.of(remaining.isNegative() ? Duration.ZERO : remaining);
     }
 
-    /** Registra un tentativo di autenticazione fallito per il client. */
+    /**
+     * Registra un tentativo di autenticazione fallito per il client. Il primo, o il primo dopo la scadenza,
+     * apre una finestra nuova; i successivi non la prolungano. Se il rate limit è spento non fa nulla.
+     *
+     * @param clientId chiave del client, la stessa di {@link #retryAfter}
+     */
     public void recordFailure(String clientId) {
         if (!config.isEnabled()) {
             return;
@@ -103,23 +116,41 @@ public class LoginRateLimiter {
         evictIfNeeded(now);
     }
 
-    /** Azzera il conteggio del client, dopo un'autenticazione riuscita. */
+    /**
+     * Azzera il conteggio del client, dopo un'autenticazione riuscita.
+     *
+     * @param clientId chiave del client, la stessa di {@link #retryAfter}
+     */
     public void reset(String clientId) {
         windows.remove(clientId);
     }
 
-    /** Numero di client attualmente tracciati (diagnostica e test). */
+    /**
+     * Numero di client attualmente tracciati (diagnostica e test).
+     *
+     * @return il numero, comprese le finestre scadute e non ancora rimosse
+     */
     int trackedClients() {
         return windows.size();
     }
 
+    /**
+     * Se la finestra è finita: l'istante finale è già fuori.
+     *
+     * @param window finestra del client
+     * @param now istante della richiesta
+     * @return vero se il conteggio non vale più
+     */
     private boolean isExpired(AttemptWindow window, Instant now) {
         return !now.isBefore(window.startedAt().plus(config.getWindow()));
     }
 
     /**
      * Mantiene la mappa sotto il tetto configurato: prima scarta le finestre scadute, poi, se non
-     * basta, quelle iniziate da più tempo (le più vicine alla scadenza).
+     * basta, quelle iniziate da più tempo (le più vicine alla scadenza). Con un tetto
+     * zero o negativo non c'è limite.
+     *
+     * @param now istante con cui valutare le scadenze
      */
     private void evictIfNeeded(Instant now) {
         int maxTracked = config.getMaxTrackedClients();

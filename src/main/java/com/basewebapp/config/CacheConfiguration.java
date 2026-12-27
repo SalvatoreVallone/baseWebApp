@@ -35,11 +35,23 @@ public class CacheConfiguration {
         timeToLive = Duration.ofSeconds(ehcache.getTimeToLiveSeconds());
     }
 
+    /**
+     * Makes Hibernate use the cache manager of Spring for its second level cache, so there is only one manager.
+     *
+     * @param cacheManager the cache manager of the application.
+     * @return the customizer that passes the manager to Hibernate.
+     */
     @Bean
     public HibernatePropertiesCustomizer hibernatePropertiesCustomizer(CacheManager cacheManager) {
         return hibernateProperties -> hibernateProperties.put(ConfigSettings.CACHE_MANAGER, cacheManager);
     }
 
+    /**
+     * Creates the caches of the application, with the duration set in the JHipster properties; only the one with state
+     * and authorities of the users has a shorter duration of its own.
+     *
+     * @return the customizer, run by Spring on the cache manager.
+     */
     @Bean
     public JCacheManagerCustomizer cacheManagerCustomizer() {
         return cm -> {

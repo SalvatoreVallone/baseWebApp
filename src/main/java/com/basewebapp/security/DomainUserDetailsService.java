@@ -87,6 +87,12 @@ public class DomainUserDetailsService implements UserDetailsService {
             return super.hashCode();
         }
 
+        /**
+         * Builds the principal from a user, without checking that it is activated.
+         *
+         * @param user the user, with its authorities loaded.
+         * @return the principal, with login, password hash, authorities and id of the user.
+         */
         public static UserWithId fromUser(User user) {
             return new UserWithId(
                 user.getLogin(),

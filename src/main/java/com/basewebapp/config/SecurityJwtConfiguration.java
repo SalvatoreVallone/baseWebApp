@@ -28,6 +28,13 @@ public class SecurityJwtConfiguration {
     @Value("${jhipster.security.authentication.jwt.base64-secret}")
     private String jwtKey;
 
+    /**
+     * Verifies signature and expiration of the tokens. A rejected token is counted by cause in the metrics; an unknown
+     * cause is logged. In both cases the exception is thrown again.
+     *
+     * @param metersService the counters of the rejected tokens.
+     * @return the decoder, which throws a {@code JwtException} if the token is not valid.
+     */
     @Bean
     public JwtDecoder jwtDecoder(SecurityMetersService metersService) {
         NimbusJwtDecoder jwtDecoder = NimbusJwtDecoder.withSecretKey(getSecretKey()).macAlgorithm(JWT_ALGORITHM).build();
@@ -53,12 +60,22 @@ public class SecurityJwtConfiguration {
         };
     }
 
+    /**
+     * Signs the tokens issued at login, with the same key used to verify them.
+     *
+     * @return the encoder.
+     */
     @Bean
     public JwtEncoder jwtEncoder() {
         return new NimbusJwtEncoder(new ImmutableSecret<>(getSecretKey()));
     }
 
-    /** B9: ruoli e stato dell'utente dal database a ogni richiesta, non dal claim {@code auth}. */
+    /**
+     * B9: ruoli e stato dell'utente dal database a ogni richiesta, non dal claim {@code auth}.
+     *
+     * @param userAccessService la lettura, con cache, di stato e ruoli
+     * @return il converter usato dalla security chain
+     */
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter(UserAccessService userAccessService) {
         var converter = new JwtAuthenticationConverter();
@@ -66,6 +83,11 @@ public class SecurityJwtConfiguration {
         return converter;
     }
 
+    /**
+     * Decodes the key set, in Base64, in {@code jhipster.security.authentication.jwt.base64-secret}.
+     *
+     * @return the key for the HS512 signature.
+     */
     private SecretKey getSecretKey() {
         byte[] keyBytes = Base64.from(jwtKey).decode();
         return new SecretKeySpec(keyBytes, 0, keyBytes.length, JWT_ALGORITHM.getName());

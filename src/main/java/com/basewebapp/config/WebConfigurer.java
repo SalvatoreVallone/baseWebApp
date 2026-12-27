@@ -55,6 +55,12 @@ public class WebConfigurer implements ServletContextInitializer, WebServerFactor
         setLocationForStaticAssets(server);
     }
 
+    /**
+     * Serves the static files from {@code target/classes/static}, if the folder exists. From a packaged application it
+     * usually does not, and nothing changes.
+     *
+     * @param server the web server to configure; ignored if it is not a servlet one.
+     */
     private void setLocationForStaticAssets(WebServerFactory server) {
         if (server instanceof ConfigurableServletWebServerFactory servletWebServer) {
             File root;
@@ -68,6 +74,9 @@ public class WebConfigurer implements ServletContextInitializer, WebServerFactor
 
     /**
      * Resolve path prefix to static resources.
+     *
+     * @return the path from the working directory to the module, ending with a slash; empty if they are the same folder or
+     *     the classes are not under {@code target}.
      */
     private String resolvePathPrefix() {
         String fullExecutablePath = decode(this.getClass().getResource("").getPath(), StandardCharsets.UTF_8);
@@ -80,6 +89,12 @@ public class WebConfigurer implements ServletContextInitializer, WebServerFactor
         return extractedPath.substring(0, extractionEndIndex);
     }
 
+    /**
+     * Applies the {@code jhipster.cors} rules to the API, the management endpoints and the API documentation. Without
+     * allowed origins no rule is registered, so the browser blocks the calls from other sites.
+     *
+     * @return the CORS filter.
+     */
     @Bean
     public CorsFilter corsFilter() {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

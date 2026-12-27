@@ -37,7 +37,13 @@ public class UserAccessService {
         this.cacheManager = cacheManager;
     }
 
-    /** L'utente con questo id, se esiste ed è attivo. */
+    /**
+     * Stato e ruoli dell'utente, dalla cache se ci sono. In cache va anche un utente disattivato, che qui non si
+     * restituisce; uno inesistente si cerca ogni volta nel database.
+     *
+     * @param userId id dell'utente
+     * @return l'utente, vuoto se non esiste o non è attivo
+     */
     public Optional<UserAccess> findActiveUser(Long userId) {
         UserAccess cached = cache().get(userId, UserAccess.class);
         return Optional.ofNullable(cached)
@@ -49,6 +55,8 @@ public class UserAccessService {
      * Svuota la voce dell'utente alla fine della transazione in corso (subito, se non ce n'è una).
      * Farlo prima del commit non basta: una richiesta concorrente rimetterebbe in cache lo stato
      * vecchio. Vale anche dopo un rollback, perché l'esito di un commit fallito può essere incerto.
+     *
+     * @param userId id dell'utente modificato o cancellato
      */
     public void evictAfterTransaction(Long userId) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -65,6 +73,11 @@ public class UserAccessService {
         );
     }
 
+    /**
+     * Svuota subito la voce e segna lo svuotamento, così una lettura già iniziata non la rimette in cache.
+     *
+     * @param userId id dell'utente
+     */
     private void evict(Long userId) {
         synchronized (lock) {
             evictions++;
@@ -72,6 +85,13 @@ public class UserAccessService {
         }
     }
 
+    /**
+     * Legge l'utente dal database e lo mette in cache, tranne se nel frattempo c'è stato uno svuotamento, anche di
+     * un altro utente. La lettura è fuori dal lock, per non mettere in fila le richieste.
+     *
+     * @param userId id dell'utente
+     * @return l'utente, anche se disattivato; vuoto se non esiste
+     */
     private Optional<UserAccess> load(Long userId) {
         long evictionsBeforeRead;
         synchronized (lock) {
@@ -96,6 +116,12 @@ public class UserAccessService {
         return Optional.of(access);
     }
 
+    /**
+     * La cache dichiarata in {@code CacheConfiguration}.
+     *
+     * @return la cache di stato e ruoli
+     * @throws NullPointerException se la cache non è dichiarata
+     */
     private Cache cache() {
         return Objects.requireNonNull(cacheManager.getCache(USER_ACCESS_CACHE));
     }
