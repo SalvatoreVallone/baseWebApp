@@ -49,6 +49,9 @@ jobs:
           cache: maven
       - name: nohttp
         run: ./mvnw -ntp checkstyle:check
+      - name: Regole Java
+        # B12 — nomi di classe qualificati. Gira anche in `verify`: qui fallisce in pochi secondi.
+        run: ./mvnw -ntp checkstyle:check@regole-java
       - name: Javadoc
         run: ./mvnw -ntp -Dskip.installnodenpm -Dskip.npm javadoc:javadoc
       - name: Test unitari e di integrazione

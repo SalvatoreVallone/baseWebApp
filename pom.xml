@@ -413,6 +413,17 @@
                                 <goal>check</goal>
                             </goals>
                         </execution>
+                        <!-- B12: regole del codice Java di base, starter e test. checkstyle.xml resta solo per nohttp. -->
+                        <execution>
+                            <id>regole-java</id>
+                            <goals>
+                                <goal>check</goal>
+                            </goals>
+                            <configuration>
+                                <configLocation>checkstyle-java.xml</configLocation>
+                                <includes>src/**/*.java,starters/*/src/**/*.java</includes>
+                            </configuration>
+                        </execution>
                     </executions>
                 </plugin>
                 <plugin>

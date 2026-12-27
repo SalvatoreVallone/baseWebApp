@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+        "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<module name="Checker">
+    <property name="charset" value="UTF-8"/>
+    <property name="fileExtensions" value="java"/>
+    <!--
+        Regole del codice Java (B12), eseguite da `checkstyle:check@regole-java` e da `verify`.
+        Oggi c'è solo il controllo dei nomi qualificati; i moduli Javadoc arrivano con B12b.
+    -->
+    <module name="TreeWalker">
+        <module name="MatchXpath">
+            <property name="id" value="NomeQualificato"/>
+            <property name="query" value="//DOT[not(ancestor::IMPORT or ancestor::STATIC_IMPORT or ancestor::PACKAGE_DEF)][IDENT[last()][matches(@text, '^[A-Z]')]][DOT][not(DOT//*[not(self::DOT or self::IDENT)])][not(DOT//IDENT[matches(@text, '^[A-Z]')])][not(IDENT[last()]/@text = (//IMPORT/DOT/IDENT[last()]/@text, //CLASS_DEF/IDENT/@text, //INTERFACE_DEF/IDENT/@text, //RECORD_DEF/IDENT/@text, //ENUM_DEF/IDENT/@text, //ANNOTATION_DEF/IDENT/@text))]"/>
+            <message key="matchxpath.match" value="Nome di classe qualificato: usare un import."/>
+        </module>
+        <!-- Omonimia con una classe dello stesso package: Checkstyle non la vede, si dichiara col motivo. -->
+        <module name="SuppressWithNearbyCommentFilter">
+            <property name="commentFormat" value="Nome qualificato: .{10,}"/>
+            <property name="idFormat" value="NomeQualificato"/>
+            <property name="influenceFormat" value="2"/>
+        </module>
+    </module>
+</module>
