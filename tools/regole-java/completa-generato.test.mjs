@@ -254,6 +254,131 @@ describe('Entità e repository', () => {
   });
 });
 
+/** Avvolge i metodi in una classe Java. */
+const classe = (nome, corpo) => `package it.example.shop;\n\npublic class ${nome} {\n\n${corpo.replace(/^\n|\n *$/g, '')}\n}\n`;
+
+describe('Metodi scritti a mano dentro i file generati', () => {
+  /** Il file resta identico: nessun Javadoc che dica il falso. */
+  function immutato(percorso, corpo) {
+    const testo = classe('X', corpo);
+    scrivi(percorso, testo);
+    assert.deepEqual(esegui(), []);
+    assert.equal(leggi(percorso), testo);
+  }
+
+  test('nessun @throws su un metodo che non è create, update o partialUpdate', () => {
+    immutato(
+      RESOURCE,
+      `
+    /**
+     * Chiude la fattura.
+     */
+    public void chiudi(Long id) {
+        if (saldo(id) != 0) {
+            throw new BadRequestAlertException("Not paid", ENTITY_NAME, "notpaid");
+        }
+    }`,
+    );
+  });
+
+  test('nessun Javadoc su un metodo del mapper con un altro parametro o un corpo proprio', () => {
+    immutato(
+      `${PACCHETTO}/service/mapper/InvoiceMapper.java`,
+      `
+    CustomerDTO toDtoConSaldo(Customer customer, BigDecimal saldo);
+
+    default CustomerDTO toDtoRidotto(Customer customer) {
+        return new CustomerDTO();
+    }`,
+    );
+  });
+
+  test("nessun Javadoc su add, remove e set che fanno anche dell'altro", () => {
+    immutato(
+      ENTITA,
+      `
+    public Invoice addRiga(Riga riga) {
+        this.righe.add(riga);
+        riga.setInvoice(this);
+        this.totale = this.totale.add(riga.getImporto());
+        return this;
+    }
+
+    public void setRighe(Set<Riga> righe) {
+        if (this.righe != null) {
+            this.righe.forEach(i -> i.setInvoice(null));
+        }
+        if (righe != null) {
+            righe.forEach(i -> i.setInvoice(this));
+        }
+        this.righe = righe;
+        this.ricalcola();
+    }`,
+    );
+  });
+
+  test('un commento /* */ sopra il metodo non fa completare il Javadoc di un altro', () => {
+    immutato(
+      RESOURCE,
+      `
+    /**
+     * Un altro metodo.
+     *
+     * @return il nome.
+     */
+    public String nome() {
+        return "x";
+    }
+
+    /* elenco paginato */
+    public List<Invoice> cerca(Pageable pageable) {
+        return List.of();
+    }`,
+    );
+  });
+});
+
+describe('Protezione di /count', () => {
+  const REGOLA_LUNGA = `    @PreAuthorize(
+        "hasAnyAuthority('ROLE_ADMIN') or " +
+            "hasAnyAuthority('ROLE_USER')"
+    )
+`;
+
+  test("copia il @PreAuthorize dell'elenco anche su più righe", () => {
+    scrivi(RESOURCE, resource({ regolaElenco: REGOLA_LUNGA }));
+    esegui();
+    assert.ok(leggi(RESOURCE).includes(`    @GetMapping("/count")\n${REGOLA_LUNGA}    public Long countInvoices()`));
+    assert.deepEqual(esegui(), []);
+  });
+
+  for (const [caso, da, a] of [
+    ['prima di @GetMapping', '    @GetMapping("/count")\n', '    @PreAuthorize("denyAll()")\n    @GetMapping("/count")\n'],
+    [
+      "dopo un'altra annotazione",
+      '    @GetMapping("/count")\n',
+      '    @GetMapping("/count")\n    @Deprecated\n    @PreAuthorize("denyAll()")\n',
+    ],
+  ]) {
+    test(`non ne aggiunge un secondo se c'è già ${caso}`, () => {
+      scrivi(RESOURCE, resource().replace(da, a));
+      esegui();
+      assert.equal(leggi(RESOURCE).match(/@PreAuthorize/g).length, 2);
+      assert.match(leggi(RESOURCE), /denyAll/);
+    });
+  }
+});
+
+test('un file CRLF si completa e resta CRLF', () => {
+  scrivi(RESOURCE, resource());
+  esegui();
+  const atteso = leggi(RESOURCE).replaceAll('\n', '\r\n');
+  scrivi(RESOURCE, resource().replaceAll('\n', '\r\n'));
+  assert.deepEqual(esegui(), [RESOURCE]);
+  assert.equal(leggi(RESOURCE), atteso);
+  assert.deepEqual(esegui(), []);
+});
+
 test('una seconda esecuzione non cambia nulla', () => {
   scrivi(CACHE, cache(['it.example.shop.domain.Invoice.class.getName()']));
   scrivi(RESOURCE, resource());

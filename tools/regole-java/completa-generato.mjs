@@ -25,6 +25,9 @@ const QUALIFICATO = String.raw`(?:[a-z_][a-z0-9_]*\.){2,}([A-Z]\w*)`;
 const METODO =
   /^ {4}(?! )((?:(?:public|protected|private|default|static|final) )*)(?:<[^>\n]+> )?([\w<>, ?[\]]+?) (\w+)\(((?:[^()]|\([^()]*\))*)\)(?:\s+throws [\w, ]+)?\s*[{;]/gm;
 
+/** Corpo generato di `updateIfPresent(setter, value)`. */
+const CORPO_UPDATE = /^if \((\w+) != null\) \{ \w+\.accept\(\1\); \}$/;
+
 const minuscola = s => s[0].toLowerCase() + s.slice(1);
 
 /** File generati per un'entità, relativi al package dell'app. */
@@ -101,8 +104,13 @@ function parametri(firma) {
   });
 }
 
-/** Testo del Javadoc di un metodo del mapper. */
-function docMapper({ nome, param: [p, q], tipo }) {
+/** Testo del Javadoc di un metodo del mapper: quelli scritti da MapStruct, e la versione per insiemi di un toDto generato. */
+function docMapper({ nome, param, tipo, corpo }) {
+  const [p, q] = param;
+  const parziale = nome === 'partialUpdate';
+  if (param.length !== (parziale ? 2 : 1)) return undefined;
+  const insieme = new RegExp(String.raw`^return ${p.nome}\.stream\(\)\.map\(this::toDto\w+\)\.collect\(Collectors\.toSet\(\)\);$`);
+  if (corpo !== undefined && !(/^toDto\w+Set$/.test(nome) && insieme.test(corpo))) return undefined;
   const elenco = /^(List|Set)</.test(p?.tipo ?? '');
   if (nome === 'toEntity') {
     return elenco
@@ -118,14 +126,14 @@ function docMapper({ nome, param: [p, q], tipo }) {
       ? ['Converts a list of entities to DTOs.', `@param ${p.nome} the entities to convert.`, '@return the DTOs, in the same order.']
       : ['Converts an entity to its DTO.', `@param ${p.nome} the entity to convert.`, '@return the DTO.'];
   }
-  if (nome === 'partialUpdate') {
+  if (parziale) {
     return [
       'Copies to the entity the DTO fields that are not null.',
       `@param ${p.nome} the entity to update.`,
       `@param ${q.nome} the DTO with the new values.`,
     ];
   }
-  if (/^toDto\w+$/.test(nome) && p) {
+  if (/^toDto\w+$/.test(nome)) {
     return tipo.startsWith('Set<')
       ? [
           'Converts the related entities to DTOs with only the fields needed here.',
@@ -142,7 +150,8 @@ function docMapper({ nome, param: [p, q], tipo }) {
 }
 
 /** Testo del Javadoc di un metodo del repository. */
-function docRepository({ nome, param: [p], tipo, classe }) {
+function docRepository({ nome, param, tipo, classe, corpo }) {
+  const [p] = param;
   const entita = classe.replace(/Repository.*$/, '');
   const tanti = /^(List|Page)</.test(tipo);
   const pagina = p?.tipo === 'Pageable' ? [`@param ${p.nome} the page and sort to apply.`] : [];
@@ -150,12 +159,15 @@ function docRepository({ nome, param: [p], tipo, classe }) {
   const caricato = tanti ? `@param ${p?.nome} the ${entita} entities already loaded.` : `@param ${p?.nome} the ${entita} already loaded.`;
   const reso = quali => (tanti ? `@return the same entities with ${quali} loaded.` : `@return the same ${entita} with ${quali} loaded.`);
   const correnti = /^findBy(\w+)IsCurrentUser$/.exec(nome);
-  if (correnti) {
+  if (correnti && param.length === 0 && corpo === undefined) {
     return [
       `Finds every ${entita} whose {@code ${minuscola(correnti[1])}} is the authenticated user.`,
       `@return the ${entita} entities of the current user.`,
     ];
   }
+  // Solo le firme generate: `Long id`, un caricamento già fatto, niente o una pagina.
+  if (param.length > 1 || (nome.startsWith('findOne') && p?.nome !== 'id') || (nome.startsWith('fetch') && !p)) return undefined;
+  if (nome.startsWith('findAll') && p && pagina.length === 0) return undefined;
   switch (nome) {
     case 'findOneWithEagerRelationships':
       return [`Finds one ${entita} with all its relationships loaded.`, ...uno];
@@ -168,37 +180,53 @@ function docRepository({ nome, param: [p], tipo, classe }) {
     case 'fetchBagRelationships':
       return ['Loads the many-to-many relationships, one query each, to avoid a cartesian product.', caricato, reso('the relationships')];
   }
-  if (classe.endsWith('WithBagRelationshipsImpl') && /^fetch\w+$/.test(nome) && p) {
+  if (
+    classe.endsWith('WithBagRelationshipsImpl') &&
+    /^fetch\w+$/.test(nome) &&
+    param.length === 1 &&
+    corpo?.includes(' left join fetch ')
+  ) {
     return [`Loads the {@code ${minuscola(nome.slice(5))}} relationship.`, caricato, reso('the relationship')];
   }
   return undefined;
 }
 
-/** Testo del Javadoc di un metodo dell'entità: solo quelli delle relazioni, gli altri sono getter e setter. */
-function docEntita({ nome, param: [p], tipo, classe, corpo }) {
+/**
+ * Testo del Javadoc di un metodo dell'entità: solo quelli delle relazioni, gli altri sono getter e setter. Il corpo
+ * dev'essere esattamente quello generato: se è stato cambiato a mano, il testo non sarebbe più vero.
+ */
+function docEntita({ nome, param, tipo, classe, corpo = '' }) {
+  if (param.length !== 1) return undefined;
+  const [p] = param;
   const [, verbo, altra] = /^(add|remove)(\w+)$/.exec(nome) ?? [];
-  if (verbo && tipo === classe && new RegExp(String.raw`^\s*this\.\w+\.${verbo}\(${p?.nome}\);`).test(corpo)) {
-    // Tre istruzioni (questo lato, l'altro lato, return): aggiorna entrambi i lati.
-    const lati = corpo.split(';').length > 3 ? 'on both sides of the relationship' : 'on this side of the relationship only';
+  if (verbo && tipo === classe) {
+    const altroLato = String.raw`${p.nome}\.(?:get\w+\(\)\.${verbo}\(this\)|set\w+\(${verbo === 'add' ? 'this' : 'null'}\)); `;
+    const generato = new RegExp(String.raw`^this\.\w+\.${verbo}\(${p.nome}\); (${altroLato})?return this;$`).exec(corpo);
+    if (!generato) return undefined;
     return [
-      `${verbo === 'add' ? 'Links' : 'Unlinks'} the given ${altra} ${lati}.`,
+      `${verbo === 'add' ? 'Links' : 'Unlinks'} the given ${altra} ${generato[1] ? 'on both sides of the relationship' : 'on this side of the relationship only'}.`,
       `@param ${p.nome} the ${altra} to ${verbo === 'add' ? 'link' : 'unlink'}.`,
       '@return this entity, to chain calls.',
     ];
   }
-  const campo = /^set\w+$/.test(nome) && minuscola(nome.slice(3));
-  if (campo && p && new RegExp(String.raw`^\s*if \(this\.${campo} != null\) \{`).test(corpo)) {
-    return [
-      `Replaces the {@code ${campo}}, updating the other side of the relationship.`,
-      `@param ${p.nome} the new ${p.tipo.startsWith('Set<') ? 'values' : 'value'}, null for none.`,
-    ];
-  }
-  return undefined;
+  if (!nome.startsWith('set')) return undefined;
+  const campo = minuscola(nome.slice(3));
+  const lato = (oggetto, valore) =>
+    String.raw`${oggetto}\.(?:forEach\(i -> i\.(?:set\w+\(${valore}\)|(?:add|remove)\w+\(this\))\)|set\w+\(${valore}\));`;
+  const generato = new RegExp(
+    String.raw`^if \(this\.${campo} != null\) \{ ${lato(String.raw`this\.${campo}`, 'null')} \} ` +
+      String.raw`if \(${p.nome} != null\) \{ ${lato(p.nome, 'this')} \} this\.${campo} = ${p.nome};$`,
+  );
+  if (!generato.test(corpo)) return undefined;
+  return [
+    `Replaces the {@code ${campo}}, updating the other side of the relationship.`,
+    `@param ${p.nome} the new ${p.tipo.startsWith('Set<') ? 'values' : 'value'}, null for none.`,
+  ];
 }
 
 /** Testo del Javadoc, prima riga e tag, dei metodi che JHipster genera sempre uguali; undefined per gli altri. */
 function testoJavadoc(metodo) {
-  if (metodo.nome === 'updateIfPresent' && metodo.param.length === 2) {
+  if (metodo.nome === 'updateIfPresent' && metodo.param.length === 2 && CORPO_UPDATE.test(metodo.corpo)) {
     const [setter, valore] = metodo.param;
     return [
       'Sets a value unless it is null: a null field in a PATCH means "not changed".',
@@ -224,6 +252,10 @@ function inizioAnnotazioni(testo, inizio) {
   while (da > 0) {
     const precedente = testo.lastIndexOf('\n', da - 2) + 1;
     const riga = testo.slice(precedente, da - 1);
+    if (/^ {4}\/\//.test(riga)) {
+      da = precedente;
+      continue;
+    }
     if (!/^ {4}/.test(riga) || /(\*\/|;)$/.test(riga) || riga === '    }') break;
     da = precedente;
   }
@@ -236,8 +268,11 @@ function completaTag(doc, metodo) {
   if (metodo.param.some(p => p.tipo === 'Pageable' && p.nome === 'pageable') && !nuovo.includes('@param pageable')) {
     nuovo = nuovo.replace(/^( {5}\* @(?:return|throws)| {5}\*\/)/m, '     * @param pageable the page and sort to apply.\n$1');
   }
-  if (metodo.corpo.includes('throw new BadRequestAlertException(') && !nuovo.includes('@throws BadRequestAlertException')) {
-    const quando = /^create/.test(metodo.nome)
+  // Solo i tre metodi generati: in uno scritto a mano la condizione è un'altra.
+  const entita = metodo.classe.replace(/Resource$/, '');
+  const generato = [`create${entita}`, `update${entita}`, `partialUpdate${entita}`].includes(metodo.nome);
+  if (generato && metodo.corpo?.includes('throw new BadRequestAlertException(') && !nuovo.includes('@throws BadRequestAlertException')) {
+    const quando = metodo.nome.startsWith('create')
       ? 'if the new entity already has an id'
       : 'if the id is missing, does not match the path or does not exist';
     nuovo = nuovo.replace(/ {5}\*\/\n$/, `     * @throws BadRequestAlertException {@code 400 (Bad Request)} ${quando}.\n     */\n`);
@@ -245,19 +280,37 @@ function completaTag(doc, metodo) {
   return nuovo;
 }
 
+/** Metodi di una classe: posizione della firma, inizio delle annotazioni e testo di queste senza i commenti. */
+function metodi(testo) {
+  return [...testo.matchAll(METODO)]
+    .filter(m => testo.lastIndexOf('/*', m.index) <= testo.lastIndexOf('*/', m.index))
+    .map(m => {
+      const inizio = inizioAnnotazioni(testo, m.index);
+      const annotazioni = testo.slice(inizio, m.index).replace(/^ *\/\/.*\n/gm, '');
+      return { m, inizio, annotazioni };
+    });
+}
+
+/** Corpo di un metodo con gli spazi ridotti a uno; undefined se non lo ha. */
+function corpoDi(testo, m) {
+  if (!m[0].endsWith('{')) return undefined;
+  const dopo = m.index + m[0].length;
+  const fine = testo.indexOf('\n    }\n', dopo);
+  return fine === -1 ? '' : testo.slice(dopo, fine).replace(/\s+/g, ' ').replace(/ \./g, '.').trim();
+}
+
 /** Javadoc dei metodi di una classe generata; `cartella` è quella del file nel package dell'app. */
 export function completaJavadoc(testo, classe, cartella) {
   let risultato = testo;
   // Dall'ultimo al primo: gli inserimenti non spostano i metodi ancora da vedere.
-  for (const m of [...testo.matchAll(METODO)].reverse()) {
-    const inizio = inizioAnnotazioni(risultato, m.index);
-    if (risultato.slice(inizio, m.index).includes('@Override')) continue;
-    const dopo = m.index + m[0].length;
-    const corpo = m[0].endsWith('{') ? risultato.slice(dopo, risultato.indexOf('\n    }\n', dopo)) : '';
-    const metodo = { classe, cartella, tipo: m[2], nome: m[3], param: parametri(m[4]), corpo };
+  for (const { m, inizio, annotazioni } of metodi(testo).reverse()) {
+    if (annotazioni.includes('@Override')) continue;
+    const metodo = { classe, cartella, tipo: m[2], nome: m[3], param: parametri(m[4]), corpo: corpoDi(testo, m) };
     const prima = risultato.slice(0, inizio);
     if (prima.endsWith('*/\n')) {
-      const inizioDoc = prima.lastIndexOf('    /**');
+      // Il Javadoc è solo il blocco subito sopra: con un commento /* */ in mezzo non si tocca nulla.
+      const inizioDoc = prima.lastIndexOf('/*');
+      if (!prima.startsWith('/**', inizioDoc)) continue;
       risultato = prima.slice(0, inizioDoc) + completaTag(prima.slice(inizioDoc), metodo) + risultato.slice(inizio);
     } else {
       const righe = testoJavadoc(metodo);
@@ -267,10 +320,17 @@ export function completaJavadoc(testo, classe, cartella) {
   return risultato;
 }
 
+const mappatura = percorso => new RegExp(String.raw`@GetMapping\((?:(?:value|path) = )?"${percorso}"\)\n`);
+
 /** GET /count nasce senza @PreAuthorize: prende quello dell'elenco. Se nemmeno l'elenco lo ha, non cambia nulla. */
 export function proteggiCount(testo) {
-  const regola = /@GetMapping\(""\)\n( *@PreAuthorize\(.*\)\n)/.exec(testo)?.[1];
-  return regola ? testo.replace(/(@GetMapping\("\/count"\)\n)(?! *@PreAuthorize)/, (_, riga) => riga + regola) : testo;
+  const tutti = metodi(testo);
+  const elenco = tutti.find(({ annotazioni }) => mappatura('').test(annotazioni));
+  const count = tutti.find(({ annotazioni }) => mappatura('/count').test(annotazioni));
+  // Anche su più righe: le parentesi dentro le stringhe non contano.
+  const regola = /^ {4}@PreAuthorize\((?:"(?:\\.|[^"\\])*"|[^"()])*\)\n/m.exec(elenco?.annotazioni ?? '')?.[0];
+  if (!regola || !count || /@PreAuthorize\b/.test(count.annotazioni)) return testo;
+  return testo.slice(0, count.m.index) + regola + testo.slice(count.m.index);
 }
 
 function completa(testo, relativo) {
@@ -299,9 +359,11 @@ export function completaProgetto(radice) {
     .filter(relativo => {
       const file = join(radice, pacchetto, relativo);
       const testo = readFileSync(file, 'utf8');
-      const nuovo = completa(testo, relativo);
-      if (nuovo !== testo) writeFileSync(file, nuovo);
-      return nuovo !== testo;
+      const crlf = testo.includes('\r\n');
+      const normale = crlf ? testo.replaceAll('\r\n', '\n') : testo;
+      const nuovo = completa(normale, relativo);
+      if (nuovo !== normale) writeFileSync(file, crlf ? nuovo.replaceAll('\n', '\r\n') : nuovo);
+      return nuovo !== normale;
     })
     .map(relativo => `${pacchetto}/${relativo}`);
 }
