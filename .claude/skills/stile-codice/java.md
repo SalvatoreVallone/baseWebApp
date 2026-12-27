@@ -16,8 +16,9 @@
 
 - **Javadoc** su ogni metodo di produzione, privati compresi, con `@param`, `@return`, `@throws`. Esclusi
   getter, setter (anche fluenti), override e costruttori. Lingua del file: italiano nel nostro, inglese
-  nel generato. Il controllo automatico arriva con B12b: fino ad allora li guarda il revisore, e i metodi
-  esistenti che ne sono privi si completano in quello step.
+  nel generato. Li controlla Checkstyle (`checkstyle-java.xml`), che verifica anche il Javadoc di un
+  costruttore, se c'è. Non vede se il testo è vero e utile, né le eccezioni lanciate in una lambda o in un
+  metodo chiamato: quelle le guarda il revisore.
 - Scrivi ciò che il nome non dice: effetti, casi limite, perché. `@return` dice quando è vuoto; `@throws`
   dice la condizione. No: `@param key the key`. Sì: `@param key la chiave ricevuta per email, valida 24 ore`.
 - **Import, mai nomi qualificati**, anche nelle annotazioni e nei test (controllato da Checkstyle,

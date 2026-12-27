@@ -6,9 +6,36 @@
     <property name="fileExtensions" value="java"/>
     <!--
         Regole del codice Java (B12), eseguite da `checkstyle:check@regole-java` e da `verify`.
-        Oggi c'è solo il controllo dei nomi qualificati; i moduli Javadoc arrivano con B12b.
+        Javadoc completi sui metodi di produzione e nessun nome di classe qualificato. I costruttori
+        possono non averlo, ma se c'è è controllato (D4).
     -->
+    <!-- Nei test non serve il Javadoc. -->
+    <module name="SuppressionSingleFilter">
+        <property name="files" value="[\\/]src[\\/]test[\\/]"/>
+        <property name="checks" value="Javadoc|NonEmptyAtclause"/>
+    </module>
+    <!-- Criteria generati da JHipster (opzione filter): sono solo accessori. -->
+    <module name="SuppressionSingleFilter">
+        <property name="files" value="[\\/]service[\\/]criteria[\\/]\w+Criteria\.java$"/>
+        <property name="checks" value="MissingJavadocMethod"/>
+    </module>
     <module name="TreeWalker">
+        <module name="MissingJavadocMethod">
+            <property name="scope" value="private"/>
+            <property name="allowMissingPropertyJavadoc" value="true"/>
+            <property name="allowedAnnotations" value="Override"/>
+            <property name="tokens" value="METHOD_DEF, ANNOTATION_FIELD_DEF"/>
+        </module>
+        <!-- Setter fluenti (chiamano il setter e restituiscono this): sono setter. -->
+        <module name="SuppressionXpathSingleFilter">
+            <property name="checks" value="MissingJavadocMethod"/>
+            <property name="query" value="//METHOD_DEF[PARAMETERS[count(PARAMETER_DEF)=1]][SLIST[count(*)=4][EXPR[METHOD_CALL/DOT[LITERAL_THIS]/IDENT[starts-with(@text,'set')] or ASSIGN/DOT[LITERAL_THIS]]][LITERAL_RETURN/EXPR/LITERAL_THIS]]/descendant-or-self::node()"/>
+        </module>
+        <module name="JavadocMethod">
+            <property name="validateThrows" value="true"/>
+        </module>
+        <module name="NonEmptyAtclauseDescription"/>
+        <module name="InvalidJavadocPosition"/>
         <!-- I nodi dei commenti sono ammessi: quello sopra una dichiarazione sta dentro il primo nome del tipo. -->
         <module name="MatchXpath">
             <property name="id" value="NomeQualificato"/>

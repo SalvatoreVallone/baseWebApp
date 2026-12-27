@@ -178,9 +178,10 @@ nel manifest e cancella i file temporanei.
   (`guida-entita-jdl.md` §3.1).
 - **Primo aggiornamento con le regole del codice (B12), consumer con entità già generate.** Dopo il
   merge si esegue `node tools/regole-java/completa-generato.mjs | xargs -r npx prettier --write`, poi
-  `./mvnw checkstyle:check@regole-java`: i nomi qualificati rimasti nel codice proprio si sostituiscono con
-  import, nella stessa PR. Se `SecurityRulesTest` fallisce si corregge il codice, non la regola. Da qui in
-  poi lo script si esegue dopo ogni `jhipster jdl` (`guida-entita-jdl.md` §3).
+  `./mvnw checkstyle:check@regole-java`: nel codice proprio i nomi qualificati rimasti si sostituiscono con
+  import e i Javadoc mancanti si scrivono, nella stessa PR. Se `SecurityRulesTest` fallisce si corregge il
+  codice, non la regola. Da qui in poi lo script si esegue dopo ogni `jhipster jdl` (`guida-entita-jdl.md`
+  §3).
 - **`/api/v1/admin/**` riservato agli admin (B12).** Una facciata del consumer sotto quel percorso che
   serviva a utenti non admin riceve `403` finché un `ApiAuthorizationCustomizer` non apre la sua area
   (`convenzioni-api.md` §7).

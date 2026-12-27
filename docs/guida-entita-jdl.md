@@ -83,8 +83,8 @@ node tools/regole-java/completa-generato.mjs | xargs -r npx prettier --write
 > `GET /api/<entità>/count` (opzione `filter`) il `@PreAuthorize` dell'elenco, che nasce senza. Tocca solo i
 > file generati delle entità, `EntityMapper` e `CacheConfiguration`, ed è ripetibile: dopo una
 > rigenerazione `git diff` non mostra cambi. I metodi che non riconosce si completano a mano. Senza lo
-> script la CI fallisce sui nomi qualificati (`checkstyle:check@regole-java`) e, con `filter`, su
-> `SecurityRulesTest`.
+> script la CI fallisce sui Javadoc e sui nomi qualificati (`checkstyle:check@regole-java`) e, con
+> `filter`, su `SecurityRulesTest`.
 
 Genera/aggiorna: `domain/`, `repository/`, `service/` (+`dto`,`mapper`), `web/rest/`, i changelog
 Liquibase in `src/main/resources/config/liquibase/changelog/` (con i dati finti in `fake-data/`), le

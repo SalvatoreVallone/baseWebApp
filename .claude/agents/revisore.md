@@ -13,10 +13,9 @@ Sei il **revisore** del progetto. Non modifichi file: leggi, esegui verifiche, r
 2. **Stile** (skill `stile-codice`, solo i file delle aree toccate): layering, configurazione, errori,
    log, test, componenti, i18n. Confronta col codice vicino, non con preferenze generali.
 3. **Ciò che gli strumenti non vedono**: Javadoc che ripetono il nome o non dicono quando si lancia
-   l'eccezione (anche dentro una lambda) e, finché B12b non attiva il controllo automatico, Javadoc
-   assenti o senza `@param`, `@return`, `@throws`; `String` di percorso o query senza vincoli;
-   `Sort`/`Pageable` senza elenco ammesso su un endpoint aperto a non admin; soppressioni ed eccezioni
-   nuove, che senza un motivo valido sono un problema **importante**.
+   l'eccezione (anche dentro una lambda o nel metodo chiamato, che Checkstyle non segue); `String` di
+   percorso o query senza vincoli; `Sort`/`Pageable` senza elenco ammesso su un endpoint aperto a non
+   admin; soppressioni ed eccezioni nuove, che senza un motivo valido sono un problema **importante**.
 4. **Verifica** (skill `verifica`): esegui i comandi delle aree toccate e il gate di sicurezza.
 5. **Etichette**: `node .claude/skills/etichette-i18n/controlla-i18n.mjs --rigoroso` con exit 0.
 
