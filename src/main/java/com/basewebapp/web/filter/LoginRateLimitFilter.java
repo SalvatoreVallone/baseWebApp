@@ -84,12 +84,22 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
         }
     }
 
-    /** Vero per uno status 2xx. Confronto sulla classe di status: accetta anche codici non standard. */
+    /**
+     * Vero per uno status 2xx. Confronto sulla classe di status: accetta anche codici non standard.
+     *
+     * @param response la risposta, già scritta dal resto della catena
+     * @return vero se l'autenticazione è riuscita
+     */
     private boolean isSuccessful(HttpServletResponse response) {
         return response.getStatus() / 100 == 2;
     }
 
-    /** Il percorso configurato che questa richiesta colpisce, se protetto dal rate limit. */
+    /**
+     * Il percorso configurato che questa richiesta colpisce, se protetto dal rate limit.
+     *
+     * @param request la richiesta in arrivo
+     * @return il percorso; vuoto se non è protetto, se il metodo non è POST o se il rate limit è spento
+     */
     private Optional<String> protectedPath(HttpServletRequest request) {
         if (!loginRateLimiter.isEnabled() || !HttpMethod.POST.matches(request.getMethod())) {
             return Optional.empty();
@@ -106,12 +116,23 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
      * Chiave del client: l'indirizzo remoto della richiesta. Dietro reverse proxy va configurato
      * {@code server.forward-headers-strategy}, altrimenti tutti i client condividono l'indirizzo
      * del proxy (vedi {@code docs/sicurezza.md}).
+     *
+     * @param request la richiesta in arrivo
+     * @return l'indirizzo, o {@code unknown} se manca: quei client condividono la soglia
      */
     private String clientId(HttpServletRequest request) {
         String remoteAddr = request.getRemoteAddr();
         return remoteAddr == null || remoteAddr.isBlank() ? UNKNOWN_CLIENT : remoteAddr;
     }
 
+    /**
+     * Scrive il {@code 429} con {@code Retry-After} e il corpo RFC 7807.
+     *
+     * @param response la risposta, non ancora iniziata
+     * @param path il percorso configurato, non quello inviato dal client
+     * @param retryAfter tempo che manca alla fine del blocco
+     * @throws IOException se la risposta non si può scrivere, per esempio perché il client ha chiuso la connessione
+     */
     private void rejectWithTooManyRequests(HttpServletResponse response, String path, Duration retryAfter) throws IOException {
         response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
         response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds(retryAfter)));
@@ -129,7 +150,12 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
         );
     }
 
-    /** {@code Retry-After} è in secondi interi: si arrotonda per eccesso, con un minimo di 1. */
+    /**
+     * {@code Retry-After} è in secondi interi: si arrotonda per eccesso, con un minimo di 1.
+     *
+     * @param retryAfter tempo che manca alla fine del blocco
+     * @return i secondi da scrivere nell'header
+     */
     private long retryAfterSeconds(Duration retryAfter) {
         return Math.max(1, (retryAfter.toMillis() + 999) / 1000);
     }

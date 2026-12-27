@@ -20,6 +20,15 @@ final class SecurityProblemWriter {
 
     private SecurityProblemWriter() {}
 
+    /**
+     * Scrive il corpo del problema. Lo status della risposta lo imposta il chiamante.
+     *
+     * @param request la richiesta rifiutata, di cui si riporta il percorso
+     * @param response la risposta, non ancora iniziata
+     * @param status lo status da descrivere, uguale a quello della risposta
+     * @param detail testo in inglese per il client, senza dettagli interni
+     * @throws IOException se la risposta non si può scrivere, per esempio perché il client ha chiuso la connessione
+     */
     static void write(HttpServletRequest request, HttpServletResponse response, HttpStatus status, String detail) throws IOException {
         Map<String, Object> problem = new LinkedHashMap<>();
         problem.put("type", ErrorConstants.DEFAULT_TYPE.toString());

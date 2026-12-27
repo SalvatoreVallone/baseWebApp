@@ -67,6 +67,13 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         this.env = env;
     }
 
+    /**
+     * Translates every exception without a more specific handler. The exception is logged only at debug level.
+     *
+     * @param ex the exception thrown while handling the request.
+     * @param request the current request.
+     * @return the response with the problem in the body and, for a {@link BadRequestAlertException}, the alert headers.
+     */
     @ExceptionHandler
     public ResponseEntity<Object> handleAnyException(Throwable ex, NativeWebRequest request) {
         LOG.debug("Converting Exception to Problem Details:", ex);
@@ -88,10 +95,24 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         return super.handleExceptionInternal(ex, body, headers, statusCode, request);
     }
 
+    /**
+     * Builds the complete problem of an exception.
+     *
+     * @param ex the exception to translate.
+     * @param request the current request, used for the path.
+     * @return the problem to send to the client.
+     */
     protected ProblemDetailWithCause wrapAndCustomizeProblem(Throwable ex, NativeWebRequest request) {
         return customizeProblem(getProblemDetailWithCause(ex), ex, request);
     }
 
+    /**
+     * Chooses the starting problem of an exception: the one of the matching web exception for those of the service layer, the
+     * one already in the exception if there is, otherwise a new one with only the status.
+     *
+     * @param ex the exception to translate.
+     * @return the problem, still to be completed.
+     */
     private ProblemDetailWithCause getProblemDetailWithCause(Throwable ex) {
         if (ex instanceof UsernameAlreadyUsedException) return (ProblemDetailWithCause) new LoginAlreadyUsedException().getBody();
         // Nome qualificato: omonima di EmailAlreadyUsedException di questo package.
@@ -118,6 +139,15 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         return ProblemDetailWithCauseBuilder.instance().withStatus(toStatus(ex).value()).build();
     }
 
+    /**
+     * Completes a problem with the fields the client expects: type, title, detail, message key, path and invalid fields. What is
+     * already there is kept, except title and cause, which are always computed.
+     *
+     * @param problem the problem to complete, modified in place.
+     * @param err the exception it describes.
+     * @param request the current request; if null the path is {@code about:blank}.
+     * @return the same problem.
+     */
     protected ProblemDetailWithCause customizeProblem(ProblemDetailWithCause problem, Throwable err, NativeWebRequest request) {
         if (problem.getStatus() <= 0) problem.setStatus(toStatus(err));
 
@@ -153,10 +183,24 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /**
+     * Chooses the title of the problem.
+     *
+     * @param err the exception to describe.
+     * @param statusCode the status of the response.
+     * @return the title of the validation errors, or the one that comes from the status.
+     */
     private String extractTitle(Throwable err, int statusCode) {
         return getCustomizedTitle(err) != null ? getCustomizedTitle(err) : extractTitleForResponseStatus(err, statusCode);
     }
 
+    /**
+     * Lists the invalid fields of a request body.
+     *
+     * @param ex the validation error.
+     * @return one entry for each error, with the name of the object without the {@code DTO} suffix. The message is the code of
+     *     the error if the value has the wrong type or the constraint has no message.
+     */
     private List<FieldErrorVM> getFieldErrors(MethodArgumentNotValidException ex) {
         return ex
             .getBindingResult()
@@ -172,16 +216,36 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
             .toList();
     }
 
+    /**
+     * Gets the title from the {@link ResponseStatus} of the exception or, without one, from the HTTP status.
+     *
+     * @param err the exception to describe.
+     * @param statusCode the status of the response, one of the standard ones.
+     * @return the reason in the annotation, empty if it is not set, or the standard text of the status.
+     */
     private String extractTitleForResponseStatus(Throwable err, int statusCode) {
         var specialStatus = extractResponseStatus(err);
         return specialStatus == null ? HttpStatus.valueOf(statusCode).getReasonPhrase() : specialStatus.reason();
     }
 
+    /**
+     * Gets the path requested by the client.
+     *
+     * @param request the current request.
+     * @return the path, still encoded and without the query; empty if it is not a servlet request.
+     */
     private String extractURI(NativeWebRequest request) {
         HttpServletRequest nativeRequest = request.getNativeRequest(HttpServletRequest.class);
         return nativeRequest != null ? nativeRequest.getRequestURI() : StringUtils.EMPTY;
     }
 
+    /**
+     * Chooses the status of an exception: the one it carries, then the one mapped here, then the one of its
+     * {@link ResponseStatus}.
+     *
+     * @param throwable the exception to translate.
+     * @return the status, {@code 500 (Internal Server Error)} if nothing says otherwise.
+     */
     private HttpStatus toStatus(final Throwable throwable) {
         // Let the ErrorResponse take this responsibility
         if (throwable instanceof ErrorResponse err) return HttpStatus.valueOf(err.getBody().getStatus());
@@ -191,15 +255,33 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         );
     }
 
+    /**
+     * Looks for the {@link ResponseStatus} that gives the title.
+     *
+     * @param throwable the exception to inspect.
+     * @return the annotation, null if there is none.
+     */
     private ResponseStatus extractResponseStatus(final Throwable throwable) {
         return resolveResponseStatus(throwable);
     }
 
+    /**
+     * Looks for {@link ResponseStatus} on the class of the exception and then, one after the other, on those of its causes.
+     *
+     * @param type the exception to inspect.
+     * @return the first annotation found, null if there is none.
+     */
     private ResponseStatus resolveResponseStatus(final Throwable type) {
         final ResponseStatus candidate = findMergedAnnotation(type.getClass(), ResponseStatus.class);
         return candidate == null && type.getCause() != null ? resolveResponseStatus(type.getCause()) : candidate;
     }
 
+    /**
+     * Chooses the type of a problem that does not have one.
+     *
+     * @param err the exception to describe.
+     * @return the type of the validation errors, or the generic one.
+     */
     private URI getMappedType(Throwable err) {
         if (
             err instanceof MethodArgumentNotValidException || err instanceof ConstraintViolationException
@@ -207,6 +289,12 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         return ErrorConstants.DEFAULT_TYPE;
     }
 
+    /**
+     * Chooses the message key, translated by the client.
+     *
+     * @param err the exception to describe.
+     * @return the key, null if the exception has none of its own and the one of the status is needed.
+     */
     private String getMappedMessageKey(Throwable err) {
         if (err instanceof MethodArgumentNotValidException || err instanceof ConstraintViolationException) {
             return ErrorConstants.ERR_VALIDATION;
@@ -218,6 +306,12 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         return null;
     }
 
+    /**
+     * Gets the title of the validation errors.
+     *
+     * @param err the exception to describe.
+     * @return the title, null for any other exception.
+     */
     private String getCustomizedTitle(Throwable err) {
         if (
             err instanceof MethodArgumentNotValidException || err instanceof ConstraintViolationException
@@ -225,6 +319,14 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         return null;
     }
 
+    /**
+     * Chooses the detail, without exposing how the application is made: in the "prod" profile the messages of the frameworks and
+     * those with the name of a class become a generic text. Data integrity errors are generic in every profile.
+     *
+     * @param err the exception to describe.
+     * @return the message of the cause or, without a cause, of the exception; null if it has none or if the problem of the
+     *     exception already says everything.
+     */
     private String getCustomizedErrorDetails(Throwable err) {
         // The message of such an exception is its whole body, the message key of the problem tells the error
         if (err instanceof ErrorResponseException exp && exp.getBody() instanceof ProblemDetailWithCause) return null;
@@ -243,6 +345,12 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         return message;
     }
 
+    /**
+     * Gets the status of the exceptions that Spring would translate differently.
+     *
+     * @param err the exception to translate.
+     * @return the status, null if the exception is not mapped here.
+     */
     private HttpStatus getMappedStatus(Throwable err) {
         // Where we disagree with Spring defaults
         if (err instanceof AccessDeniedException) return HttpStatus.FORBIDDEN;
@@ -254,11 +362,23 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         return null;
     }
 
+    /**
+     * Gets the path to write in the problem.
+     *
+     * @param request the current request, null if there is none.
+     * @return the path requested, or {@code about:blank} without a request.
+     */
     private URI getPathValue(NativeWebRequest request) {
         if (request == null) return URI.create("about:blank");
         return URI.create(extractURI(request));
     }
 
+    /**
+     * Creates the headers with which the client shows an alert.
+     *
+     * @param err the exception to translate.
+     * @return the headers, null if it is not a {@link BadRequestAlertException}.
+     */
     private HttpHeaders buildHeaders(Throwable err) {
         return err instanceof BadRequestAlertException badRequestAlertException
             ? HeaderUtil.createFailureAlert(
@@ -271,6 +391,14 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
             : null;
     }
 
+    /**
+     * Describes the cause of an exception as a nested problem. It is off by default, because the causes can show internal
+     * details: see {@code CAUSAL_CHAIN_ENABLED}.
+     *
+     * @param throwable the cause, null if there is none.
+     * @param request the current request.
+     * @return the problem of the cause, empty if there is no cause or the chain is off.
+     */
     public Optional<ProblemDetailWithCause> buildCause(final Throwable throwable, NativeWebRequest request) {
         if (throwable != null && isCausalChainEnabled()) {
             return Optional.of(customizeProblem(getProblemDetailWithCause(throwable), throwable, request));
@@ -283,6 +411,12 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         return CAUSAL_CHAIN_ENABLED;
     }
 
+    /**
+     * Tells if a message contains the qualified name of a class, for example {@code org.hibernate.HibernateException}.
+     *
+     * @param message the message to check, null if the exception has none.
+     * @return true if it does.
+     */
     private boolean containsPackageName(String message) {
         return message != null && QUALIFIED_CLASS_NAME.matcher(message).find();
     }

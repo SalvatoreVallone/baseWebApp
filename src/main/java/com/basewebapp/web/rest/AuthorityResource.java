@@ -45,8 +45,9 @@ public class AuthorityResource {
      * {@code POST  /authorities} : Create a new authority.
      *
      * @param authority the authority to create.
-     * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with body the new authority, or with status {@code 400 (Bad Request)} if the authority already has an ID.
-     * @throws URISyntaxException if the Location URI syntax is incorrect.
+     * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with body the new authority.
+     * @throws URISyntaxException if the Location URI syntax is incorrect, because of the characters in the name.
+     * @throws BadRequestAlertException {@code 400 (Bad Request)} if an authority with the same name already exists.
      */
     @PostMapping("")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
@@ -64,7 +65,7 @@ public class AuthorityResource {
     /**
      * {@code GET  /authorities} : get all the Authorities.
      *
-     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and the list of Authorities in body.
+     * @return the list of Authorities, with status {@code 200 (OK)}.
      */
     @GetMapping("")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
@@ -88,10 +89,11 @@ public class AuthorityResource {
     }
 
     /**
-     * {@code DELETE  /authorities/:id} : delete the "id" authority.
+     * {@code DELETE  /authorities/:id} : delete the "id" authority. An authority still assigned to a user is not deleted, and the
+     * response is {@code 409 (Conflict)}.
      *
      * @param id the id of the authority to delete.
-     * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}.
+     * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}, even if the authority does not exist.
      * @throws LastAdminRequiredException {@code 409 (Conflict)} if the authority is {@code ROLE_ADMIN}.
      */
     @DeleteMapping("/{id}")

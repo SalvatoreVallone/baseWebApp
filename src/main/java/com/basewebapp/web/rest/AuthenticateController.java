@@ -53,6 +53,15 @@ public class AuthenticateController {
         this.authenticationManagerBuilder = authenticationManagerBuilder;
     }
 
+    /**
+     * {@code POST /authenticate} : check the credentials and issue a token.
+     *
+     * @param loginVM login or email, password, and whether to stay signed in for longer.
+     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and the token, both in the body and in the
+     *     {@code Authorization} header.
+     * @throws org.springframework.security.core.AuthenticationException {@code 401 (Unauthorized)} if the user does not exist,
+     *     is not activated or has another password: the response is the same.
+     */
     @PostMapping("/authenticate")
     public ResponseEntity<JWTToken> authorize(@Valid @RequestBody LoginVM loginVM) {
         var authenticationToken = new UsernamePasswordAuthenticationToken(loginVM.getUsername(), loginVM.getPassword());
@@ -68,6 +77,7 @@ public class AuthenticateController {
     /**
      * {@code GET /authenticate} : check if the user is authenticated.
      *
+     * @param principal the current user, null if the request is not authenticated.
      * @return the {@link ResponseEntity} with status {@code 204 (No Content)},
      * or with status {@code 401 (Unauthorized)} if not authenticated.
      */
@@ -77,6 +87,15 @@ public class AuthenticateController {
         return ResponseEntity.status(principal == null ? HttpStatus.UNAUTHORIZED : HttpStatus.NO_CONTENT).build();
     }
 
+    /**
+     * Creates a signed token with login, user id and authorities. The authorities are only for the client: the server reads
+     * them from the database at every request.
+     *
+     * @param authentication the authentication just completed.
+     * @param rememberMe true for the longer validity, meant for those who stay signed in.
+     * @return the token; without the user id, and therefore refused by the API, if the principal is not a
+     *     {@link UserWithId}.
+     */
     public String createToken(Authentication authentication, boolean rememberMe) {
         String authorities = authentication.getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(Collectors.joining(" "));
 

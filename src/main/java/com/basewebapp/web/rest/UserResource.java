@@ -94,14 +94,15 @@ public class UserResource {
     /**
      * {@code POST  /admin/users}  : Creates a new user.
      * <p>
-     * Creates a new user if the login and email are not already used, and sends a
-     * mail with an activation link.
-     * The user needs to be activated on creation.
+     * Creates a new user, already activated, if the login and email are not already used, and sends a
+     * mail with a link to choose the password.
      *
      * @param userDTO the user to create.
-     * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with body the new user, or with status {@code 400 (Bad Request)} if the login or email is already in use.
+     * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with body the new user.
      * @throws URISyntaxException if the Location URI syntax is incorrect.
-     * @throws BadRequestAlertException {@code 400 (Bad Request)} if the login or email is already in use.
+     * @throws BadRequestAlertException {@code 400 (Bad Request)} if the new user already has an id.
+     * @throws LoginAlreadyUsedException {@code 400 (Bad Request)} if the login is already in use.
+     * @throws EmailAlreadyUsedException {@code 400 (Bad Request)} if the email is already in use.
      */
     @PostMapping("/users")
     @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")
@@ -128,10 +129,13 @@ public class UserResource {
     /**
      * {@code PUT /admin/users} : Updates an existing User.
      *
-     * @param userDTO the user to update.
-     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the updated user.
+     * @param login the login in the path, not used: the user to update is the one with the id of the body.
+     * @param userDTO the user to update; without an email the current one is kept.
+     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the updated user, or with status
+     *     {@code 404 (Not Found)} if the id does not exist.
      * @throws EmailAlreadyUsedException {@code 400 (Bad Request)} if the email is already in use.
      * @throws LoginAlreadyUsedException {@code 400 (Bad Request)} if the login is already in use.
+     * @throws com.basewebapp.service.LastAdminException {@code 409 (Conflict)} if no active administrator would be left.
      */
     @PutMapping({ "/users", "/users/{login}" })
     @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")
@@ -161,7 +165,8 @@ public class UserResource {
      * {@code GET /admin/users} : get all users with all the details - calling this is only allowed for the administrators.
      *
      * @param pageable the pagination information.
-     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body all users.
+     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body a page of users, or with status
+     *     {@code 400 (Bad Request)} if a sort property is not allowed.
      */
     @GetMapping("/users")
     @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")
@@ -176,6 +181,12 @@ public class UserResource {
         return new ResponseEntity<>(page.getContent(), headers, HttpStatus.OK);
     }
 
+    /**
+     * Checks the sort properties sent by the client: without a list, one could sort by the password hash.
+     *
+     * @param pageable the page and sort requested.
+     * @return true if every property is allowed, or there is no sort.
+     */
     private boolean onlyContainsAllowedProperties(Pageable pageable) {
         return pageable.getSort().stream().map(Sort.Order::getProperty).allMatch(ALLOWED_ORDERED_PROPERTIES::contains);
     }
@@ -196,8 +207,9 @@ public class UserResource {
     /**
      * {@code DELETE /admin/users/:login} : delete the "login" User.
      *
-     * @param login the login of the user to delete.
-     * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}.
+     * @param login the login of the user to delete, in lower case as it is saved.
+     * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}, even if the user does not exist.
+     * @throws com.basewebapp.service.LastAdminException {@code 409 (Conflict)} if the user is the only active administrator.
      */
     @DeleteMapping("/users/{login}")
     @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")
