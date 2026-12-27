@@ -246,6 +246,35 @@ class UserResourceIT {
 
     @Test
     @Transactional
+    void createAndUpdateUserWithoutEmail() throws Exception {
+        // Con due utenti senza email la ricerca per email nulla ne troverebbe due e fallirebbe.
+        user.setEmail(null);
+        userRepository.saveAndFlush(user);
+        User anotherUser = createEntity();
+        anotherUser.setLogin("anotherlogin");
+        anotherUser.setEmail(null);
+        userRepository.saveAndFlush(anotherUser);
+
+        AdminUserDTO userDTO = new AdminUserDTO();
+        userDTO.setLogin(UPDATED_LOGIN);
+        userDTO.setLangKey(DEFAULT_LANGKEY);
+        userDTO.setActivated(true);
+        userDTO.setAuthorities(Set.of(AuthoritiesConstants.USER));
+
+        restUserMockMvc
+            .perform(post("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+            .andExpect(status().isCreated());
+
+        userDTO.setId(userRepository.findOneByLogin(UPDATED_LOGIN).orElseThrow().getId());
+        userDTO.setFirstName(UPDATED_FIRSTNAME);
+        restUserMockMvc
+            .perform(put("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.firstName").value(UPDATED_FIRSTNAME));
+    }
+
+    @Test
+    @Transactional
     void getAllUsers() throws Exception {
         // Initialize the database
         userRepository.saveAndFlush(user);
