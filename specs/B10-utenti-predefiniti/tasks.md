@@ -29,6 +29,8 @@ Immagine Jib `-Pprod` e compose di produzione; il vecchio database è stato crea
 | Password da file | Entra. Assente dai log e da `/management/env` e `/management/configprops`, esposti apposta |
 | Passi di `image.yml` eseguiti in locale | Verdi (smoke test 20 controlli); senza `DefaultAccountsGuard` il passo nuovo fallisce |
 | `verifica-consumer.sh` su un consumer nuovo | Verde: ac8, ac9, ac11, ac10 |
+| `SPRING_PROFILES_ACTIVE` vuota o assente | L'immagine usa `prod` e il controllo ferma l'avvio; con l'entrypoint di prima partiva senza controllo |
+| Password da un file CRLF | Il fine riga non entra nella password (passo di `image.yml`) |
 | Due istanze insieme, schema presente | 10 volte su 10 partono entrambe e vale una sola password |
 | Due istanze insieme, database vuoto | Una esce 3 volte su 15 con B10 e **2 su 15 senza**: sempre `relation "databasechangelog" already exists` di Liquibase, prima del controllo. Non dipende da B10 |
 
@@ -46,7 +48,7 @@ Immagine Jib `-Pprod` e compose di produzione; il vecchio database è stato crea
 
 ## Verifica finale
 
-- [x] Comandi della skill `verifica` per le aree toccate: `verify` 144 unitari e 301 IT, frontend 380 test, lint, prettier, i18n, shellcheck e actionlint verdi, dopo l'unione delle correzioni di B11
+- [x] Comandi della skill `verifica` per le aree toccate: `verify` 144 unitari e 304 IT, frontend 380 test, lint, prettier, i18n, shellcheck e actionlint verdi, dopo l'unione delle correzioni di B11 e quelle della revisione (frontend non più toccato)
 - [x] `controlla-append-only.mjs` verde, senza eccezioni nuove
 - [x] Checkstyle e `SecurityRulesTest` senza violazioni (regole di B12)
 - [x] Revisione del `revisore` senza punti bloccanti; corretti i punti minori (compose vecchio e comandi del cloud nella guida, file CRLF, profilo vuoto, WARN senza admin attivi)
