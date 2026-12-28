@@ -21,8 +21,8 @@ import { ManagedUserRoleField } from './managed-user-role-field';
   imports: [RouterLink, FontAwesomeModule, TranslateDirective, TranslatePipe, ManagedUserRoleField],
 })
 export default class ManagedUserRoles implements OnInit {
-  /** Dal percorso. */
-  readonly login = input.required<string>();
+  /** Dalla query. */
+  readonly login = input<string>();
 
   readonly user = signal<IManagedUser | null>(null);
   readonly roles = signal<AssignableRole[]>([]);
@@ -36,7 +36,12 @@ export default class ManagedUserRoles implements OnInit {
   private readonly router = inject(Router);
 
   ngOnInit(): void {
-    forkJoin([this.managedUserService.find(this.login()), this.managedUserService.assignableRoles()]).subscribe({
+    const login = this.login();
+    if (!login) {
+      this.problem.set({ key: 'managedUsers.notFound', params: {} });
+      return;
+    }
+    forkJoin([this.managedUserService.find(login), this.managedUserService.assignableRoles()]).subscribe({
       next: ([user, roles]) => {
         this.roles.set(roles);
         this.selected.set(user.roles);
@@ -47,14 +52,15 @@ export default class ManagedUserRoles implements OnInit {
   }
 
   save(): void {
+    const user = this.user();
     this.problem.set(null);
     this.isSubmitted.set(true);
-    if (this.selected().length === 0) {
+    if (!user || this.selected().length === 0) {
       return;
     }
     this.isSaving.set(true);
     this.managedUserService
-      .replaceRoles(this.login(), this.selected())
+      .replaceRoles(user.login, this.selected())
       .pipe(finalize(() => this.isSaving.set(false)))
       .subscribe({
         next: ({ login }) => {

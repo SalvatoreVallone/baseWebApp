@@ -123,9 +123,12 @@ describe('App routes (B7)', () => {
       expect(await navigateAs(manager, '/managed-users/new')).toBe('/managed-users/new');
     });
 
-    it.each(['/managed-users', '/managed-users/new', '/managed-users/ann/roles'])('should close %s without the permission', async url => {
-      expect(await navigateAs(user, url)).toBe('/accessdenied');
-    });
+    it.each(['/managed-users', '/managed-users/new', '/managed-users/roles?login=ann'])(
+      'should close %s without the permission',
+      async url => {
+        expect(await navigateAs(user, url)).toBe('/accessdenied');
+      },
+    );
 
     it.each(['/customer', '/admin/roles'])('should not open %s, for administrators', async url => {
       expect(await navigateAs(manager, url)).toBe('/accessdenied');

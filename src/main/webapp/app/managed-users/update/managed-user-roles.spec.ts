@@ -32,9 +32,9 @@ describe('Managed user roles page (B9c)', () => {
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true) as Mock;
   });
 
-  function render(): void {
+  function render(login?: string): void {
     fixture = TestBed.createComponent(ManagedUserRoles);
-    fixture.componentRef.setInput('login', 'ann');
+    fixture.componentRef.setInput('login', login);
     fixture.detectChanges();
     page = fixture.nativeElement;
   }
@@ -46,7 +46,7 @@ describe('Managed user roles page (B9c)', () => {
   };
 
   it('should offer only the assignable roles, in the order of the tree', () => {
-    render();
+    render('ann');
 
     expect(boxes().map(({ dataset, checked }) => [dataset.role, checked])).toEqual([
       ['ROLE_C_2', false],
@@ -56,7 +56,7 @@ describe('Managed user roles page (B9c)', () => {
   });
 
   it('should send all the chosen roles', () => {
-    render();
+    render('ann');
     click('[data-role="ROLE_C_2"]');
     click('[data-cy="managedUserSave"]');
 
@@ -65,7 +65,7 @@ describe('Managed user roles page (B9c)', () => {
   });
 
   it('should ask for at least one role', () => {
-    render();
+    render('ann');
     click('[data-role="ROLE_C_3"]');
     click('[data-cy="managedUserSave"]');
 
@@ -77,7 +77,7 @@ describe('Managed user roles page (B9c)', () => {
     service.replaceRoles.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 403, error: { message: 'error.rolesNotTogether' } })),
     );
-    render();
+    render('ann');
     click('[data-cy="managedUserSave"]');
 
     expect(page.querySelector('[data-cy="managedUserProblem"]')!.textContent).toContain('error.rolesNotTogether');
@@ -87,9 +87,16 @@ describe('Managed user roles page (B9c)', () => {
 
   it('should show no form for a user that cannot be managed', () => {
     service.find.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
-    render();
+    render('ann');
 
     expect(page.querySelector('form')).toBeNull();
     expect(page.querySelector('[data-cy="managedUserProblem"]')!.textContent).toContain('managedUsers.notFound');
+  });
+
+  it('should not ask for a user without a login in the address', () => {
+    render();
+
+    expect(service.find).not.toHaveBeenCalled();
+    expect(page.querySelector('[data-cy="managedUserProblem"]')).not.toBeNull();
   });
 });

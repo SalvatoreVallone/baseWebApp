@@ -13,7 +13,8 @@ const managedUsersRoutes: Routes = [
     title: 'managedUsers.createTitle',
   },
   {
-    path: ':login/roles',
+    // Il login è nella query: con un punto nel percorso, come nelle email, il server non trova la pagina se si ricarica.
+    path: 'roles',
     loadComponent: () => import('./update/managed-user-roles'),
     title: 'managedUsers.rolesTitle',
   },

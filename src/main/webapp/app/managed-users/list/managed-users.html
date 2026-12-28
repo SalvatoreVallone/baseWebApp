@@ -83,7 +83,12 @@
               <td class="d-none d-lg-table-cell">{{ user.createdDate | formatMediumDate }}</td>
               <td>
                 <div class="d-flex flex-column flex-md-row justify-content-end gap-1">
-                  <a class="btn btn-primary btn-sm" [routerLink]="['/managed-users', user.login, 'roles']" data-cy="managedUserRolesButton">
+                  <a
+                    class="btn btn-primary btn-sm"
+                    routerLink="/managed-users/roles"
+                    [queryParams]="{ login: user.login }"
+                    data-cy="managedUserRolesButton"
+                  >
                     <fa-icon icon="pencil-alt" />
                     <span jhiTranslate="roles.title">Roles</span>
                   </a>

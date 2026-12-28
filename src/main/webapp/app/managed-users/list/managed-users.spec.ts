@@ -61,7 +61,7 @@ describe('Managed users page (B9c)', () => {
 
     expect(row(page, 'ann').textContent).toContain('Waiter');
     expect(shown(row(page, 'ann'), 'managedUserDeactivated')).toBeNull();
-    expect(shown(row(page, 'ann'), 'managedUserRolesButton')!.getAttribute('href')).toBe('/managed-users/ann/roles');
+    expect(shown(row(page, 'ann'), 'managedUserRolesButton')!.getAttribute('href')).toBe('/managed-users/roles?login=ann');
   });
 
   it('should not offer to change the state of a deactivated user', () => {
