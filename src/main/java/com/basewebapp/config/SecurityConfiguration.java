@@ -4,6 +4,7 @@ import static org.springframework.security.config.Customizer.withDefaults;
 
 import com.basewebapp.management.SecurityMetersService;
 import com.basewebapp.security.*;
+import com.basewebapp.security.access.BasePermissions;
 import com.basewebapp.web.filter.AccountRateLimitFilter;
 import com.basewebapp.web.filter.LoginRateLimitFilter;
 import com.basewebapp.web.filter.SpaWebFilter;
@@ -129,6 +130,8 @@ public class SecurityConfiguration {
                     // B9b: ruoli e permessi li gestisce solo un amministratore; qui, e non fra i default, perché
                     // un customizer di un consumer non possa aprirli. Vedi docs/sicurezza.md §4.3.
                     .requestMatchers("/api/v1/roles/**", "/api/v1/permissions/**").hasAuthority(AuthoritiesConstants.ADMIN)
+                    // B9c: gestione delegata degli utenti, chiusa agli altri qualunque sia il customizer di un consumer.
+                    .requestMatchers("/api/v1/managed-users/**").hasAuthority(BasePermissions.USERS_MANAGE)
                     // Hardening B7: documentazione OpenAPI e actuator prima delle regole dei consumer,
                     // che quindi non possono aprirli. Vedi docs/sicurezza.md.
                     .requestMatchers("/v3/api-docs/**").hasAuthority(AuthoritiesConstants.ADMIN)

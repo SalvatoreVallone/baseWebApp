@@ -244,6 +244,7 @@ jhipster:
 #         - /api/account/reset-password/init
 #         - /api/account/reset-password/finish
 #         - /api/account/change-password
+#         - /api/v1/managed-users
 #     # Attesa minima fra due email di reset allo stesso account (B11); 0 per non averne.
 #     password-reset-interval: 2m
 #     # Prima password dell'amministratore (B10), letta solo in produzione da INITIAL_ADMIN_PASSWORD: non va
