@@ -6,6 +6,7 @@ import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -94,6 +96,38 @@ class AiMlIntegrationAutoConfigurationTest {
             testFinished.countDown();
             server.stop(0);
         }
+    }
+
+    /** Con {@code Upgrade: h2c} alcuni servizi, come uvicorn con httptools, perdono il corpo della richiesta. */
+    @Test
+    void shouldNotAskForAProtocolUpgrade() throws IOException {
+        AtomicReference<Headers> headers = new AtomicReference<>();
+        AtomicReference<String> body = new AtomicReference<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/infer", exchange -> {
+            headers.set(exchange.getRequestHeaders());
+            body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] response = "{\"predictions\":[]}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+        String text = "è".repeat(50_000);
+        try {
+            runner.withPropertyValues("platform.ai.rest.ml.base-url=http://127.0.0.1:" + server.getAddress().getPort()).run(context ->
+                context
+                    .getBean(InferenceProviderRegistry.class)
+                    .require("ml")
+                    .infer(InferenceRequest.of("qualunque", Map.of("text", text)))
+            );
+        } finally {
+            server.stop(0);
+        }
+
+        assertThat(headers.get()).isNotNull().doesNotContainKeys("Upgrade", "Http2-settings");
+        assertThat(body.get()).contains(text).endsWith("}");
     }
 
     /** Il timeout di connessione non si può provare senza rete: si controlla che arrivi al client HTTP. */

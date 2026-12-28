@@ -280,7 +280,8 @@ bypass vale per tutte le regole di un ruleset:
 
 ### Procedura di una release
 
-1. **PR di versione.** Nel pom la versione passa a `X.Y.Z` (senza `-SNAPSHOT`). Nel
+1. **PR di versione.** Nel pom la versione passa a `X.Y.Z` (senza `-SNAPSHOT`), e in questo README la
+   aggiornano anche la riga _Coordinate_ della tabella iniziale e l'esempio di [Uso](#uso). Nel
    [`CHANGELOG.md`](CHANGELOG.md) la sezione `Unreleased` diventa `[X.Y.Z] - <data>`, con il link al
    tag in fondo. La CI deve essere verde, compreso il job di prova della release. Poi merge su `main`.
    Per la `0.1.0` questa PR è quella di B4b.
