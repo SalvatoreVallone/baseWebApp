@@ -14,8 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Letture di stato e ruoli degli utenti per il controllo degli accessi (B9).
  *
- * <p>Sono query, che vanno sempre al database: non passano dalle cache {@code usersByLogin} e
- * {@code usersByEmail} né dalla cache di secondo livello di Hibernate, che durano molto di più.</p>
+ * <p>Sono query, che vanno sempre al database: non passano dalla cache di secondo livello di Hibernate,
+ * che dura molto di più.</p>
  *
  * <p>Con un argomento {@code null} non trovano nulla: nelle {@code @Query} il confronto con {@code null}
  * non è mai vero, a differenza dei metodi derivati di {@link UserRepository}.</p>

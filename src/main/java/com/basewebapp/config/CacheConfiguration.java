@@ -2,7 +2,6 @@ package com.basewebapp.config;
 
 import com.basewebapp.domain.Authority;
 import com.basewebapp.domain.User;
-import com.basewebapp.repository.UserRepository;
 import com.basewebapp.security.access.UserAccessService;
 import java.time.Duration;
 import javax.cache.Cache;
@@ -56,8 +55,6 @@ public class CacheConfiguration {
     public JCacheManagerCustomizer cacheManagerCustomizer() {
         return cm -> {
             createCache(cm, UserAccessService.USER_ACCESS_CACHE, USER_ACCESS_TIME_TO_LIVE);
-            createCache(cm, UserRepository.USERS_BY_LOGIN_CACHE);
-            createCache(cm, UserRepository.USERS_BY_EMAIL_CACHE);
             createCache(cm, User.class.getName());
             createCache(cm, Authority.class.getName());
             createCache(cm, User.class.getName() + ".authorities");

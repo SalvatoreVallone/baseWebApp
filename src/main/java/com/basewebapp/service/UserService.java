@@ -16,15 +16,12 @@ import java.util.*;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tech.jhipster.security.RandomUtil;
 
 /**
@@ -42,8 +39,6 @@ public class UserService {
 
     private final AuthorityRepository authorityRepository;
 
-    private final CacheManager cacheManager;
-
     private final UserAccessRepository userAccessRepository;
 
     private final UserAccessService userAccessService;
@@ -54,7 +49,6 @@ public class UserService {
         UserRepository userRepository,
         PasswordEncoder passwordEncoder,
         AuthorityRepository authorityRepository,
-        CacheManager cacheManager,
         UserAccessRepository userAccessRepository,
         UserAccessService userAccessService,
         SupportedLanguages supportedLanguages
@@ -62,7 +56,6 @@ public class UserService {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authorityRepository = authorityRepository;
-        this.cacheManager = cacheManager;
         this.userAccessRepository = userAccessRepository;
         this.userAccessService = userAccessService;
         this.supportedLanguages = supportedLanguages;
@@ -392,7 +385,7 @@ public class UserService {
     }
 
     /**
-     * Gets a user with its authorities, from the cache if present.
+     * Gets a user with its authorities, always from the database.
      *
      * @param login the login, in lower case as it is saved.
      * @return the user, empty if it does not exist.
@@ -403,7 +396,7 @@ public class UserService {
     }
 
     /**
-     * Gets the current user with its authorities, from the cache if present.
+     * Gets the current user with its authorities, always from the database.
      *
      * @return the user, empty if it is not authenticated or no longer exists.
      */
@@ -414,7 +407,7 @@ public class UserService {
 
     /**
      * Not activated users should be automatically deleted after 3 days. Users deactivated by an administrator, who have no
-     * activation key, are kept.
+     * activation key, are kept, and so are those who activate their account during the deletion.
      * <p>
      * This is scheduled to get fired every day, at 01:00 (am).
      */
@@ -423,9 +416,12 @@ public class UserService {
         userRepository
             .findAllByActivatedIsFalseAndActivationKeyIsNotNullAndCreatedDateBefore(Instant.now().minus(3, ChronoUnit.DAYS))
             .forEach(user -> {
-                LOG.debug("Deleting not activated user {}", user.getLogin());
-                userRepository.delete(user);
-                this.clearUserCaches(user);
+                // B11: con lock e di nuovo per chiave, altrimenti cancellerebbe un account attivato nel frattempo.
+                userAccessRepository.lockUserByActivationKey(user.getActivationKey()).ifPresent(pending -> {
+                    LOG.debug("Deleting not activated user {}", pending.getLogin());
+                    userRepository.delete(pending);
+                    this.clearUserCaches(pending);
+                });
             });
     }
 
@@ -455,39 +451,12 @@ public class UserService {
     }
 
     /**
-     * Removes the user from every cache: now, so that this transaction does not read old data, and again when it ends. It
-     * needs a transaction in progress. If login or email change, call it before and after: the entries of the old and of the
-     * new values are different.
+     * Removes the state and authorities of the user, used to authorize the requests, from their cache when the transaction in
+     * progress ends. The other data of the users are not cached, except by Hibernate, which updates its own cache.
      *
      * @param user the user changed, already saved if it is new: the id is needed.
      */
     private void clearUserCaches(User user) {
-        // B9: stato e ruoli usati per autorizzare le richieste, svuotati solo a fine transazione.
         userAccessService.evictAfterTransaction(user.getId());
-        String login = user.getLogin();
-        String email = user.getEmail();
-        evictUser(login, email);
-        // B9: di nuovo a fine transazione, perché una richiesta concorrente può rimetterci lo stato vecchio.
-        TransactionSynchronizationManager.registerSynchronization(
-            new TransactionSynchronization() {
-                @Override
-                public void afterCompletion(int status) {
-                    evictUser(login, email);
-                }
-            }
-        );
-    }
-
-    /**
-     * Removes the user from the caches by login and by email, immediately.
-     *
-     * @param login the login of the user.
-     * @param email the email of the user, null if it has none.
-     */
-    private void evictUser(String login, String email) {
-        Objects.requireNonNull(cacheManager.getCache(UserRepository.USERS_BY_LOGIN_CACHE)).evictIfPresent(login);
-        if (email != null) {
-            Objects.requireNonNull(cacheManager.getCache(UserRepository.USERS_BY_EMAIL_CACHE)).evictIfPresent(email);
-        }
     }
 }

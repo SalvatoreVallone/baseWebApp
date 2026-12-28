@@ -4,7 +4,6 @@ import com.basewebapp.domain.User;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,10 +14,6 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
-    String USERS_BY_LOGIN_CACHE = "usersByLogin";
-
-    String USERS_BY_EMAIL_CACHE = "usersByEmail";
-
     /**
      * Finds the user waiting for activation with this key, without locking it: to activate it use
      * {@link UserAccessRepository#lockUserByActivationKey}.
@@ -45,18 +40,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findOneByResetKey(String resetKey);
 
     /**
-     * Finds a user with its authorities, from the {@code usersByEmail} cache if present: it can be out of date, so do not use
-     * it to authorize. The key of the cache is the email as it is passed here, while the entry removed after a change is the
-     * one of the saved email: pass it in lower case.
-     *
-     * @param email the email, not null.
-     * @return the user, empty if it does not exist; a missing user is not cached.
-     */
-    @Cacheable(cacheNames = USERS_BY_EMAIL_CACHE, unless = "#result == null")
-    @EntityGraph(attributePaths = "authorities")
-    Optional<User> findOneWithAuthoritiesByEmailIgnoreCase(String email);
-
-    /**
      * Finds a user by email, ignoring the case.
      *
      * @param email the email, not null: null would match every user without an email.
@@ -65,13 +48,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findOneByEmailIgnoreCase(String email);
 
     /**
-     * Finds a user with its authorities, from the {@code usersByLogin} cache if present: it can be out of date, so do not use
-     * it to authorize.
+     * Finds a user with its authorities, always from the database (B11: no cache, which would show old data after a change
+     * made by another instance).
      *
      * @param login the login, not null and in lower case as it is saved.
-     * @return the user, empty if it does not exist; a missing user is not cached.
+     * @return the user, empty if it does not exist.
      */
-    @Cacheable(cacheNames = USERS_BY_LOGIN_CACHE, unless = "#result == null")
     @EntityGraph(attributePaths = "authorities")
     Optional<User> findOneWithAuthoritiesByLogin(String login);
 
