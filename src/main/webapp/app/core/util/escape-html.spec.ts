@@ -13,10 +13,9 @@ describe('escapeHtmlParams (B9b)', () => {
   });
 
   it.each(['<b>Capo</b>', '<img src=x onerror=alert(1)>', 'Sala & bar', '&lt;b&gt;'])('should show %s as it was written', name => {
-    const alert = document.createElement('pre');
-    alert.innerHTML = escapeHtmlParams({ name })!.name as string;
+    const { body } = new DOMParser().parseFromString(escapeHtmlParams({ name })!.name as string, 'text/html');
 
-    expect(alert.textContent).toBe(name);
-    expect(alert.children).toHaveLength(0);
+    expect(body.textContent).toBe(name);
+    expect(body.children).toHaveLength(0);
   });
 });
