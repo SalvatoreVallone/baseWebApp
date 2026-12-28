@@ -1,5 +1,6 @@
 package com.basewebapp.web.rest.errors;
 
+import com.basewebapp.repository.AuthorityRepository;
 import com.basewebapp.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.validation.Valid;
@@ -17,11 +18,24 @@ public class ExceptionTranslatorTestController {
 
     private final UserRepository userRepository;
 
+    private final AuthorityRepository authorityRepository;
+
     private final EntityManager entityManager;
 
-    public ExceptionTranslatorTestController(UserRepository userRepository, EntityManager entityManager) {
+    public ExceptionTranslatorTestController(
+        UserRepository userRepository,
+        AuthorityRepository authorityRepository,
+        EntityManager entityManager
+    ) {
         this.userRepository = userRepository;
+        this.authorityRepository = authorityRepository;
         this.entityManager = entityManager;
+    }
+
+    /** Come la cancellazione di un'entità generata, che non controlla prima se altri la riferiscono. */
+    @DeleteMapping("/authorities/{name}")
+    public void deleteAuthority(@PathVariable("name") String name) {
+        authorityRepository.deleteById(name);
     }
 
     @GetMapping("/concurrency-failure")

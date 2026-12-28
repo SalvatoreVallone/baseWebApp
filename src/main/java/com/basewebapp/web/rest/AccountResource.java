@@ -5,6 +5,7 @@ import com.basewebapp.repository.UserRepository;
 import com.basewebapp.security.SecurityUtils;
 import com.basewebapp.service.MailService;
 import com.basewebapp.service.UserService;
+import com.basewebapp.service.dto.AccountDTO;
 import com.basewebapp.service.dto.AdminUserDTO;
 import com.basewebapp.service.dto.PasswordChangeDTO;
 import com.basewebapp.web.rest.errors.*;
@@ -96,18 +97,15 @@ public class AccountResource {
     }
 
     /**
-     * {@code GET  /account} : get the current user.
+     * {@code GET  /account} : get the current user, with the effective roles and permissions.
      *
      * @return the current user.
      * @throws AccountResourceException {@code 400 (Bad Request)} if the user no longer exists.
      */
     @GetMapping("/account")
-    public AdminUserDTO getAccount() {
+    public AccountDTO getAccount() {
         LOG.debug("REST request to get account");
-        return userService
-            .getUserWithAuthorities()
-            .map(AdminUserDTO::new)
-            .orElseThrow(() -> new AccountResourceException("User could not be found"));
+        return userService.getAccount().orElseThrow(() -> new AccountResourceException("User could not be found"));
     }
 
     /**

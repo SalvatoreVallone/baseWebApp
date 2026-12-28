@@ -2,64 +2,33 @@ package com.basewebapp.web.rest;
 
 import com.basewebapp.domain.Authority;
 import com.basewebapp.repository.AuthorityRepository;
-import com.basewebapp.security.AuthoritiesConstants;
-import com.basewebapp.web.rest.errors.BadRequestAlertException;
-import com.basewebapp.web.rest.errors.LastAdminRequiredException;
-import jakarta.validation.Valid;
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
-import tech.jhipster.web.util.HeaderUtil;
 import tech.jhipster.web.util.ResponseUtil;
 
 /**
- * REST controller for managing {@link com.basewebapp.domain.Authority}.
+ * REST controller for reading {@link com.basewebapp.domain.Authority}.
+ *
+ * <p>B9b: le scritture generate da JHipster sono state tolte ({@code 405}). I ruoli si gestiscono solo da
+ * {@code /api/v1/roles}, che applica le regole dell'albero: vedi docs/sicurezza.md §4.3.</p>
  */
 @RestController
 @RequestMapping("/api/authorities")
-@Transactional(rollbackFor = Exception.class)
+@Transactional(readOnly = true)
 public class AuthorityResource {
 
     private static final Logger LOG = LoggerFactory.getLogger(AuthorityResource.class);
-
-    private static final String ENTITY_NAME = "adminAuthority";
-
-    @Value("${jhipster.clientApp.name:baseWebApp}")
-    private String applicationName;
 
     private final AuthorityRepository authorityRepository;
 
     public AuthorityResource(AuthorityRepository authorityRepository) {
         this.authorityRepository = authorityRepository;
-    }
-
-    /**
-     * {@code POST  /authorities} : Create a new authority.
-     *
-     * @param authority the authority to create.
-     * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with body the new authority.
-     * @throws URISyntaxException if the Location URI syntax is incorrect: it does not happen with a valid name.
-     * @throws BadRequestAlertException {@code 400 (Bad Request)} if an authority with the same name already exists.
-     */
-    @PostMapping("")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
-    public ResponseEntity<Authority> createAuthority(@Valid @RequestBody Authority authority) throws URISyntaxException {
-        LOG.debug("REST request to save Authority : {}", authority);
-        if (authorityRepository.existsById(authority.getName())) {
-            throw new BadRequestAlertException("authority already exists", ENTITY_NAME, "idexists");
-        }
-        authority = authorityRepository.save(authority);
-        return ResponseEntity.created(new URI("/api/authorities/" + authority.getName()))
-            .headers(HeaderUtil.createEntityCreationAlert(applicationName, true, ENTITY_NAME, authority.getName()))
-            .body(authority);
     }
 
     /**
@@ -86,32 +55,5 @@ public class AuthorityResource {
         LOG.debug("REST request to get Authority : {}", id);
         Optional<Authority> authority = authorityRepository.findById(id);
         return ResponseUtil.wrapOrNotFound(authority);
-    }
-
-    /**
-     * {@code DELETE  /authorities/:id} : delete the "id" authority. An authority still assigned to a user is not deleted, and the
-     * response is {@code 409 (Conflict)}.
-     *
-     * @param id the id of the authority to delete.
-     * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}, even if the authority does not exist.
-     * @throws LastAdminRequiredException {@code 409 (Conflict)} if the authority is {@code ROLE_ADMIN}.
-     * @throws BadRequestAlertException {@code 400 (Bad Request)} if the authority is {@code ROLE_USER}, assigned or not.
-     */
-    @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
-    public ResponseEntity<Void> deleteAuthority(@PathVariable("id") String id) {
-        LOG.debug("REST request to delete Authority : {}", id);
-        if (AuthoritiesConstants.ADMIN.equals(id)) {
-            // B9: senza ROLE_ADMIN non resterebbe nessun amministratore.
-            throw new LastAdminRequiredException();
-        }
-        if (AuthoritiesConstants.USER.equals(id)) {
-            // B11: chi si registra riceve ROLE_USER; senza, i nuovi account nascerebbero senza ruoli.
-            throw new BadRequestAlertException("Built-in authority cannot be deleted", ENTITY_NAME, "builtinauthority");
-        }
-        authorityRepository.deleteById(id);
-        return ResponseEntity.noContent()
-            .headers(HeaderUtil.createEntityDeletionAlert(applicationName, true, ENTITY_NAME, id))
-            .build();
     }
 }

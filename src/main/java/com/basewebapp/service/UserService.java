@@ -3,12 +3,15 @@ package com.basewebapp.service;
 import com.basewebapp.config.ApplicationProperties;
 import com.basewebapp.domain.Authority;
 import com.basewebapp.domain.User;
+import com.basewebapp.repository.AppRoleRepository;
 import com.basewebapp.repository.AuthorityRepository;
 import com.basewebapp.repository.UserAccessRepository;
 import com.basewebapp.repository.UserRepository;
 import com.basewebapp.security.AuthoritiesConstants;
 import com.basewebapp.security.SecurityUtils;
+import com.basewebapp.security.access.AccessAudit;
 import com.basewebapp.security.access.UserAccessService;
+import com.basewebapp.service.dto.AccountDTO;
 import com.basewebapp.service.dto.AdminUserDTO;
 import com.basewebapp.service.dto.UserDTO;
 import java.time.Duration;
@@ -45,6 +48,10 @@ public class UserService {
 
     private final UserAccessService userAccessService;
 
+    private final AppRoleRepository appRoleRepository;
+
+    private final AccessAudit accessAudit;
+
     private final SupportedLanguages supportedLanguages;
 
     private final ApplicationProperties applicationProperties;
@@ -55,6 +62,8 @@ public class UserService {
         AuthorityRepository authorityRepository,
         UserAccessRepository userAccessRepository,
         UserAccessService userAccessService,
+        AppRoleRepository appRoleRepository,
+        AccessAudit accessAudit,
         SupportedLanguages supportedLanguages,
         ApplicationProperties applicationProperties
     ) {
@@ -63,6 +72,8 @@ public class UserService {
         this.authorityRepository = authorityRepository;
         this.userAccessRepository = userAccessRepository;
         this.userAccessService = userAccessService;
+        this.appRoleRepository = appRoleRepository;
+        this.accessAudit = accessAudit;
         this.supportedLanguages = supportedLanguages;
         this.applicationProperties = applicationProperties;
     }
@@ -221,9 +232,9 @@ public class UserService {
      * Creates a user on behalf of an administrator: already activated, with a random password and a reset key to choose the
      * real one. Sending the email with the link is up to the caller, who also checks that login and email are free.
      *
-     * @param userDTO the data of the user; names of authorities that do not exist are ignored, and without a language of
-     *     the application the default one is used.
+     * @param userDTO the data of the user; without a language of the application the default one is used.
      * @return the saved user, with its reset key.
+     * @throws RoleException if one of the authorities does not exist.
      */
     public User createUser(AdminUserDTO userDTO) {
         User user = new User();
@@ -241,33 +252,33 @@ public class UserService {
         user.setResetDate(Instant.now());
         user.setActivated(true);
         if (userDTO.getAuthorities() != null) {
-            Set<Authority> authorities = userDTO
-                .getAuthorities()
-                .stream()
-                .map(authorityRepository::findById)
-                .filter(Optional::isPresent)
-                .map(Optional::get)
-                .collect(Collectors.toSet());
-            user.setAuthorities(authorities);
+            // B9b: con lock, altrimenti un ruolo eliminato nel frattempo farebbe fallire il salvataggio.
+            lockRoles();
+            user.setAuthorities(findAuthorities(userDTO.getAuthorities()));
         }
         userRepository.save(user);
         this.clearUserCaches(user);
+        accessAudit.userRolesChanged(user.getLogin(), Set.of(), authorityNames(user));
         LOG.debug("Created Information for User: {}", user);
         return user;
     }
 
     /**
      * Update all information for a specific user, and return the modified user. A null email, language or set of authorities
-     * leaves the current one, and names of authorities that do not exist are ignored.
+     * leaves the current one.
      *
      * @param userDTO user to update, found by id.
      * @return updated user, empty if the id does not exist.
+     * @throws RoleException if one of the authorities does not exist.
      * @throws LastAdminException if the update would leave no active administrator.
      */
     public Optional<AdminUserDTO> updateUser(AdminUserDTO userDTO) {
-        boolean losesAdmin = userDTO.getAuthorities() != null && !userDTO.getAuthorities().contains(AuthoritiesConstants.ADMIN);
-        if (!userDTO.isActivated() || losesAdmin) {
-            // Prima di leggere l'utente: chi aspetta il lock deve vedere le modifiche di chi lo aveva.
+        if (!userDTO.isActivated() || userDTO.getAuthorities() != null) {
+            // Prima di leggere utente e ruoli: chi aspetta il lock deve vedere le modifiche di chi lo aveva.
+            lockRoles();
+        }
+        Set<Authority> authorities = userDTO.getAuthorities() == null ? null : findAuthorities(userDTO.getAuthorities());
+        if (!userDTO.isActivated() || (authorities != null && !containsAdministrator(authorities))) {
             checkNotLastAdmin(userDTO.getId());
         }
         // B9: stato e ruoli attuali, bloccati fino al commit: su una lettura vecchia Hibernate non scriverebbe
@@ -292,16 +303,12 @@ public class UserService {
                 if (userDTO.getLangKey() != null) {
                     user.setLangKey(supportedLanguages.resolve(userDTO.getLangKey()));
                 }
-                if (userDTO.getAuthorities() != null) {
+                if (authorities != null) {
+                    Set<String> previousAuthorities = authorityNames(user);
                     Set<Authority> managedAuthorities = user.getAuthorities();
                     managedAuthorities.clear();
-                    userDTO
-                        .getAuthorities()
-                        .stream()
-                        .map(authorityRepository::findById)
-                        .filter(Optional::isPresent)
-                        .map(Optional::get)
-                        .forEach(managedAuthorities::add);
+                    managedAuthorities.addAll(authorities);
+                    accessAudit.userRolesChanged(user.getLogin(), previousAuthorities, authorityNames(user));
                 }
                 userRepository.save(user);
                 this.clearUserCaches(user);
@@ -322,9 +329,11 @@ public class UserService {
             .findOneByLogin(login)
             .map(User::getId)
             .ifPresent(id -> {
+                lockRoles();
                 checkNotLastAdmin(id);
                 // B9: con lock, altrimenti un cambio di ruoli concorrente fa fallire la cancellazione.
                 userAccessRepository.lockUser(id).ifPresent(user -> {
+                    accessAudit.userRolesChanged(user.getLogin(), authorityNames(user), Set.of());
                     userRepository.delete(user);
                     this.clearUserCaches(user);
                     LOG.debug("Deleted User: {}", user);
@@ -430,6 +439,16 @@ public class UserService {
     }
 
     /**
+     * Gets the current user with its effective roles and permissions, always from the database (B9b).
+     *
+     * @return the user, empty if it is not authenticated or no longer exists.
+     */
+    @Transactional(readOnly = true)
+    public Optional<AccountDTO> getAccount() {
+        return getUserWithAuthorities().flatMap(user -> userAccessService.read(user.getId()).map(access -> new AccountDTO(user, access)));
+    }
+
+    /**
      * Not activated users should be automatically deleted after 3 days. Users deactivated by an administrator, who have no
      * activation key, are kept, and so are those who activate their account during the deletion.
      * <p>
@@ -459,19 +478,66 @@ public class UserService {
     }
 
     /**
-     * B9: rifiuta una modifica che toglierebbe l'ultimo amministratore attivo. Il lock sulla riga di
-     * {@code ROLE_ADMIN} mette in fila le modifiche simultanee fino al commit: senza, due admin che si
-     * declassano a vicenda passerebbero entrambi il controllo. Vedi docs/sicurezza.md §4.2.
+     * B9: mette in fila fino al commit le modifiche simultanee di ruoli e amministratori, con il lock sulla riga di
+     * {@code ROLE_ADMIN}. Senza, due admin che si declassano a vicenda passerebbero entrambi il controllo dell'ultimo
+     * amministratore, e un ruolo appena spostato conterebbe ancora come prima. Vedi docs/sicurezza.md §4.2.
+     */
+    private void lockRoles() {
+        userAccessRepository.lockAuthority(AuthoritiesConstants.ADMIN);
+    }
+
+    /**
+     * B9: rifiuta una modifica che toglierebbe l'ultimo amministratore attivo, con qualsiasi ruolo in radice (B9b). Il
+     * chiamante ha già preso il lock con {@link #lockRoles()}.
      *
      * @param userId id dell'utente da cancellare, disattivare o privare del ruolo
      * @throws LastAdminException se l'utente è l'unico amministratore attivo
      */
     private void checkNotLastAdmin(Long userId) {
-        userAccessRepository.lockAuthority(AuthoritiesConstants.ADMIN);
-        List<Long> activeAdminIds = userAccessRepository.findActiveUserIdsByAuthority(AuthoritiesConstants.ADMIN);
+        List<Long> activeAdminIds = userAccessRepository.findActiveAdminIds();
         if (activeAdminIds.size() == 1 && activeAdminIds.getFirst().equals(userId)) {
             throw new LastAdminException();
         }
+    }
+
+    /**
+     * Se fra i ruoli ce n'è uno amministratore (B9b).
+     *
+     * @param authorities i ruoli da assegnare
+     * @return vero con {@code ROLE_ADMIN} o con un altro ruolo in radice
+     */
+    private boolean containsAdministrator(Set<Authority> authorities) {
+        Set<String> administratorCodes = appRoleRepository.findAdministratorCodes();
+        return authorities.stream().map(Authority::getName).anyMatch(administratorCodes::contains);
+    }
+
+    /**
+     * Cerca i ruoli da assegnare a un utente (B9b). Il confronto è in memoria: un testo qualsiasi non arriva al database.
+     *
+     * @param names codici dei ruoli
+     * @return i ruoli, tutti esistenti
+     * @throws RoleException se uno non esiste: ignorarlo lascerebbe l'utente con meno ruoli di quelli scelti
+     */
+    private Set<Authority> findAuthorities(Set<String> names) {
+        Set<Authority> found = authorityRepository
+            .findAll()
+            .stream()
+            .filter(authority -> names.contains(authority.getName()))
+            .collect(Collectors.toSet());
+        if (found.size() < names.size()) {
+            throw new RoleException(RoleException.Reason.NOT_ASSIGNABLE, "Some of the roles do not exist");
+        }
+        return found;
+    }
+
+    /**
+     * I codici dei ruoli di un utente, per il log di audit.
+     *
+     * @param user l'utente, letto in questa transazione
+     * @return una copia
+     */
+    private static Set<String> authorityNames(User user) {
+        return user.getAuthorities().stream().map(Authority::getName).collect(Collectors.toSet());
     }
 
     /**

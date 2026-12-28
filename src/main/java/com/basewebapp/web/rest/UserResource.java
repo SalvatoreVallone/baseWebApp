@@ -103,6 +103,7 @@ public class UserResource {
      * @throws BadRequestAlertException {@code 400 (Bad Request)} if the new user already has an id.
      * @throws LoginAlreadyUsedException {@code 400 (Bad Request)} if the login is already in use.
      * @throws EmailAlreadyUsedException {@code 400 (Bad Request)} if the email is already in use.
+     * @throws com.basewebapp.service.RoleException {@code 422 (Unprocessable Content)} if one of the authorities does not exist.
      */
     @PostMapping("/users")
     @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")
@@ -136,6 +137,7 @@ public class UserResource {
      * @throws EmailAlreadyUsedException {@code 400 (Bad Request)} if the email is already in use.
      * @throws LoginAlreadyUsedException {@code 400 (Bad Request)} if the login is already in use.
      * @throws com.basewebapp.service.LastAdminException {@code 409 (Conflict)} if no active administrator would be left.
+     * @throws com.basewebapp.service.RoleException {@code 422 (Unprocessable Content)} if one of the authorities does not exist.
      */
     @PutMapping({ "/users", "/users/{login}" })
     @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")

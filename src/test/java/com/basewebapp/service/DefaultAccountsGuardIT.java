@@ -19,6 +19,7 @@ import com.basewebapp.repository.UserRepository;
 import com.basewebapp.security.AuthoritiesConstants;
 import com.basewebapp.security.access.UserAccessService;
 import com.basewebapp.service.dto.AdminUserDTO;
+import com.basewebapp.service.dto.RoleChangeDTO;
 import com.basewebapp.web.rest.vm.LoginVM;
 import java.util.HashSet;
 import java.util.List;
@@ -103,6 +104,9 @@ class DefaultAccountsGuardIT {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private RoleService roleService;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -241,6 +245,29 @@ class DefaultAccountsGuardIT {
         assertThat(isActive(USER_ID)).isFalse();
         assertThat(passwordEncoder.matches("admin", hash(ADMIN_ID))).isFalse();
         assertThat(userRepository.findOneByLogin(OTHER_ADMIN)).get().extracting(User::isActivated).isEqualTo(true);
+    }
+
+    /** B9b: chi ha un altro ruolo in radice è amministratore come chi ha {@code ROLE_ADMIN}. */
+    @Test
+    void administratorWithARootRoleShouldCountAndBeAbleToWaitForAPassword() throws Exception {
+        String code = roleService.create(new RoleChangeDTO("Owner", null, null, Set.of(), true, false, null)).code();
+        try {
+            User other = createOtherAdmin();
+            update("update jhi_user_authority set authority_name = ? where user_id = ?", code, other.getId());
+
+            start(null);
+            assertThat(isActive(ADMIN_ID)).isFalse();
+
+            update("update jhi_user set password_hash = 'RESET' where id = ?", other.getId());
+            assertThatIllegalStateException()
+                .isThrownBy(() -> start(null))
+                .withMessageStartingWith(WAITING);
+            start(OWN);
+            assertThat(login(OTHER_ADMIN, OWN)).isEqualTo(200);
+        } finally {
+            update("update jhi_user set activated = true where id = 1");
+            roleService.delete(code, true);
+        }
     }
 
     @Test

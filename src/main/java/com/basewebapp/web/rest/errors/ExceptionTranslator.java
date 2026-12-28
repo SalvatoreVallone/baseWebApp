@@ -3,6 +3,7 @@ package com.basewebapp.web.rest.errors;
 import static org.springframework.core.annotation.AnnotatedElementUtils.findMergedAnnotation;
 
 import com.basewebapp.service.LastAdminException;
+import com.basewebapp.service.RoleException;
 import com.basewebapp.service.UsernameAlreadyUsedException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -147,6 +148,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
             ex instanceof com.basewebapp.service.InvalidPasswordException
         ) return (ProblemDetailWithCause) new InvalidPasswordException().getBody();
         if (ex instanceof LastAdminException) return (ProblemDetailWithCause) new LastAdminRequiredException().getBody();
+        if (ex instanceof RoleException roleException) return (ProblemDetailWithCause) new RoleRejectedException(roleException).getBody();
 
         if (ex instanceof AuthenticationException) {
             // Ensure no information about existing users is revealed via failed authentication attempts

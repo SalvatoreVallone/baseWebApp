@@ -126,6 +126,9 @@ public class SecurityConfiguration {
                     // Vedi docs/sicurezza.md.
                     .requestMatchers("/api/account/**").authenticated()
                     .requestMatchers(HttpMethod.GET, "/api/users").hasAuthority(AuthoritiesConstants.ADMIN)
+                    // B9b: ruoli e permessi li gestisce solo un amministratore; qui, e non fra i default, perché
+                    // un customizer di un consumer non possa aprirli. Vedi docs/sicurezza.md §4.3.
+                    .requestMatchers("/api/v1/roles/**", "/api/v1/permissions/**").hasAuthority(AuthoritiesConstants.ADMIN)
                     // Hardening B7: documentazione OpenAPI e actuator prima delle regole dei consumer,
                     // che quindi non possono aprirli. Vedi docs/sicurezza.md.
                     .requestMatchers("/v3/api-docs/**").hasAuthority(AuthoritiesConstants.ADMIN)

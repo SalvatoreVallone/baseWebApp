@@ -68,7 +68,7 @@ class ExceptionTranslatorIT {
 
         try {
             mockMvc
-                .perform(delete("/api/authorities/" + assigned.getName()))
+                .perform(delete("/api/exception-translator-test/authorities/" + assigned.getName()))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.message").value(ErrorConstants.ERR_DATA_INTEGRITY))
