@@ -379,6 +379,21 @@ class UserResourceIT {
         });
     }
 
+    /** Senza ruoli nel corpo il nuovo utente non ne ha nessuno, nemmeno {@code ROLE_USER} (docs/sicurezza.md §5.2). */
+    @Test
+    @Transactional
+    void createUserWithoutAuthorities() throws Exception {
+        AdminUserDTO userDTO = new AdminUserDTO();
+        userDTO.setLogin(DEFAULT_LOGIN);
+        assertThat(userDTO.getAuthorities()).isNull();
+
+        restUserMockMvc
+            .perform(post("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+            .andExpect(status().isCreated());
+
+        assertThat(userRepository.findOneByLogin(DEFAULT_LOGIN).orElseThrow().getAuthorities()).isEmpty();
+    }
+
     /** B11: ciò che manca nel corpo resta com'è: lingua e ruoli, come già l'email. */
     @Test
     @Transactional
