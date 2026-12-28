@@ -136,6 +136,20 @@ public interface UserAccessRepository extends Repository<User, Long> {
     List<Long> findActiveUserIdsByAuthority(@Param("authority") String authority);
 
     /**
+     * Come {@link #findActiveUserIdsByAuthority}, solo con quel valore nella colonna della password. Serve a trovare
+     * un segnaposto scritto a mano (B10), non a confrontare una password: quella si verifica con il {@code PasswordEncoder}.
+     *
+     * @param authority nome del ruolo, per esempio {@code ROLE_ADMIN}
+     * @param passwordHash valore salvato, uguale carattere per carattere
+     * @return gli id in ordine crescente, vuoto se non ce ne sono
+     */
+    @Query(
+        "select u.id from User u join u.authorities a " +
+            "where a.name = :authority and u.activated = true and u.password = :passwordHash order by u.id"
+    )
+    List<Long> findActiveUserIdsByAuthorityAndPassword(@Param("authority") String authority, @Param("passwordHash") String passwordHash);
+
+    /**
      * Blocca la riga del ruolo fino a fine transazione: le modifiche che la chiedono si mettono in fila.
      *
      * @param authority nome del ruolo
