@@ -174,7 +174,7 @@ token che vale fino a 30 giorni. Oltre alla variabile:
 - cercare amministratori sconosciuti in *Amministrazione → Gestione utenti*.
 
 **Recupero della password di un amministratore** (in produzione non c'è un server di posta, §1.7). L'account deve
-essere attivo e avere `ROLE_ADMIN`.
+essere attivo e avere `ROLE_ADMIN` o un altro ruolo senza padre (`sicurezza.md` §4.3).
 
 1. Preparare la nuova password **prima** di toccare il database, senza ancora riavviare (server: `INITIAL_ADMIN_PASSWORD` in
    `.env`; cloud: segreto e permesso di §3.6).
@@ -192,8 +192,8 @@ essere attivo e avere `ROLE_ADMIN`.
    basta un avvio a freddo.
 4. Accedere, cambiare la password e togliere la variabile, come nei passi 3 e 4 del primo avvio.
 
-Se nei log all'avvio compare `There is no active administrator`, nessun account attivo ha `ROLE_ADMIN` e l'app parte
-lo stesso. Si usa la stessa procedura su un account che ha il ruolo, aggiungendo `activated = true` alla query:
+Se nei log all'avvio compare `There is no active administrator`, nessun account attivo ha un ruolo di
+amministratore e l'app parte lo stesso. Si usa la stessa procedura su un account che ha il ruolo, aggiungendo `activated = true` alla query:
 `set password_hash = 'RESET', activated = true`.
 
 **Se l'app non parte** il compose la riavvia di continuo (`restart: unless-stopped`) e `docker compose up -d` resta in
