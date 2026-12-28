@@ -46,16 +46,18 @@ generate, oppure con un test o uno script isolato. *Letto* = solo dal codice.
   lingua nulla o sconosciuta. Le lingue si ricavano dai file `i18n/messages_<lingua>.properties` nel classpath.
 - **R2** `DELETE /api/authorities/ROLE_USER` risponde 400 con chiave `error.builtinauthority`, anche se il ruolo è
   assegnato. `ROLE_ADMIN` resta 409 `error.lastAdmin`.
-- **R3** Il nome di una authority rispetta `^[A-Za-z0-9_.-]+$`, massimo 50 caratteri, nell'entità e nel form. Il
-  prefisso `ROLE_` non è obbligatorio.
+- **R3** Il nome di una authority rispetta `^[_.-]*[A-Za-z0-9][A-Za-z0-9_.-]*$` (almeno una lettera o cifra: `.` e `..`
+  si creerebbero ma non si potrebbero cancellare), massimo 50 caratteri, nell'entità e nel form. Il prefisso `ROLE_`
+  non è obbligatorio.
 - **R4** `authorities` con un elemento null → 400 di validazione. `PUT` senza `authorities` lascia i ruoli attuali,
   come l'email; il controllo dell'ultimo admin resta valido.
 - **R5** I form della password accettano fino a 72 **byte** UTF-8, come il backend; il messaggio lo spiega.
 - **R6** `toLowerCase(Locale.ENGLISH)` ovunque, come già in `User` e `DomainUserDetailsService`.
 - **R7** In prod ogni errore con stato 500 o superiore ha il `detail` generico `Unexpected runtime exception`; restano
-  i testi specifici già presenti e i `detail` scritti di proposito nel problema. Una causa
-  `ConcurrencyFailureException` dà 409.
-- **R8** Ordinare per una proprietà inesistente dà 400 con `detail` `Invalid sort property` in ogni profilo.
+  i testi specifici già presenti e i `detail` scritti di proposito in un `ProblemDetailWithCause`. Il messaggio vero è nel
+  log: `ERROR` con l'eccezione. Una causa `ConcurrencyFailureException` dà 409.
+- **R8** Ordinare per una proprietà inesistente dà 400 con `detail` `Invalid sort property` in ogni profilo e una riga `WARN`
+  senza la query. Un'eccezione che ha già scelto un altro stato lo mantiene.
 - **R9** Nuovo limite `application.security.account-rate-limit` su `POST` di `/api/register`,
   `/api/account/reset-password/init`, `/api/account/reset-password/finish`, `/api/account/change-password`. Conta
   **ogni** richiesta, anche riuscita, per indirizzo del client e con contatore separato dal login. Oltre la
@@ -64,12 +66,13 @@ generate, oppure con un test o uno script isolato. *Letto* = solo dal codice.
 - **R9a** Una sola email di reset per account ogni 2 minuti (D1 = C), con durata configurabile
   (`application.security.password-reset-interval`, `0` per disattivarla). Entro l'intervallo `requestPasswordReset` non cambia
   chiave né data e non invia nulla: il link già inviato resta valido. Si legge da `resetKey` e `resetDate`, senza cambi allo
-  schema, quindi vale con più istanze; dopo un reset completato (`resetKey` nulla) non c'è attesa. Riga bloccata durante il
-  controllo, così due richieste insieme mandano una sola email. La risposta resta 200 in ogni caso, per non rivelare se
+  schema, quindi vale con più istanze; dopo un reset completato (`resetKey` nulla) o con una `resetDate` nel futuro non
+  c'è attesa. Riga bloccata durante il controllo, così due richieste insieme mandano una sola email. La risposta resta 200 in ogni caso, per non rivelare se
   l'account esiste; il messaggio della pagina dice di aspettare due minuti prima di riprovare.
 - **R10** Un percorso non valido negli elenchi ferma l'avvio con un messaggio che nomina la proprietà.
-- **R11** Nessuna chiave, password o token nei log a nessun livello: `User.toString()` senza chiave di attivazione,
-  `MailService` senza contenuto, `LoggingAspect` con i valori sensibili sostituiti da `***`.
+- **R11** Nessuna chiave, password o token nei log scritti dal codice dell'app (`com.basewebapp`) a nessun livello, con i
+  limiti del riconoscimento per nome (`sicurezza.md` §5.2); i log di Spring a `DEBUG` e `TRACE` sono esclusi.
+  `User.toString()` senza chiave di attivazione, `MailService` senza contenuto, `LoggingAspect` con i valori sensibili sostituiti da `***`.
 - **R12** Via le cache `usersByLogin` e `usersByEmail`, con lo svuotamento relativo, e il metodo mai usato
   `findOneWithAuthoritiesByEmailIgnoreCase`. `/api/account` legge dal database. Restano la cache di stato e
   ruoli (B9a) e quella di secondo livello di Hibernate.
@@ -77,7 +80,8 @@ generate, oppure con un test o uno script isolato. *Letto* = solo dal codice.
 - **R14** Un token con algoritmo non ammesso incrementa `unsupported` e non scrive righe `ERROR`.
 - **R15** Il controllo append-only protegge ogni file sotto `config/liquibase/` (`master.xml` mantiene le sue regole) e
   ignora un cambio dei soli permessi.
-- **R16** Lo starter applica `connect-timeout` e `read-timeout`; un campo null fuori contratto resta in `raw()` come null.
+- **R16** Lo starter applica `connect-timeout` e `read-timeout`, e usa solo HTTP/1.1 (con `Upgrade: h2c` uvicorn perde il
+  corpo della richiesta); un campo null fuori contratto resta in `raw()` come null.
 - **R17** La guida fa formattare con Prettier anche l'HTML generato.
 
 ## Fuori ambito
@@ -98,7 +102,7 @@ generate, oppure con un test o uno script isolato. *Letto* = solo dal codice.
   in `POST /api/account` e `PUT /api/admin/users` senza `langKey` resta la lingua precedente.
 - **AC3** — Dato `ROLE_USER` non assegnato, quando un admin lo elimina, allora riceve 400 `error.builtinauthority` e il
   ruolo esiste ancora.
-- **AC4** — Quando un admin crea un'authority `""`, `A B` o `A/B`, allora riceve 400 e il form mostra il messaggio;
+- **AC4** — Quando un admin crea un'authority `""`, `A B`, `A/B`, `.` o `..`, allora riceve 400 e il form mostra il messaggio;
   `ROLE_EDITOR` e `invoices.read` si creano.
 - **AC5** — Quando `authorities` contiene null, allora POST e PUT rispondono 400; un PUT senza `authorities` risponde
   200 e i ruoli non cambiano. Disattivare così l'unico admin resta 409.
@@ -118,9 +122,9 @@ generate, oppure con un test o uno script isolato. *Letto* = solo dal codice.
   parte un'altra.
 - **AC12** — Dato `reset-password/init` anche in `login-rate-limit.paths`, quando lo si alterna a login errati, allora il
   login si blocca alla soglia.
-- **AC13** — Quando si supera la soglia nei form di richiesta reset, nuova password e cambio password, allora si legge il
-  messaggio sui troppi tentativi.
-- **AC14** — Dato `api/authenticate` senza `/`, allora l'app non parte e l'errore nomina la proprietà.
+- **AC13** — Quando si supera la soglia nei form di registrazione, richiesta reset, nuova password e cambio password, allora si legge
+  il messaggio sulle troppe richieste.
+- **AC14** — Dato `api/authenticate` senza `/`, o `/api/{a` con la graffa non chiusa, allora l'app non parte e l'errore nomina la proprietà.
 - **AC15** — Dati i log a `DEBUG` con `LoggingAspect` attivo, quando si eseguono registrazione, attivazione, login, reset e
   cambio password, allora nessuna riga contiene password, chiavi o token.
 - **AC16** — Quando un utente cambia nel database senza passare dall'app, allora `GET /api/account` lo mostra subito.
@@ -139,7 +143,7 @@ generate, oppure con un test o uno script isolato. *Letto* = solo dal codice.
 | API | 500 → 400, 409 o 200 nei casi di R2–R4, R7, R8; nuovo 429 su quattro percorsi. Nessun endpoint nuovo | `docs/convenzioni-api.md` §2, §3 |
 | Modello dati / JDL | nessuno: niente changelog, niente JDL | — |
 | Sicurezza | rate limit, log, dettagli degli errori, lettura di `/api/account` | `docs/sicurezza.md` §4.1, §4.2, §5.2 |
-| Frontend | validatore dei byte in tre form; messaggio 429 in due pagine; pattern nel form authority | — |
+| Frontend | validatore dei byte in tre form; messaggio 429 in tre pagine; errore di pagina tolto dove il server rifiuta una modifica (utenti e ruoli); pattern nel form authority | — |
 | Starter AI/ML | `0.1.1`; **serve una nuova release** per portare R16 ai consumer | README e CHANGELOG dello starter |
 | Configurazione | `application.security.account-rate-limit.*` e variabili `ACCOUNT_RATE_LIMIT_*` in prod | `docs/deploy.md` §1 |
 
@@ -158,10 +162,10 @@ Tutte in `src/main/webapp/i18n/<lingua>/`. Nessuna chiave backend.
 
 | Chiave | en | it | Dove |
 |--------|----|----|------|
-| `error.http.429` (nuova) | Too many requests. Please wait a few minutes and try again. | Troppe richieste. Si prega di attendere qualche minuto e riprovare. | `error.json`; richiesta reset (avviso), nuova password, cambio password |
+| `error.http.429` (nuova) | Too many requests. Please wait a few minutes and try again. | Troppe richieste. Si prega di attendere qualche minuto e riprovare. | `error.json`; registrazione, richiesta reset (avviso), nuova password, cambio password |
 | `reset.request.messages.success` (testo cambiato) | Check your email for details on how to reset your password. If it does not arrive, wait two minutes before trying again. | Si prega di controllare la tua email per i dettagli su come reimpostare la password. Se non arriva, attendere due minuti prima di riprovare. | `reset.json`; richiesta reset |
 | `error.builtinauthority` (nuova) | This authority is required by the application and cannot be deleted. | Questo ruolo è necessario all'applicazione e non può essere eliminato. | `error.json`; elenco delle authority |
-| `entity.validation.patternAuthority` (nuova) | This field can only contain letters, digits, dots, hyphens and underscores, without spaces. | Questo campo può contenere solo lettere non accentate, cifre, punti, trattini e trattini bassi, senza spazi. | `global.json`, accanto a `patternLogin`; form authority |
+| `entity.validation.patternAuthority` (nuova) | This field can only contain letters, digits, dots, hyphens and underscores, without spaces, and needs at least one letter or digit. | Questo campo può contenere solo lettere non accentate, cifre, punti, trattini e trattini bassi, senza spazi, con almeno una lettera o una cifra. | `global.json`, accanto a `patternLogin`; form authority |
 | `global.messages.validate.newpassword.maxlength` (testo cambiato) | Your password is too long: at most 72 characters, fewer with accented letters or symbols. | La password è troppo lunga: al massimo 72 caratteri, meno se contiene lettere accentate o simboli. | `global.json`; tre form |
 | `global.messages.validate.confirmpassword.maxlength` (testo cambiato) | Your confirmation password is too long: at most 72 characters, fewer with accented letters or symbols. | La password di conferma è troppo lunga: al massimo 72 caratteri, meno se contiene lettere accentate o simboli. | `global.json`; tre form |
 

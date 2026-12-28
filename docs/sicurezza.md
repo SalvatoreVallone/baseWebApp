@@ -545,6 +545,10 @@ ogni metodo di repository, servizi e controller. Ora:
   `content` (il testo di un'email), e di un testo restituito da un metodo con un nome così (`createToken`). Di una
   `ResponseEntity` scrive stato e corpo, non gli header: al login contengono il token.
 
+Vale per i log scritti dal codice dell'app (`com.basewebapp`). Con `org.springframework.web` o
+`org.springframework.security` a `DEBUG` o `TRACE` Spring scrive l'indirizzo di ogni richiesta, e quello di
+`/api/activate?key=` contiene la chiave di attivazione: in produzione quei livelli non si usano, nemmeno per poco.
+
 Il riconoscimento è **per nome**: un segreto in un argomento chiamato `value`, o dentro un oggetto il cui `toString()` lo
 stampa, finisce ancora nel log di `dev`. Nel `toString()` di entità e DTO i segreti non si mettono. Lo verifica
 `SecretsInLogsIT`, con l'aspetto acceso, su registrazione, attivazione, login, cambio e reset della password.
