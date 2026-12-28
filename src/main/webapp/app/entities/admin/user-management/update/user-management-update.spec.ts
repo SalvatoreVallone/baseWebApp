@@ -158,6 +158,20 @@ describe('UserManagement Management Update Component', () => {
       expect(checkedRoles()).toEqual(['ROLE_C_1', 'ROLE_OLD']);
     });
 
+    it('should link each box to its texts also for an old authority with spaces', () => {
+      mockRoles();
+      edit(['Old role']);
+      const box = boxes().find(({ dataset }) => dataset.role === 'Old role')!;
+      const page = fixture.nativeElement as HTMLElement;
+
+      // `aria-describedby` è un elenco di id separati da spazi.
+      expect(box.id).not.toMatch(/\s/);
+      expect(box.labels?.[0].textContent).toContain('Old role');
+      const described = box.getAttribute('aria-describedby')!.split(' ');
+      expect(described.map(id => page.querySelector(`[id="${id}"]`)?.textContent.trim())).toContain('roles.technicalRole');
+      expect(new Set(boxes().map(({ id }) => id)).size).toBe(boxes().length);
+    });
+
     it('should keep an authority created by hand when another role changes', () => {
       mockRoles();
       const update = vi.spyOn(userManagementService, 'update').mockReturnValue(new Subject());

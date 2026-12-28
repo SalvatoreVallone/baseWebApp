@@ -23,6 +23,18 @@ describe('toRoleProblem (B9b)', () => {
     expect(toRoleProblem(new HttpErrorResponse({ status, error: body }))).toEqual({ key, params: {} });
   });
 
+  it.each([
+    [['name'], 'roles.invalidCharacters.name'],
+    [['description'], 'roles.invalidCharacters.description'],
+    [['description', 'name', 'name'], 'roles.invalidCharacters.both'],
+    [['parentCode'], 'error.validation'],
+  ])('should say which text the API refused (%s)', (fields, key) => {
+    const fieldErrors = fields.map(field => ({ objectName: 'roleChange', field, message: 'must match' }));
+    const error = new HttpErrorResponse({ status: 400, error: { message: 'error.validation', path: '/api/v1/admin/roles', fieldErrors } });
+
+    expect(toRoleProblem(error)).toEqual({ key, params: {} });
+  });
+
   // Le chiavi arrivano dal backend (docs/convenzioni-api.md §2): il controllo i18n non le vede nel codice.
   it.each([
     ['it', italian],

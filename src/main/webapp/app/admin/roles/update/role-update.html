@@ -1,6 +1,6 @@
 <div class="d-flex justify-content-center">
   <div class="col-12 col-lg-8">
-    <h2 data-cy="RoleUpdateHeading">
+    <h2 tabindex="-1" data-cy="RoleUpdateHeading" #heading>
       @if (code()) {
         <span jhiTranslate="roles.editTitle">Edit role</span>
       } @else {
@@ -155,7 +155,13 @@
           <a class="btn btn-info" routerLink="/admin/roles" data-cy="roleCancelButton">
             <fa-icon icon="arrow-left" />&nbsp;<span jhiTranslate="entity.action.back">Back</span>
           </a>
-          <button type="submit" class="btn btn-primary" [disabled]="isSaving()" data-cy="roleSaveButton">
+          <button
+            type="submit"
+            class="btn btn-primary"
+            [class.disabled]="isSaving()"
+            [attr.aria-disabled]="isSaving()"
+            data-cy="roleSaveButton"
+          >
             <fa-icon icon="save" />&nbsp;<span jhiTranslate="entity.action.save">Save</span>
           </button>
         </div>
@@ -177,7 +183,7 @@
         <p class="mt-2 mb-2" jhiTranslate="roles.reloadHelp">
           Reload the data to see how it is now. The changes made on this page will be lost.
         </p>
-        <button type="button" class="btn btn-outline-danger btn-sm" (click)="load()" data-cy="roleReloadButton">
+        <button type="button" class="btn btn-outline-danger btn-sm" (click)="reload()" data-cy="roleReloadButton">
           <fa-icon icon="sync" />&nbsp;<span jhiTranslate="roles.reload">Reload the data</span>
         </button>
       }

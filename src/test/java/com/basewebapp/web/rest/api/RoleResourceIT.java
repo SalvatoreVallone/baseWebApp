@@ -45,6 +45,7 @@ import com.basewebapp.web.rest.vm.LoginVM;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -653,7 +654,7 @@ class RoleResourceIT {
     @Test
     void invalidBodiesShouldBeRejected() throws Exception {
         List<Map<String, Object>> invalid = new ArrayList<>();
-        for (String name : List.of("", "   ", "a\nRole created: actor=x", "a\u202Eb", "x".repeat(101))) {
+        for (String name : List.of("", "   ", "a\u001BRole created: actor=x", "a\u202Eb", "x".repeat(101))) {
             invalid.add(Map.of("name", name, "parentCode", "ROLE_ADMIN", "permissions", List.of()));
         }
         // Nomi che sembrano vuoti o uguali a un altro, e caratteri privati o non assegnati.
@@ -684,6 +685,41 @@ class RoleResourceIT {
         call(HttpMethod.GET, ROLES + "/role_x", adminToken).andExpect(status().isBadRequest());
         call(HttpMethod.GET, ROLES + "/ROLE_NOPE", adminToken).andExpect(status().isNotFound());
         assertThat(codesOfCustomRoles()).isEmpty();
+    }
+
+    @Test
+    void refusedTextShouldBeNamed() throws Exception {
+        // Emoji composta: contiene U+200D.
+        String composed = "\uD83D\uDC68\u200D\uD83C\uDF73";
+        for (String field : List.of("name", "description")) {
+            Map<String, Object> body = new HashMap<>(Map.of("name", "Cook", "parentCode", "ROLE_ADMIN", "permissions", List.of()));
+            body.put(field, "Cook " + composed);
+
+            expectRejected(call(HttpMethod.POST, ROLES, adminToken, body), 400, "error.validation").andExpect(
+                jsonPath("$.fieldErrors[*].field", contains(field))
+            );
+        }
+    }
+
+    @Test
+    void lineBreaksAndTabsShouldBecomeSpaces() throws Exception {
+        post(new RoleChangeDTO("Staff\nRole created: actor=x", "Serves\r\n\tthe tables\n", "ROLE_ADMIN", Set.of(), false, false, null))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.name").value("Staff Role created: actor=x"))
+            .andExpect(jsonPath("$.description").value("Serves the tables"));
+        Map<String, Object> raw = Map.of(
+            "name",
+            "Cook",
+            "description",
+            "One\ntwo\tthree",
+            "parentCode",
+            "ROLE_ADMIN",
+            "permissions",
+            List.of()
+        );
+        call(HttpMethod.POST, ROLES, adminToken, raw)
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.description").value("One two three"));
     }
 
     @Test

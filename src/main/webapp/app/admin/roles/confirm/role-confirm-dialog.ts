@@ -3,7 +3,7 @@ import { Component, inject } from '@angular/core';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { NgbActiveModal, NgbModal } from '@ng-bootstrap/ng-bootstrap/modal';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Observable } from 'rxjs';
+import { Observable, take } from 'rxjs';
 
 import { TranslateDirective } from 'app/shared/language';
 
@@ -33,9 +33,9 @@ export class RoleConfirmDialog {
   }
 }
 
-/** Apre la conferma; emette solo se chi usa la pagina va avanti. */
+/** Apre la conferma; emette solo se chi usa la pagina va avanti, e una volta sola anche con un doppio clic durante la chiusura. */
 export function confirmRoleChange(modalService: NgbModal, confirmation: RoleConfirmation): Observable<unknown> {
   const modalRef = modalService.open(RoleConfirmDialog, { backdrop: 'static', ariaLabelledBy: 'role-confirm-heading' });
   modalRef.componentInstance.confirmation = confirmation;
-  return modalRef.closed;
+  return modalRef.closed.pipe(take(1));
 }

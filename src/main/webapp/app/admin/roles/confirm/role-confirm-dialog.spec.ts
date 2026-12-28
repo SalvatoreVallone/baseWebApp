@@ -9,7 +9,7 @@ import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 
 import texts from '../../../../i18n/en/roles.json';
 
-import { RoleConfirmation, confirmRoleChange } from './role-confirm-dialog';
+import { RoleConfirmDialog, RoleConfirmation, confirmRoleChange } from './role-confirm-dialog';
 
 describe('RoleConfirmDialog (B9b)', () => {
   let modalService: NgbModal;
@@ -43,6 +43,25 @@ describe('RoleConfirmDialog (B9b)', () => {
     expect(dialog.textContent).toContain('This role can do everything');
     expect(confirmed).not.toHaveBeenCalled();
     click(dialog, 'roleConfirmButton');
+
+    expect(confirmed).toHaveBeenCalledOnce();
+  });
+
+  it('should emit once when the button is clicked twice while the dialog is closing', async () => {
+    // Senza animazione la finestra sparisce al primo clic: il secondo non arriverebbe.
+    TestBed.inject(NgbConfig).animation = true;
+    let componentInstance!: RoleConfirmDialog;
+    const { open: realOpen } = modalService;
+    vi.spyOn(modalService, 'open').mockImplementation((...args) => {
+      const modalRef = realOpen.apply(modalService, args);
+      componentInstance = modalRef.componentInstance as RoleConfirmDialog;
+      return modalRef;
+    });
+    open({ kind: 'administrator' });
+
+    componentInstance.confirm();
+    componentInstance.confirm();
+    await vi.waitFor(() => expect(document.querySelector('ngb-modal-window')).toBeNull());
 
     expect(confirmed).toHaveBeenCalledOnce();
   });

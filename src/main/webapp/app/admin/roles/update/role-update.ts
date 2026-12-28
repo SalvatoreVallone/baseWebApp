@@ -85,7 +85,8 @@ export default class RoleUpdate implements OnInit {
   /** Permessi spariti dal codice in questo ruolo e in quelli sotto: salvando, il server li toglie da tutti. */
   readonly unknown = computed(() => {
     const role = this.role();
-    if (!role) {
+    // Un ruolo amministratore ha tutti i permessi, anche quelli che torneranno, e il server non tocca quelli sotto.
+    if (!role || this.parentCode() === null) {
       return [];
     }
     const above = new Set(possibleParents(this.roles(), role.code).map(level => level.role.code));
@@ -93,6 +94,7 @@ export default class RoleUpdate implements OnInit {
     return [...new Set(affected.flatMap(level => level.role.unknownPermissions))].sort((first, second) => first.localeCompare(second));
   });
 
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly nameField = viewChild<ElementRef<HTMLInputElement>>('nameField');
 
   private readonly roleService = inject(RoleService);
@@ -113,6 +115,12 @@ export default class RoleUpdate implements OnInit {
       next: ([roles, catalog]) => this.fill(roles, catalog),
       error: (error: HttpErrorResponse) => this.problem.set(toRoleProblem(error)),
     });
+  }
+
+  /** Rilegge i dati su richiesta. Il pulsante usato sparisce con l'errore: il focus passa al titolo, che resta. */
+  reload(): void {
+    this.heading().nativeElement.focus();
+    this.load();
   }
 
   toggle(code: string, isSelected: boolean): void {
@@ -150,6 +158,10 @@ export default class RoleUpdate implements OnInit {
   }
 
   save(): void {
+    // Il pulsante non è `disabled` durante il salvataggio, per non perdere il focus: il secondo clic si ferma qui.
+    if (this.isSaving()) {
+      return;
+    }
     this.problem.set(null);
     if (this.editForm.invalid) {
       this.editForm.markAllAsTouched();

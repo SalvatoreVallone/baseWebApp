@@ -41,6 +41,11 @@
     "unknownPermissionsList": "These permissions no longer exist in the app and do nothing now: {{ permissions }}.",
     "unknownPermissionsHelp": "If you save, they are removed from this role and from the ones below it. If the app has them again one day, you will have to choose them again.",
     "nameInvalid": "Use at least one letter or number.",
+    "invalidCharacters": {
+      "name": "The name contains characters that are not allowed, such as some emoji or invisible characters. Remove them; if you can't see them, type the text again.",
+      "description": "The description contains characters that are not allowed, such as some emoji or invisible characters. Remove them; if you can't see them, type the text again.",
+      "both": "The name and the description contain characters that are not allowed, such as some emoji or invisible characters. Remove them; if you can't see them, type the texts again."
+    },
     "inUse": "{{ count }} users have this role: changes apply to all of them right away.",
     "inUseByOne": "One user has this role: changes apply to them right away.",
     "reload": "Reload the data",

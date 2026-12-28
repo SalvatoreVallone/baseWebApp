@@ -10,7 +10,9 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
 import { AccountService } from 'app/core/auth';
+import { AlertService } from 'app/core/util';
 import { RoleConfirmation } from '../confirm/role-confirm-dialog';
+import { IRole } from '../role.model';
 import { aPermission, aRole, sampleCatalog, sampleRoles } from '../role.test-samples';
 import { RoleService } from '../role.service';
 
@@ -112,6 +114,52 @@ describe('Role editor (B9b)', () => {
     expect(open).not.toHaveBeenCalled();
     expect(refreshAccess).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/admin/roles']);
+  });
+
+  it('should save once when asked twice, keeping the button focusable meanwhile', () => {
+    const response = new Subject<IRole>();
+    service.create.mockReturnValue(response);
+    render();
+    comp.editForm.controls.name.setValue('Clerk');
+    const button = shown('roleSaveButton') as HTMLButtonElement;
+    button.click();
+    button.click();
+    fixture.detectChanges();
+
+    expect(service.create).toHaveBeenCalledOnce();
+    // Un pulsante `disabled` perde il focus, e la conferma che si apre dopo non saprebbe a chi ridarlo.
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+
+    response.error(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+    expect(button.getAttribute('aria-disabled')).toBe('false');
+    button.click();
+    expect(service.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('should show the name of the saved role as text in the alert, which is HTML', () => {
+    service.create.mockReturnValue(of(aRole({ code: 'ROLE_C_9', name: '<b>Boss</b>' })));
+    const addAlert = vi.spyOn(TestBed.inject(AlertService), 'addAlert');
+    render();
+    comp.editForm.controls.name.setValue('<b>Boss</b>');
+    comp.save();
+
+    expect(addAlert).toHaveBeenCalledWith(expect.objectContaining({ translationParams: { name: '&lt;b&gt;Boss&lt;/b&gt;' } }));
+  });
+
+  it('should say which text has characters that are not allowed', () => {
+    service.create.mockReturnValue(
+      throwError(
+        () => new HttpErrorResponse({ status: 400, error: { message: 'error.validation', fieldErrors: [{ field: 'description' }] } }),
+      ),
+    );
+    render();
+    comp.editForm.patchValue({ name: 'Clerk', description: 'a\u200db' });
+    comp.save();
+    fixture.detectChanges();
+
+    expect(shown('roleProblem')!.textContent).toContain('roles.invalidCharacters.description');
   });
 
   it('should not save without a name', () => {
@@ -229,6 +277,7 @@ describe('Role editor (B9b)', () => {
 
       expect(comp.editForm.controls.name.value).toBe('Manager');
       expect(shown('roleProblem')).toBeNull();
+      expect(document.activeElement).toBe(shown('RoleUpdateHeading'));
     });
 
     it('should show a refusal that a reload would not solve without the button', () => {
@@ -266,6 +315,24 @@ describe('Role editor (B9b)', () => {
 
       expect(comp.unknown()).toEqual(['old.below']);
       expect(shown('roleUnknownPermissions')).not.toBeNull();
+    });
+
+    it('should not warn about permissions that no longer exist for an administrator role, which leaves the ones below alone', () => {
+      service.query.mockReturnValue(
+        of([
+          sampleRoles[0],
+          aRole({ code: 'ROLE_C_8', administrator: true }),
+          aRole({ code: 'ROLE_C_9', parentCode: 'ROLE_C_8', unknownPermissions: ['old.below'] }),
+        ]),
+      );
+      render({ code: 'ROLE_C_8' });
+
+      expect(comp.unknown()).toEqual([]);
+      expect(shown('roleUnknownPermissions')).toBeNull();
+
+      // Con un padre non è più amministratore: salvando, li perde anche il ruolo sotto.
+      chooseParent('ROLE_ADMIN');
+      expect(comp.unknown()).toEqual(['old.below']);
     });
 
     it('should ask for a letter or a number in the name', () => {

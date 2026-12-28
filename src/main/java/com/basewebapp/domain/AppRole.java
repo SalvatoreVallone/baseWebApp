@@ -79,13 +79,13 @@ public class AppRole {
 
     /**
      * Porta un nome o una descrizione alla forma in cui si salva: lo stesso testo scritto in due modi (accenti composti,
-     * spazi doppi o unificatori) diventa uguale.
+     * spazi doppi o unificatori) diventa uguale. A capo e tabulazioni diventano spazi: il testo resta su una riga.
      *
      * @param text il testo ricevuto, anche {@code null}
      * @return il testo senza spazi ai lati, {@code null} se non c'era
      */
     public static String normalizeText(String text) {
-        return text == null ? null : Normalizer.normalize(text, Normalizer.Form.NFC).replaceAll("\\p{Zs}+", " ").strip();
+        return text == null ? null : Normalizer.normalize(text, Normalizer.Form.NFC).replaceAll("[\\p{Z}\\t\\n\\r]+", " ").strip();
     }
 
     /**
