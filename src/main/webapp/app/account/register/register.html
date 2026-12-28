@@ -15,6 +15,12 @@
         </div>
       }
 
+      @if (rateLimited()) {
+        <div class="alert alert-warning" data-cy="rateLimited" jhiTranslate="error.http.429">
+          Too many requests. Please wait a few minutes and try again.
+        </div>
+      }
+
       @if (errorUserExists()) {
         <div class="alert alert-danger" jhiTranslate="register.messages.error.userexists">
           <strong>Login name already registered!</strong> Please choose another one.

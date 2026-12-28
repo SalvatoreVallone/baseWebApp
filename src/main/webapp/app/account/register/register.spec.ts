@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed, inject } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 
@@ -110,7 +111,25 @@ describe('Register', () => {
     expect(comp.errorUserExists()).toBe(false);
     expect(comp.errorEmailExists()).toBe(false);
     expect(comp.error()).toBe(true);
+    expect(comp.rateLimited()).toBe(false);
   }));
+
+  it('should notify of the rate limit instead of the generic error, until the next attempt', () => {
+    const save = vi.spyOn(TestBed.inject(RegisterService), 'save');
+    save.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 429 })));
+
+    comp.register();
+    fixture.detectChanges();
+
+    expect(comp.rateLimited()).toBe(true);
+    expect(comp.error()).toBe(false);
+    expect(fixture.nativeElement.querySelector('[data-cy="rateLimited"]')).not.toBeNull();
+
+    save.mockReturnValueOnce(of({}));
+    comp.register();
+
+    expect(comp.rateLimited()).toBe(false);
+  });
 
   it.each(['password', 'confirmPassword'] as const)('should limit %s to 72 bytes', field => {
     const control = comp.registerForm.controls[field];
