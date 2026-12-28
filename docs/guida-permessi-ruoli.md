@@ -241,6 +241,7 @@ aprendo la pagina _Ruoli_.
 
 Ogni endpoint aperto o ristretto a un permesso si dichiara. La matrice prova un utente che ha solo quel permesso, che deve entrare, e
 uno che ha tutti gli altri, che deve ricevere `403`. Vince la prima voce che corrisponde.
+Servono gli import di `org.springframework.http.HttpMethod` e, se manca, di `java.util.List`.
 
 <!-- frammento: src/test/java/com/basewebapp/security/ApiAuthorizationMatrixIT.java -->
 

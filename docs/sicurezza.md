@@ -355,8 +355,9 @@ della matrice con `AccessRule.withPermission` ([`convenzioni-api.md`](convenzion
 - `ROLE_USER` non ha un padre ma sta **fuori dall'albero**: non è amministratore, non ha permessi e non può avere figli. La
   regola è in `AppRole.isAdministrator()` e in `AppRoleRepository.IS_ADMINISTRATOR`: una query nuova usa quella, mai solo
   `parentCode is null`;
-- il nome ha almeno una lettera o una cifra e nessun carattere invisibile; spazi doppi o unificatori e accenti separati si
-  uniformano prima del confronto (`AppRole.normalizeText`), così due ruoli diversi non sembrano uguali;
+- il nome ha almeno una lettera o una cifra e nessun carattere invisibile, nemmeno quelli delle emoji composte; a capo,
+  tabulazioni, spazi doppi o unificatori e accenti separati si uniformano prima del confronto (`AppRole.normalizeText`), così due
+  ruoli diversi non sembrano uguali;
 - `ROLE_ADMIN` e `ROLE_USER` non si modificano; i codici degli altri (`ROLE_C_<n>`) sono generati e mai riusati.
 
 **Concorrenza.** Ogni modifica dell'albero e ogni assegnazione di ruoli prende lo stesso lock dell'ultimo admin (§4.2), e
@@ -387,9 +388,10 @@ ruoli iniziali: [`guida-permessi-ruoli.md`](guida-permessi-ruoli.md).
 
 **Rigenerazione di JHipster.** Le entità `AppRole` e `AppInitialRole` sono scritte a mano, fuori dal JDL. In più rispetto a
 §4.2 è modificato `ApplicationProperties` (`asyncStart`); `AuthorityResource` rigenerato riaprirebbe le scritture:
-`AuthorityResourceIT.writesShouldBeClosed` fallisce. Nel frontend `jhipster jdl` ricrea la cartella
-`entities/admin/authority/` e la sua rotta in `entity.routes.ts`, che la pagina *Ruoli* sostituisce: si cancellano di nuovo
-(`app.routes.spec.ts` fallisce finché la rotta c'è). Sono modificati anche `navbar`, `account.service.ts`, `account.model.ts`,
+`AuthorityResourceIT.writesShouldBeClosed` fallisce. Nel frontend una rigenerazione **completa** dell'app
+(per esempio per aggiornare JHipster) ricrea la cartella `entities/admin/authority/` e la sua rotta in `entity.routes.ts`, che la
+pagina *Ruoli* sostituisce: si cancellano di nuovo (`app.routes.spec.ts` fallisce finché la rotta c'è). Il `jhipster jdl` delle
+entità (`guida-entita-jdl.md` §3) non le ricrea. Sono modificati anche `navbar`, `account.service.ts`, `account.model.ts`,
 `user-route-access.service.ts`, `app.config.ts`, `alert-error.ts` e le pagine di `user-management`.
 
 ## 5. Scansione delle dipendenze e dell'immagine
