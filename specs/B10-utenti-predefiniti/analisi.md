@@ -1,6 +1,6 @@
 # B10 — Utenti predefiniti in produzione
 
-**Stato:** bozza · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-28
+**Stato:** approvata · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-28
 
 ## Contesto e obiettivo
 
@@ -145,17 +145,19 @@ Nessuna chiave: gli unici testi nuovi sono messaggi di avvio, in inglese come tu
 
 ## Domande aperte
 
-- [ ] **D1 — Come si sceglie la prima password dell'amministratore?**
+Decise dall'utente il 2026-12-28: opzione **A** per D1, D2 e D3.
+
+- [x] **D1 — Come si sceglie la prima password dell'amministratore?**
   - **A (raccomandata)** — La scrivi tu nella configurazione del server prima del primo avvio. Se manca, l'app non parte e
     spiega cosa fare. È un passo in più, uguale a quello già richiesto per la password del database.
   - **B** — La inventa l'app e la scrive una volta nei log. Nessun passo prima dell'avvio, ma chi può leggere i log entra come
     amministratore e, se la riga si perde, serve la procedura di recupero.
-- [ ] **D2 — Un'app già installata ha ancora `admin`/`admin`: cosa succede quando la aggiorni?**
+- [x] **D2 — Un'app già installata ha ancora `admin`/`admin`: cosa succede quando la aggiorni?**
   - **A (raccomandata)** — La nuova versione non parte finché non imposti la password. Te ne accorgi subito, ma il sito resta
     fermo finché non la imposti o non torni alla versione precedente.
   - **B** — Il sito parte e l'account `admin` viene bloccato, con un avviso nei log. Nessuna interruzione, ma puoi scoprire solo
     più tardi di non poter più entrare come amministratore.
-- [ ] **D3 — Cosa fare dell'account di prova `user`, se ha ancora la password `user`?**
+- [x] **D3 — Cosa fare dell'account di prova `user`, se ha ancora la password `user`?**
   - **A (raccomandata)** — Disattivarlo. Resta nell'elenco utenti e puoi eliminarlo da lì.
   - **B** — Eliminarlo. L'elenco è pulito, ma se ha dati collegati (per esempio un profilo cliente) l'eliminazione può fallire e
     impedire l'avvio.
