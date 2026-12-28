@@ -2,9 +2,12 @@ package com.basewebapp.security.access;
 
 import com.basewebapp.repository.UserAccessRepository;
 import com.basewebapp.repository.UserAccessRepository.UserAccessRow;
+import com.basewebapp.security.AuthoritiesConstants;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
@@ -13,8 +16,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Stato e ruoli degli utenti per autorizzare le richieste (B9): dal database, con una cache di 60
- * secondi svuotata a ogni modifica dell'utente. Vedi docs/sicurezza.md §4.2.
+ * Stato, ruoli e permessi degli utenti per autorizzare le richieste (B9): dal database, con una cache di 60
+ * secondi svuotata a ogni modifica dell'utente o dei ruoli. Vedi docs/sicurezza.md §4.2.
  *
  * <p>La chiave è l'id e non il login: un login può cambiare o essere riusato, l'id no.</p>
  */
@@ -27,14 +30,17 @@ public class UserAccessService {
 
     private final CacheManager cacheManager;
 
+    private final PermissionCatalog permissionCatalog;
+
     private final Object lock = new Object();
 
     /** Numero di svuotamenti, protetto da {@link #lock}: dice se una lettura è iniziata prima di uno di essi. */
     private long evictions;
 
-    public UserAccessService(UserAccessRepository userAccessRepository, CacheManager cacheManager) {
+    public UserAccessService(UserAccessRepository userAccessRepository, CacheManager cacheManager, PermissionCatalog permissionCatalog) {
         this.userAccessRepository = userAccessRepository;
         this.cacheManager = cacheManager;
+        this.permissionCatalog = permissionCatalog;
     }
 
     /**
@@ -59,29 +65,81 @@ public class UserAccessService {
      * @param userId id dell'utente modificato o cancellato
      */
     public void evictAfterTransaction(Long userId) {
+        afterTransaction(() -> cache().evict(userId));
+    }
+
+    /**
+     * Come {@link #evictAfterTransaction}, per tutti gli utenti: serve quando cambia un ruolo, che può averne molti (B9b).
+     */
+    public void evictAllAfterTransaction() {
+        afterTransaction(() -> cache().clear());
+    }
+
+    /**
+     * Legge l'utente dal database, senza guardare né riempire la cache.
+     *
+     * @param userId id dell'utente
+     * @return l'utente, anche se disattivato; vuoto se non esiste
+     */
+    public Optional<UserAccess> read(Long userId) {
+        List<UserAccessRow> rows = userAccessRepository.findAccessRows(userId);
+        return rows.isEmpty() ? Optional.empty() : Optional.of(toUserAccess(userId, rows));
+    }
+
+    /**
+     * Applica ai dati salvati le regole dei permessi (B9b): un ruolo in radice vale come {@code ROLE_ADMIN} e ha tutti i
+     * permessi; quelli che non esistono nel codice si ignorano.
+     *
+     * @param userId id dell'utente
+     * @param rows le righe dell'utente, almeno una
+     * @return ruoli e permessi effettivi
+     */
+    private UserAccess toUserAccess(Long userId, List<UserAccessRow> rows) {
+        // Prima di B9b un admin poteva creare un'authority col nome di un permesso: non deve darlo fuori dall'albero.
+        Set<String> roles = rows
+            .stream()
+            .map(UserAccessRow::getAuthority)
+            .filter(authority -> authority != null && !permissionCatalog.codes().contains(authority))
+            .collect(Collectors.toCollection(HashSet::new));
+        boolean administrator = rows.stream().anyMatch(UserAccessRow::getAdministrator);
+        if (administrator) {
+            roles.add(AuthoritiesConstants.ADMIN);
+        }
+        Set<String> permissions = administrator
+            ? permissionCatalog.codes()
+            : permissionCatalog.known(rows.stream().map(UserAccessRow::getPermission).filter(Objects::nonNull).collect(Collectors.toSet()));
+        return new UserAccess(userId, rows.getFirst().getLogin(), rows.getFirst().getActivated(), roles, permissions);
+    }
+
+    /**
+     * Svuota la cache alla fine della transazione in corso, o subito se non ce n'è una.
+     *
+     * @param eviction lo svuotamento da fare
+     */
+    private void afterTransaction(Runnable eviction) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            evict(userId);
+            evict(eviction);
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(
             new TransactionSynchronization() {
                 @Override
                 public void afterCompletion(int status) {
-                    evict(userId);
+                    evict(eviction);
                 }
             }
         );
     }
 
     /**
-     * Svuota subito la voce e segna lo svuotamento, così una lettura già iniziata non la rimette in cache.
+     * Svuota subito e segna lo svuotamento, così una lettura già iniziata non rimette in cache il valore vecchio.
      *
-     * @param userId id dell'utente
+     * @param eviction lo svuotamento da fare
      */
-    private void evict(Long userId) {
+    private void evict(Runnable eviction) {
         synchronized (lock) {
             evictions++;
-            cache().evict(userId);
+            eviction.run();
         }
     }
 
@@ -97,23 +155,14 @@ public class UserAccessService {
         synchronized (lock) {
             evictionsBeforeRead = evictions;
         }
-        List<UserAccessRow> rows = userAccessRepository.findAccessRows(userId);
-        if (rows.isEmpty()) {
-            return Optional.empty();
-        }
-        UserAccess access = new UserAccess(
-            userId,
-            rows.getFirst().getLogin(),
-            rows.getFirst().getActivated(),
-            rows.stream().map(UserAccessRow::getAuthority).filter(Objects::nonNull).collect(Collectors.toSet())
-        );
+        Optional<UserAccess> access = read(userId);
         synchronized (lock) {
             // Uno svuotamento durante la lettura: il valore può essere precedente alla modifica, non si conserva.
             if (evictions == evictionsBeforeRead) {
-                cache().put(userId, access);
+                access.ifPresent(user -> cache().put(userId, user));
             }
         }
-        return Optional.of(access);
+        return access;
     }
 
     /**

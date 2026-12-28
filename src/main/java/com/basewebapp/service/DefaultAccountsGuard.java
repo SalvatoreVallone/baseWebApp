@@ -73,7 +73,7 @@ public class DefaultAccountsGuard implements SmartInitializingSingleton {
         userAccessRepository.lockAuthority(AuthoritiesConstants.ADMIN);
         List<User> defaultAccounts = lockDefaultAccounts();
         List<User> waitingAdmins = lockAdminsWaitingForPassword();
-        List<Long> activeAdminIds = userAccessRepository.findActiveUserIdsByAuthority(AuthoritiesConstants.ADMIN);
+        List<Long> activeAdminIds = userAccessRepository.findActiveAdminIds();
         Optional<User> defaultAdmin = defaultAccounts
             .stream()
             .filter(user -> activeAdminIds.contains(user.getId()))
@@ -126,7 +126,7 @@ public class DefaultAccountsGuard implements SmartInitializingSingleton {
      */
     private List<User> lockAdminsWaitingForPassword() {
         return userAccessRepository
-            .findActiveUserIdsByAuthorityAndPassword(AuthoritiesConstants.ADMIN, RESET_MARKER)
+            .findActiveAdminIdsByPassword(RESET_MARKER)
             .stream()
             .map(userAccessRepository::lockUser)
             .flatMap(Optional::stream)

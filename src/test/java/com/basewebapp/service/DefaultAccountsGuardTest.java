@@ -7,7 +7,6 @@ import static org.mockito.Mockito.when;
 import com.basewebapp.config.ApplicationProperties;
 import com.basewebapp.domain.User;
 import com.basewebapp.repository.UserAccessRepository;
-import com.basewebapp.security.AuthoritiesConstants;
 import com.basewebapp.security.access.UserAccessService;
 import java.io.IOException;
 import java.util.List;
@@ -78,7 +77,7 @@ class DefaultAccountsGuardTest {
         admin.setPassword(passwordEncoder.encode("admin"));
         admin.setActivated(true);
         when(userAccessRepository.lockUser(1L)).thenReturn(Optional.of(admin));
-        when(userAccessRepository.findActiveUserIdsByAuthority(AuthoritiesConstants.ADMIN)).thenReturn(List.of(1L));
+        when(userAccessRepository.findActiveAdminIds()).thenReturn(List.of(1L));
     }
 
     /** La proprietà di {@code application-prod.yml}, con la variabile d'ambiente indicata o senza. */

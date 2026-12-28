@@ -86,7 +86,7 @@ class UserAccessTokenIT {
     @Test
     void tokenOfAReusedLoginShouldBeUnauthorized() throws Exception {
         // L'utente con l'id del token ha ormai un altro login.
-        doReturn(Optional.of(new UserAccess(2L, "renamed", true, Set.of(AuthoritiesConstants.USER))))
+        doReturn(Optional.of(new UserAccess(2L, "renamed", true, Set.of(AuthoritiesConstants.USER), Set.of())))
             .when(userAccessService)
             .findActiveUser(2L);
 

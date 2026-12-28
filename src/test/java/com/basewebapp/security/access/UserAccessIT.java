@@ -128,7 +128,7 @@ class UserAccessIT {
     @BeforeEach
     void init() {
         transaction = new TransactionTemplate(transactionManager);
-        initialAdmins = userAccessRepository.findActiveUserIdsByAuthority(AuthoritiesConstants.ADMIN);
+        initialAdmins = userAccessRepository.findActiveAdminIds();
     }
 
     @AfterEach
@@ -549,8 +549,12 @@ class UserAccessIT {
 
         expectLastAdminProblem(mvc.perform(delete("/api/admin/users/{login}", ALICE).header(AUTHORIZATION, BEARER + token)));
 
-        expectLastAdminProblem(
-            mvc.perform(delete("/api/authorities/{id}", AuthoritiesConstants.ADMIN).header(AUTHORIZATION, BEARER + token))
+        // B9b: le scritture sulle authority sono chiuse, ROLE_ADMIN non si elimina nemmeno da /api/v1/roles.
+        mvc.perform(delete("/api/authorities/{id}", AuthoritiesConstants.ADMIN).header(AUTHORIZATION, BEARER + token)).andExpect(
+            status().isMethodNotAllowed()
+        );
+        mvc.perform(delete("/api/v1/roles/{code}", AuthoritiesConstants.ADMIN).header(AUTHORIZATION, BEARER + token)).andExpect(
+            status().isConflict()
         );
 
         assertThat(activeAdmins()).containsExactly(alice.getId());
@@ -673,7 +677,7 @@ class UserAccessIT {
     }
 
     private List<Long> activeAdmins() {
-        return userAccessRepository.findActiveUserIdsByAuthority(AuthoritiesConstants.ADMIN);
+        return userAccessRepository.findActiveAdminIds();
     }
 
     private static LoginVM credentials(String login) {
