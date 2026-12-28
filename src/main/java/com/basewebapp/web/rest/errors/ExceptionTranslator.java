@@ -70,7 +70,8 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * Translates every exception without a more specific handler. The exception is logged only at debug level.
+     * Translates every exception without a more specific handler. The errors of the client are logged only at debug level, those
+     * of the server by {@link #handleExceptionInternal}.
      *
      * @param ex the exception thrown while handling the request.
      * @param request the current request.
@@ -78,8 +79,10 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
      */
     @ExceptionHandler
     public ResponseEntity<Object> handleAnyException(Throwable ex, NativeWebRequest request) {
-        LOG.debug("Converting Exception to Problem Details:", ex);
         ProblemDetailWithCause pdCause = wrapAndCustomizeProblem(ex, request);
+        if (pdCause.getStatus() < HttpStatus.INTERNAL_SERVER_ERROR.value()) {
+            LOG.debug("Converting Exception to Problem Details:", ex);
+        }
         return handleExceptionInternal((Exception) ex, pdCause, buildHeaders(ex), HttpStatusCode.valueOf(pdCause.getStatus()), request);
     }
 
@@ -93,8 +96,25 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         HttpStatusCode statusCode,
         WebRequest request
     ) {
+        logException(ex, statusCode);
         body = body == null ? wrapAndCustomizeProblem(ex, (NativeWebRequest) request) : body;
         return super.handleExceptionInternal(ex, body, headers, statusCode, request);
+    }
+
+    /**
+     * Logs what the response does not say (B11): the exception of every server error, and one line without the text of the query
+     * for a sort property that does not exist. The other client errors are left out: their messages can contain the values
+     * received, passwords included. The address is not logged, its query can contain a key.
+     *
+     * @param ex the exception being translated.
+     * @param statusCode the status of the response.
+     */
+    private void logException(Exception ex, HttpStatusCode statusCode) {
+        if (statusCode.is5xxServerError()) {
+            LOG.error("Request failed with status {}", statusCode.value(), ex);
+        } else if (isInvalidSort(ex, statusCode.value())) {
+            LOG.warn("Request rejected: invalid sort property");
+        }
     }
 
     /**
@@ -324,8 +344,8 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
 
     /**
      * Chooses the detail, without exposing how the application is made: in the "prod" profile the messages of the frameworks,
-     * those of the server errors and those with the name of a class become a generic text. Data integrity and sort errors are
-     * generic in every profile.
+     * those of the server errors and those with the name of a class become a generic text. Data integrity errors and the sort
+     * errors answered with 400 are generic in every profile.
      *
      * @param err the exception to describe.
      * @param statusCode the status of the response.
@@ -340,7 +360,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         if (err instanceof DataIntegrityViolationException) return "The operation conflicts with existing data";
 
         // In ogni profilo: il messaggio cita l'entità e, con le relazioni, tutta la query
-        if (isInvalidSort(err)) return "Invalid sort property";
+        if (isInvalidSort(err, statusCode)) return "Invalid sort property";
 
         String message = err.getCause() != null ? err.getCause().getMessage() : err.getMessage();
         Collection<String> activeProfiles = List.of(env.getActiveProfiles());
@@ -395,6 +415,18 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
             ExceptionUtils.indexOfType(err, PropertyReferenceException.class) >= 0 ||
             ExceptionUtils.indexOfType(err, UnknownPathException.class) >= 0
         );
+    }
+
+    /**
+     * Tells if the response is the one for a sort property that does not exist. An exception that chose another status, for
+     * example 503, keeps it and is treated like the others.
+     *
+     * @param err the exception to inspect, with all its causes.
+     * @param statusCode the status of the response.
+     * @return true if it is.
+     */
+    private boolean isInvalidSort(Throwable err, int statusCode) {
+        return statusCode == HttpStatus.BAD_REQUEST.value() && isInvalidSort(err);
     }
 
     /**
