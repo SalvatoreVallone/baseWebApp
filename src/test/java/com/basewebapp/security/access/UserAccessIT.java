@@ -480,6 +480,10 @@ class UserAccessIT {
         deactivated.setActivated(false);
         expectLastAdminProblem(putUser(deactivated, token));
 
+        // B11: senza ruoli nel corpo restano quelli attuali, quindi anche il controllo.
+        deactivated.setAuthorities(null);
+        expectLastAdminProblem(putUser(deactivated, token));
+
         expectLastAdminProblem(mvc.perform(delete("/api/admin/users/{login}", ALICE).header(AUTHORIZATION, BEARER + token)));
 
         expectLastAdminProblem(

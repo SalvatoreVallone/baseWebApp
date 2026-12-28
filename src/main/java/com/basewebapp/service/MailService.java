@@ -39,16 +39,20 @@ public class MailService {
 
     private final SpringTemplateEngine templateEngine;
 
+    private final SupportedLanguages supportedLanguages;
+
     public MailService(
         JHipsterProperties jHipsterProperties,
         JavaMailSender javaMailSender,
         MessageSource messageSource,
-        SpringTemplateEngine templateEngine
+        SpringTemplateEngine templateEngine,
+        SupportedLanguages supportedLanguages
     ) {
         this.jHipsterProperties = jHipsterProperties;
         this.javaMailSender = javaMailSender;
         this.messageSource = messageSource;
         this.templateEngine = templateEngine;
+        this.supportedLanguages = supportedLanguages;
     }
 
     /**
@@ -100,10 +104,10 @@ public class MailService {
     }
 
     /**
-     * Sends in the background an email written from a template, in the language of the user. Nothing is sent to a user without
-     * an email.
+     * Sends in the background an email written from a template, in the language of the user or, if the application does not have
+     * it, in the default one. Nothing is sent to a user without an email.
      *
-     * @param user the recipient, available in the template as {@code user}; its language must not be null.
+     * @param user the recipient, available in the template as {@code user}.
      * @param templateName the Thymeleaf template, for example {@code mail/activationEmail}.
      * @param titleKey the message key of the subject.
      */
@@ -115,7 +119,7 @@ public class MailService {
     /**
      * Writes the email from the template and sends it, waiting for the mail server.
      *
-     * @param user the recipient; without an email nothing is sent. Its language must not be null.
+     * @param user the recipient; without an email nothing is sent.
      * @param templateName the Thymeleaf template.
      * @param titleKey the message key of the subject.
      */
@@ -124,7 +128,7 @@ public class MailService {
             LOG.debug("Email doesn't exist for user '{}'", user.getLogin());
             return;
         }
-        Locale locale = Locale.forLanguageTag(user.getLangKey());
+        Locale locale = Locale.forLanguageTag(supportedLanguages.resolve(user.getLangKey()));
         Context context = new Context(locale);
         context.setVariable(USER, user);
         context.setVariable(BASE_URL, jHipsterProperties.getMail().getBaseUrl());

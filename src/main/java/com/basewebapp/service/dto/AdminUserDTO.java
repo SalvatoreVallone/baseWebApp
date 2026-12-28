@@ -51,7 +51,7 @@ public class AdminUserDTO implements Serializable {
 
     private Instant lastModifiedDate;
 
-    private Set<String> authorities;
+    private Set<@NotNull String> authorities;
 
     public AdminUserDTO() {
         // Empty constructor needed for Jackson.

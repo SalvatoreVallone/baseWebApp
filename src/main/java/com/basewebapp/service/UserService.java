@@ -1,6 +1,5 @@
 package com.basewebapp.service;
 
-import com.basewebapp.config.Constants;
 import com.basewebapp.domain.Authority;
 import com.basewebapp.domain.User;
 import com.basewebapp.repository.AuthorityRepository;
@@ -49,13 +48,16 @@ public class UserService {
 
     private final UserAccessService userAccessService;
 
+    private final SupportedLanguages supportedLanguages;
+
     public UserService(
         UserRepository userRepository,
         PasswordEncoder passwordEncoder,
         AuthorityRepository authorityRepository,
         CacheManager cacheManager,
         UserAccessRepository userAccessRepository,
-        UserAccessService userAccessService
+        UserAccessService userAccessService,
+        SupportedLanguages supportedLanguages
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -63,6 +65,7 @@ public class UserService {
         this.cacheManager = cacheManager;
         this.userAccessRepository = userAccessRepository;
         this.userAccessService = userAccessService;
+        this.supportedLanguages = supportedLanguages;
     }
 
     /**
@@ -132,7 +135,7 @@ public class UserService {
      * previous registration never confirmed, with the same login or email, is deleted. Sending the activation email is up to
      * the caller.
      *
-     * @param userDTO the data of the user, with the login.
+     * @param userDTO the data of the user, with the login; without a language of the application the default one is used.
      * @param password the password in clear text, already checked by the caller.
      * @return the saved user, with its activation key.
      * @throws UsernameAlreadyUsedException if the login belongs to an activated or deactivated account.
@@ -140,7 +143,7 @@ public class UserService {
      */
     public User registerUser(AdminUserDTO userDTO, String password) {
         // B9: con lock, altrimenti cancellerebbe un account attivato nel frattempo.
-        userAccessRepository.lockUserByLogin(userDTO.getLogin().toLowerCase()).ifPresent(existingUser -> {
+        userAccessRepository.lockUserByLogin(userDTO.getLogin().toLowerCase(Locale.ENGLISH)).ifPresent(existingUser -> {
             boolean removed = removeNonActivatedUser(existingUser);
             if (!removed) {
                 throw new UsernameAlreadyUsedException();
@@ -156,16 +159,16 @@ public class UserService {
             });
         User newUser = new User();
         String encryptedPassword = passwordEncoder.encode(password);
-        newUser.setLogin(userDTO.getLogin().toLowerCase());
+        newUser.setLogin(userDTO.getLogin().toLowerCase(Locale.ENGLISH));
         // new user gets initially a generated password
         newUser.setPassword(encryptedPassword);
         newUser.setFirstName(userDTO.getFirstName());
         newUser.setLastName(userDTO.getLastName());
         if (userDTO.getEmail() != null) {
-            newUser.setEmail(userDTO.getEmail().toLowerCase());
+            newUser.setEmail(userDTO.getEmail().toLowerCase(Locale.ENGLISH));
         }
         newUser.setImageUrl(userDTO.getImageUrl());
-        newUser.setLangKey(userDTO.getLangKey());
+        newUser.setLangKey(supportedLanguages.resolve(userDTO.getLangKey()));
         // new user is not active
         newUser.setActivated(false);
         // new user gets registration key
@@ -201,24 +204,20 @@ public class UserService {
      * Creates a user on behalf of an administrator: already activated, with a random password and a reset key to choose the
      * real one. Sending the email with the link is up to the caller, who also checks that login and email are free.
      *
-     * @param userDTO the data of the user; names of authorities that do not exist are ignored, and without a language the
-     *     default one is used.
+     * @param userDTO the data of the user; names of authorities that do not exist are ignored, and without a language of
+     *     the application the default one is used.
      * @return the saved user, with its reset key.
      */
     public User createUser(AdminUserDTO userDTO) {
         User user = new User();
-        user.setLogin(userDTO.getLogin().toLowerCase());
+        user.setLogin(userDTO.getLogin().toLowerCase(Locale.ENGLISH));
         user.setFirstName(userDTO.getFirstName());
         user.setLastName(userDTO.getLastName());
         if (userDTO.getEmail() != null) {
-            user.setEmail(userDTO.getEmail().toLowerCase());
+            user.setEmail(userDTO.getEmail().toLowerCase(Locale.ENGLISH));
         }
         user.setImageUrl(userDTO.getImageUrl());
-        if (userDTO.getLangKey() == null) {
-            user.setLangKey(Constants.DEFAULT_LANGUAGE); // default language
-        } else {
-            user.setLangKey(userDTO.getLangKey());
-        }
+        user.setLangKey(supportedLanguages.resolve(userDTO.getLangKey()));
         String encryptedPassword = passwordEncoder.encode(RandomUtil.generatePassword());
         user.setPassword(encryptedPassword);
         user.setResetKey(RandomUtil.generateResetKey());
@@ -241,15 +240,16 @@ public class UserService {
     }
 
     /**
-     * Update all information for a specific user, and return the modified user. A null email leaves the current one, and
-     * names of authorities that do not exist are ignored.
+     * Update all information for a specific user, and return the modified user. A null email, language or set of authorities
+     * leaves the current one, and names of authorities that do not exist are ignored.
      *
-     * @param userDTO user to update, found by id; its authorities must not be null.
+     * @param userDTO user to update, found by id.
      * @return updated user, empty if the id does not exist.
      * @throws LastAdminException if the update would leave no active administrator.
      */
     public Optional<AdminUserDTO> updateUser(AdminUserDTO userDTO) {
-        if (!userDTO.isActivated() || !userDTO.getAuthorities().contains(AuthoritiesConstants.ADMIN)) {
+        boolean losesAdmin = userDTO.getAuthorities() != null && !userDTO.getAuthorities().contains(AuthoritiesConstants.ADMIN);
+        if (!userDTO.isActivated() || losesAdmin) {
             // Prima di leggere l'utente: chi aspetta il lock deve vedere le modifiche di chi lo aveva.
             checkNotLastAdmin(userDTO.getId());
         }
@@ -260,11 +260,11 @@ public class UserService {
             .flatMap(user -> userAccessRepository.findWithAuthorities(user.getId()))
             .map(user -> {
                 this.clearUserCaches(user);
-                user.setLogin(userDTO.getLogin().toLowerCase());
+                user.setLogin(userDTO.getLogin().toLowerCase(Locale.ENGLISH));
                 user.setFirstName(userDTO.getFirstName());
                 user.setLastName(userDTO.getLastName());
                 if (userDTO.getEmail() != null) {
-                    user.setEmail(userDTO.getEmail().toLowerCase());
+                    user.setEmail(userDTO.getEmail().toLowerCase(Locale.ENGLISH));
                 }
                 user.setImageUrl(userDTO.getImageUrl());
                 if (user.isActivated() || userDTO.isActivated()) {
@@ -272,16 +272,20 @@ public class UserService {
                     user.setActivationKey(null);
                 }
                 user.setActivated(userDTO.isActivated());
-                user.setLangKey(userDTO.getLangKey());
-                Set<Authority> managedAuthorities = user.getAuthorities();
-                managedAuthorities.clear();
-                userDTO
-                    .getAuthorities()
-                    .stream()
-                    .map(authorityRepository::findById)
-                    .filter(Optional::isPresent)
-                    .map(Optional::get)
-                    .forEach(managedAuthorities::add);
+                if (userDTO.getLangKey() != null) {
+                    user.setLangKey(supportedLanguages.resolve(userDTO.getLangKey()));
+                }
+                if (userDTO.getAuthorities() != null) {
+                    Set<Authority> managedAuthorities = user.getAuthorities();
+                    managedAuthorities.clear();
+                    userDTO
+                        .getAuthorities()
+                        .stream()
+                        .map(authorityRepository::findById)
+                        .filter(Optional::isPresent)
+                        .map(Optional::get)
+                        .forEach(managedAuthorities::add);
+                }
                 userRepository.save(user);
                 this.clearUserCaches(user);
                 LOG.debug("Changed Information for User: {}", user);
@@ -318,7 +322,7 @@ public class UserService {
      * @param firstName first name of user.
      * @param lastName  last name of user.
      * @param email     email of user, null to keep the current one.
-     * @param langKey   language key.
+     * @param langKey   language key, null to keep the current one.
      * @param imageUrl  image URL of user.
      */
     public void updateUser(String firstName, String lastName, String email, String langKey, String imageUrl) {
@@ -329,9 +333,11 @@ public class UserService {
                 user.setFirstName(firstName);
                 user.setLastName(lastName);
                 if (email != null) {
-                    user.setEmail(email.toLowerCase());
+                    user.setEmail(email.toLowerCase(Locale.ENGLISH));
                 }
-                user.setLangKey(langKey);
+                if (langKey != null) {
+                    user.setLangKey(supportedLanguages.resolve(langKey));
+                }
                 user.setImageUrl(imageUrl);
                 userRepository.save(user);
                 this.clearUserCaches(user);

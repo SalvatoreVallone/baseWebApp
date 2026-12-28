@@ -177,6 +177,44 @@ class AccountResourceIT {
         }
     }
 
+    /** B11: la lingua sconosciuta o assente si corregge e l'email di attivazione, qui sincrona, non fa fallire la richiesta. */
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(nullValues = "null", value = { "it-IT,it", "zz,en", "null,en" })
+    @Transactional
+    void testRegisterWithoutAKnownLanguage(String langKey, String expected) throws Exception {
+        ManagedUserVM user = createInvalidUser("test-register-language", "password", "Alice", "Test", "language@example.com", true);
+        user.setLangKey(langKey);
+
+        restAccountMockMvc
+            .perform(post("/api/register").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(user)))
+            .andExpect(status().isCreated());
+
+        assertThat(userRepository.findOneByLogin("test-register-language")).map(User::getLangKey).contains(expected);
+
+        userService.deleteUser("test-register-language");
+    }
+
+    /** B11: in turco la I maiuscola diventa una i senza punto, che non è ammessa in un login. */
+    @Test
+    @Transactional
+    void testRegisterWithTurkishSystemLanguage() throws Exception {
+        ManagedUserVM user = createInvalidUser("TITI", "password", "Titi", "Test", "TITI@EXAMPLE.COM", true);
+        byte[] body = om.writeValueAsBytes(user);
+        Locale systemLanguage = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            restAccountMockMvc
+                .perform(post("/api/register").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+        } finally {
+            Locale.setDefault(systemLanguage);
+        }
+
+        assertThat(userRepository.findOneByLogin("titi")).map(User::getEmail).contains("titi@example.com");
+
+        userService.deleteUser("titi");
+    }
+
     @Test
     @Transactional
     void testRegisterInvalidLogin() throws Exception {
@@ -496,6 +534,38 @@ class AccountResourceIT {
         assertThat(updatedUser.getAuthorities()).isEmpty();
 
         userService.deleteUser("save-account");
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser("save-account-language")
+    void testSaveAccountWithoutLanguageKeepsTheCurrentOne() throws Exception {
+        User user = new User();
+        user.setLogin("save-account-language");
+        user.setEmail("save-account-language@example.com");
+        user.setPassword(RandomStringUtils.insecure().nextAlphanumeric(60));
+        user.setActivated(true);
+        user.setLangKey("it");
+        userRepository.saveAndFlush(user);
+
+        AdminUserDTO userDTO = new AdminUserDTO();
+        userDTO.setLogin("not-used");
+        userDTO.setFirstName("firstname");
+        restAccountMockMvc
+            .perform(post("/api/account").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+            .andExpect(status().isOk());
+
+        User updatedUser = userRepository.findOneByLogin("save-account-language").orElseThrow();
+        assertThat(updatedUser.getFirstName()).isEqualTo("firstname");
+        assertThat(updatedUser.getLangKey()).isEqualTo("it");
+
+        userDTO.setLangKey("zz");
+        restAccountMockMvc
+            .perform(post("/api/account").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+            .andExpect(status().isOk());
+        assertThat(userRepository.findOneByLogin("save-account-language")).map(User::getLangKey).contains("en");
+
+        userService.deleteUser("save-account-language");
     }
 
     @Test

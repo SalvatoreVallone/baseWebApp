@@ -7,11 +7,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.basewebapp.IntegrationTest;
 import com.basewebapp.domain.User;
+import com.basewebapp.repository.AuthorityRepository;
 import com.basewebapp.repository.UserRepository;
 import com.basewebapp.security.AuthoritiesConstants;
 import com.basewebapp.service.UserService;
 import com.basewebapp.service.dto.AdminUserDTO;
 import com.basewebapp.service.mapper.UserMapper;
+import com.basewebapp.web.rest.errors.ErrorConstants;
 import jakarta.persistence.EntityManager;
 import java.util.*;
 import java.util.function.Consumer;
@@ -19,6 +21,8 @@ import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.cache.Cache;
@@ -55,13 +59,16 @@ class UserResourceIT {
     private static final String UPDATED_IMAGEURL = "http://placehold.it/40x40";
 
     private static final String DEFAULT_LANGKEY = "en";
-    private static final String UPDATED_LANGKEY = "fr";
+    private static final String UPDATED_LANGKEY = "it";
 
     @Autowired
     private ObjectMapper om;
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private AuthorityRepository authorityRepository;
 
     @Autowired
     private UserService userService;
@@ -374,6 +381,86 @@ class UserResourceIT {
             assertThat(testUser.getImageUrl()).isEqualTo(UPDATED_IMAGEURL);
             assertThat(testUser.getLangKey()).isEqualTo(UPDATED_LANGKEY);
         });
+    }
+
+    /** B11: ciò che manca nel corpo resta com'è: lingua e ruoli, come già l'email. */
+    @Test
+    @Transactional
+    void updateUserWithoutLanguageAndAuthorities() throws Exception {
+        user.setLangKey("it");
+        user.setAuthorities(Set.of(authorityRepository.findById(AuthoritiesConstants.USER).orElseThrow()));
+        userRepository.saveAndFlush(user);
+
+        AdminUserDTO userDTO = new AdminUserDTO();
+        userDTO.setId(user.getId());
+        userDTO.setLogin(user.getLogin());
+        userDTO.setFirstName(UPDATED_FIRSTNAME);
+        userDTO.setActivated(true);
+        assertThat(userDTO.getAuthorities()).isNull();
+
+        restUserMockMvc
+            .perform(put("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.firstName").value(UPDATED_FIRSTNAME))
+            .andExpect(jsonPath("$.langKey").value("it"))
+            .andExpect(jsonPath("$.authorities.length()").value(1))
+            .andExpect(jsonPath("$.authorities[0]").value(AuthoritiesConstants.USER));
+    }
+
+    @Test
+    @Transactional
+    void nullAuthorityShouldBeRejected() throws Exception {
+        userRepository.saveAndFlush(user);
+        String created = "{\"login\":\"anotherlogin\",\"authorities\":[null]}";
+        String updated = "{\"id\":%d,\"login\":\"%s\",\"activated\":true,\"authorities\":[null]}".formatted(user.getId(), user.getLogin());
+
+        restUserMockMvc
+            .perform(post("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(created))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value(ErrorConstants.ERR_VALIDATION));
+        restUserMockMvc
+            .perform(put("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(updated))
+            .andExpect(status().isBadRequest());
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(nullValues = "null", value = { "it-IT,it", "zz,en", "null,en" })
+    @Transactional
+    void createUserWithoutAKnownLanguage(String langKey, String expected) throws Exception {
+        AdminUserDTO userDTO = new AdminUserDTO();
+        userDTO.setLogin(DEFAULT_LOGIN);
+        userDTO.setLangKey(langKey);
+
+        restUserMockMvc
+            .perform(post("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.langKey").value(expected));
+    }
+
+    /** B11: in turco la I maiuscola diventa una i senza punto, che non è ammessa in un login. */
+    @Test
+    @Transactional
+    void createAndRenameUserWithTurkishSystemLanguage() throws Exception {
+        AdminUserDTO userDTO = new AdminUserDTO();
+        userDTO.setLogin("ANOTHERLOGIN");
+        userDTO.setActivated(true);
+        Locale systemLanguage = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            restUserMockMvc
+                .perform(post("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.login").value("anotherlogin"));
+
+            userDTO.setId(userRepository.findOneByLogin("anotherlogin").orElseThrow().getId());
+            userDTO.setLogin(UPDATED_LOGIN.toUpperCase(Locale.ENGLISH));
+            restUserMockMvc
+                .perform(put("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.login").value(UPDATED_LOGIN));
+        } finally {
+            Locale.setDefault(systemLanguage);
+        }
     }
 
     @Test

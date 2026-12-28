@@ -113,7 +113,7 @@ public class AccountResource {
     /**
      * {@code POST  /account} : update the current user information. Login, authorities and state in the body are ignored.
      *
-     * @param userDTO the current user information; without an email the current one is kept.
+     * @param userDTO the current user information; without an email or a language the current one is kept.
      * @throws EmailAlreadyUsedException {@code 400 (Bad Request)} if the email is already used.
      * @throws AccountResourceException {@code 400 (Bad Request)} if the user login wasn't found.
      */

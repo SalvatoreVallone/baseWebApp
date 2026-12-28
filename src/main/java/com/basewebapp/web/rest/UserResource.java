@@ -112,7 +112,7 @@ public class UserResource {
         if (userDTO.getId() != null) {
             throw new BadRequestAlertException("A new user cannot already have an ID", "userManagement", "idexists");
             // Lowercase the user login before comparing with database
-        } else if (userRepository.findOneByLogin(userDTO.getLogin().toLowerCase()).isPresent()) {
+        } else if (userRepository.findOneByLogin(userDTO.getLogin().toLowerCase(Locale.ENGLISH)).isPresent()) {
             throw new LoginAlreadyUsedException();
             // Email facoltativa: con null la ricerca troverebbe tutti gli utenti senza email.
         } else if (Optional.ofNullable(userDTO.getEmail()).flatMap(userRepository::findOneByEmailIgnoreCase).isPresent()) {
@@ -130,7 +130,7 @@ public class UserResource {
      * {@code PUT /admin/users} : Updates an existing User.
      *
      * @param login the login in the path, not used: the user to update is the one with the id of the body.
-     * @param userDTO the user to update; without an email the current one is kept.
+     * @param userDTO the user to update; without an email, a language or the authorities the current ones are kept.
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the updated user, or with status
      *     {@code 404 (Not Found)} if the id does not exist.
      * @throws EmailAlreadyUsedException {@code 400 (Bad Request)} if the email is already in use.
@@ -149,7 +149,7 @@ public class UserResource {
         if (existingUser.isPresent() && !existingUser.orElseThrow().getId().equals(userDTO.getId())) {
             throw new EmailAlreadyUsedException();
         }
-        existingUser = userRepository.findOneByLogin(userDTO.getLogin().toLowerCase());
+        existingUser = userRepository.findOneByLogin(userDTO.getLogin().toLowerCase(Locale.ENGLISH));
         if (existingUser.isPresent() && !existingUser.orElseThrow().getId().equals(userDTO.getId())) {
             throw new LoginAlreadyUsedException();
         }
