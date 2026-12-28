@@ -583,6 +583,8 @@ class ManagedUserResourceIT {
     @Test
     void shouldReplaceTheRolesAndNothingElse() throws Exception {
         String waiterToken = login(WAITER);
+        // Riempie la cache dei permessi: la modifica la deve svuotare.
+        call(HttpMethod.GET, MANAGED_USERS, waiterToken).andExpect(status().isForbidden());
         User before = userRepository.findOneByLogin(WAITER).orElseThrow();
         Map<String, Object> body = new HashMap<>(Map.of("roles", List.of(headRole.code())));
         // Dati che questa API non cambia: con l'email e un reset si prenderebbe l'account.
@@ -619,6 +621,8 @@ class ManagedUserResourceIT {
     @Test
     void deactivationShouldWorkFromTheNextRequestAndBeAuditedOnce() throws Exception {
         String waiterToken = login(WAITER);
+        // Riempie la cache dei permessi: la disattivazione la deve svuotare.
+        call(HttpMethod.GET, "/api/account", waiterToken).andExpect(status().isOk());
         User waiter = userRepository.findOneByLogin(WAITER).orElseThrow();
         waiter.setActivationKey("b9c-pending-key");
         userRepository.saveAndFlush(waiter);
