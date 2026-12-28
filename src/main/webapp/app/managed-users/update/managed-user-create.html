@@ -1,0 +1,68 @@
+<div class="d-flex justify-content-center">
+  <div class="col-12 col-lg-8">
+    <h2 data-cy="managedUserCreateHeading" jhiTranslate="managedUsers.createTitle">New user</h2>
+    <p jhiTranslate="managedUsers.createHelp">The user receives an email with a link to choose the password.</p>
+
+    <form name="editForm" novalidate [formGroup]="editForm" (ngSubmit)="save()">
+      @for (field of ['login', 'email', 'firstName', 'lastName']; track field) {
+        @let control = editForm.get(field)!;
+        <div class="mb-3">
+          <label class="form-label" [for]="'field_' + field">{{ 'userManagement.' + field | translate }}</label>
+          <input
+            class="form-control"
+            [type]="field === 'email' ? 'email' : 'text'"
+            autocomplete="off"
+            [id]="'field_' + field"
+            [attr.data-cy]="field"
+            [attr.aria-describedby]="'error_' + field"
+            [attr.aria-invalid]="control.touched && control.invalid"
+            [formControlName]="field"
+          />
+          <div [id]="'error_' + field">
+            @if (control.touched && control.invalid) {
+              <small class="form-text text-danger">
+                @if (control.hasError('required')) {
+                  <span jhiTranslate="entity.validation.required">This field is required.</span>
+                } @else if (control.getError('maxlength'); as error) {
+                  <span jhiTranslate="entity.validation.maxlength" [translateValues]="{ max: error.requiredLength }"
+                    >This field is too long.</span
+                  >
+                } @else if (field === 'email') {
+                  <span jhiTranslate="global.messages.validate.email.invalid">Your email is invalid.</span>
+                } @else {
+                  <span jhiTranslate="entity.validation.patternLogin"
+                    >This field can only contain letters, digits and e-mail addresses.</span
+                  >
+                }
+              </small>
+            }
+          </div>
+        </div>
+      }
+
+      <div class="mb-3">
+        <label class="form-label" for="field_langKey" jhiTranslate="userManagement.langKey">Language</label>
+        <select class="form-select" id="field_langKey" data-cy="langKey" formControlName="langKey">
+          @for (language of languages; track language) {
+            <option [value]="language">{{ language | findLanguageFromKey }}</option>
+          }
+        </select>
+      </div>
+
+      <jhi-managed-user-role-field [roles]="roles()" [(selected)]="selected" [isErrorShown]="isSubmitted()" />
+
+      @if (problem(); as error) {
+        <div class="alert alert-danger text-break" role="alert" data-cy="managedUserProblem">{{ error.key | translate: error.params }}</div>
+      }
+
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-info" routerLink="/managed-users" data-cy="managedUserBack">
+          <fa-icon icon="arrow-left" />&nbsp;<span jhiTranslate="entity.action.back">Back</span>
+        </a>
+        <button type="submit" class="btn btn-primary" [disabled]="isSaving()" data-cy="managedUserSave">
+          <fa-icon icon="save" />&nbsp;<span jhiTranslate="entity.action.save">Save</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

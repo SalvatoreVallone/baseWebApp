@@ -1,0 +1,93 @@
+import { type Mock, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+
+import { FaIconLibrary } from '@fortawesome/angular-fontawesome';
+import { fas } from '@fortawesome/free-solid-svg-icons';
+import { TranslateService, provideTranslateService } from '@ngx-translate/core';
+import { of, throwError } from 'rxjs';
+
+import { ManagedUserService } from '../managed-user.service';
+import { aManagedUser, sampleAssignableRoles } from '../managed-user.test-samples';
+
+import ManagedUserCreate from './managed-user-create';
+
+describe('Managed user creation page (B9c)', () => {
+  let fixture: ComponentFixture<ManagedUserCreate>;
+  let page: HTMLElement;
+  let service: { assignableRoles: Mock; create: Mock };
+  let navigate: Mock;
+
+  beforeEach(() => {
+    service = {
+      assignableRoles: vi.fn(() => of(sampleAssignableRoles)),
+      create: vi.fn(() => of(aManagedUser({ login: 'ann' }))),
+    };
+    TestBed.configureTestingModule({
+      providers: [provideTranslateService(), provideRouter([]), { provide: ManagedUserService, useValue: service }],
+    });
+    TestBed.inject(FaIconLibrary).addIconPacks(fas);
+    vi.spyOn(TestBed.inject(TranslateService), 'getCurrentLang').mockReturnValue('it');
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true) as Mock;
+    fixture = TestBed.createComponent(ManagedUserCreate);
+    fixture.detectChanges();
+    page = fixture.nativeElement;
+  });
+
+  function fill(): void {
+    fixture.componentInstance.editForm.patchValue({ login: 'ann', email: 'ann@example.org', firstName: ' Ann ' });
+  }
+
+  const click = (selector: string): void => {
+    page.querySelector<HTMLElement>(selector)!.click();
+    fixture.detectChanges();
+  };
+
+  it('should create a user in the language of the page', () => {
+    fill();
+    click('[data-role="ROLE_C_3"]');
+    click('[data-cy="managedUserSave"]');
+
+    expect(service.create).toHaveBeenCalledWith({
+      login: 'ann',
+      firstName: 'Ann',
+      lastName: null,
+      email: 'ann@example.org',
+      langKey: 'it',
+      roles: ['ROLE_C_3'],
+    });
+    expect(navigate).toHaveBeenCalledWith(['/managed-users']);
+  });
+
+  it('should not send a user without roles', () => {
+    fill();
+    click('[data-cy="managedUserSave"]');
+
+    expect(page.querySelector('[data-cy="managedUserRolesRequired"]')).not.toBeNull();
+    expect(service.create).not.toHaveBeenCalled();
+  });
+
+  it('should point out the wrong fields', () => {
+    fixture.componentInstance.editForm.patchValue({ login: 'a b', email: 'nope', lastName: 'x'.repeat(51) });
+    click('[data-role="ROLE_C_3"]');
+    click('[data-cy="managedUserSave"]');
+
+    expect(page.querySelector('#error_login')!.textContent).toContain('patternLogin');
+    expect(page.querySelector('#error_email')!.textContent).toContain('email.invalid');
+    expect(page.querySelector('#error_lastName small')).not.toBeNull();
+    expect(page.querySelector('#error_firstName small')).toBeNull();
+    expect(service.create).not.toHaveBeenCalled();
+  });
+
+  it('should keep the data when the login is already used', () => {
+    service.create.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'error.userexists' } })));
+    fill();
+    click('[data-role="ROLE_C_3"]');
+    click('[data-cy="managedUserSave"]');
+
+    expect(page.querySelector('[data-cy="managedUserProblem"]')!.textContent).toContain('error.userexists');
+    expect(fixture.componentInstance.editForm.controls.login.value).toBe('ann');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,21 @@
+<div class="modal-header">
+  <h4 class="modal-title" id="deactivate-heading" jhiTranslate="managedUsers.deactivate.title">Deactivate this user?</h4>
+</div>
+
+<div class="modal-body text-break">
+  <p>
+    <strong class="fw-bold">{{ login }}</strong>
+  </p>
+  <p class="mb-0" jhiTranslate="managedUsers.deactivate.effect">
+    They lose access right away. Only an administrator can activate the account again.
+  </p>
+</div>
+
+<div class="modal-footer">
+  <button type="button" class="btn btn-secondary" data-cy="deactivateCancel" (click)="cancel()">
+    <fa-icon icon="ban" />&nbsp;<span jhiTranslate="entity.action.cancel">Cancel</span>
+  </button>
+  <button type="button" class="btn btn-danger" data-cy="deactivateConfirm" (click)="confirm()">
+    <span jhiTranslate="managedUsers.deactivate.button">Deactivate</span>
+  </button>
+</div>

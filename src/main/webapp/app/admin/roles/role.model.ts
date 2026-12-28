@@ -21,6 +21,9 @@ export interface IRole {
   version: number | null;
 }
 
+/** Ciò che basta per mostrare un ruolo e assegnarlo: è tutto quello che vede chi gestisce gli utenti senza essere amministratore (B9c). */
+export type RoleSummary = Pick<IRole, 'code' | 'name' | 'description' | 'parentCode' | 'administrator'>;
+
 /** I dati inviati per creare o modificare un ruolo. */
 export interface IRoleChange {
   name: string;
@@ -32,6 +35,9 @@ export interface IRoleChange {
   /** Versione letta, obbligatoria in modifica. */
   version?: number | null;
 }
+
+/** L'unico permesso che dichiara la base (B9c): gli altri li dichiara l'app. */
+export const MANAGE_USERS_PERMISSION = 'users.manage';
 
 /** Un permesso del catalogo, con le chiavi dei suoi testi. */
 export interface IPermission {

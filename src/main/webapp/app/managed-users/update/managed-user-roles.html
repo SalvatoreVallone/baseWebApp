@@ -1,0 +1,49 @@
+<div class="d-flex justify-content-center">
+  <div class="col-12 col-lg-8">
+    <h2 data-cy="managedUserRolesHeading" jhiTranslate="managedUsers.rolesTitle">User roles</h2>
+
+    @if (user(); as userRef) {
+      <dl class="row mb-3">
+        <dt class="col-sm-4"><span jhiTranslate="userManagement.login">Login</span></dt>
+        <dd class="col-sm-8 text-break">
+          {{ userRef.login }}
+          @if (!userRef.activated) {
+            <span class="badge bg-danger ms-1" jhiTranslate="userManagement.deactivated">Deactivated</span>
+          }
+        </dd>
+        @if (userRef.firstName) {
+          <dt class="col-sm-4"><span jhiTranslate="userManagement.firstName">First name</span></dt>
+          <dd class="col-sm-8 text-break">{{ userRef.firstName }}</dd>
+        }
+        @if (userRef.lastName) {
+          <dt class="col-sm-4"><span jhiTranslate="userManagement.lastName">Last name</span></dt>
+          <dd class="col-sm-8 text-break">{{ userRef.lastName }}</dd>
+        }
+        <dt class="col-sm-4"><span jhiTranslate="userManagement.email">Email</span></dt>
+        <dd class="col-sm-8 text-break mb-0">{{ userRef.email }}</dd>
+      </dl>
+
+      <form name="rolesForm" novalidate (submit)="$event.preventDefault(); save()">
+        <jhi-managed-user-role-field [roles]="roles()" [(selected)]="selected" [isErrorShown]="isSubmitted()" />
+        @if (problem(); as error) {
+          <div class="alert alert-danger text-break" role="alert" data-cy="managedUserProblem">
+            {{ error.key | translate: error.params }}
+          </div>
+        }
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-info" routerLink="/managed-users" data-cy="managedUserBack">
+            <fa-icon icon="arrow-left" />&nbsp;<span jhiTranslate="entity.action.back">Back</span>
+          </a>
+          <button type="submit" class="btn btn-primary" [disabled]="isSaving()" data-cy="managedUserSave">
+            <fa-icon icon="save" />&nbsp;<span jhiTranslate="entity.action.save">Save</span>
+          </button>
+        </div>
+      </form>
+    } @else if (problem(); as error) {
+      <div class="alert alert-danger text-break" role="alert" data-cy="managedUserProblem">{{ error.key | translate: error.params }}</div>
+      <a class="btn btn-info" routerLink="/managed-users" data-cy="managedUserBack">
+        <fa-icon icon="arrow-left" />&nbsp;<span jhiTranslate="entity.action.back">Back</span>
+      </a>
+    }
+  </div>
+</div>

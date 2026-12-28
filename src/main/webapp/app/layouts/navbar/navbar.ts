@@ -10,11 +10,13 @@ import { switchMap } from 'rxjs';
 import { environment } from 'environments/environment';
 
 import { ManagementEndpointsService, isAdminPageAvailable } from 'app/admin/management-endpoints.service';
+import { MANAGE_USERS_PERMISSION } from 'app/admin/roles/role.model';
 import { LANGUAGES } from 'app/config';
 import { AccountService, StateStorageService } from 'app/core/auth';
 import { ProfileService } from 'app/layouts/profiles/profile.service';
 import { LoginService } from 'app/login/login.service';
 import { HasAnyAuthorityDirective } from 'app/shared/auth';
+import { Authority } from 'app/shared/jhipster/constants';
 import { FindLanguageFromKeyPipe, TranslateDirective } from 'app/shared/language';
 
 import ActiveMenuDirective from './active-menu.directive';
@@ -44,6 +46,9 @@ export default class Navbar implements OnInit {
   readonly openAPIEnabled = signal(false);
   readonly version: string;
   readonly account = inject(AccountService).account;
+  readonly managesUsers = computed(
+    () => this.accountService.hasPermission(MANAGE_USERS_PERMISSION) && !this.accountService.hasAnyAuthority(Authority.ADMIN),
+  );
   // B4d: voci di Amministrazione mostrate solo se il deploy espone gli endpoint dell'actuator che
   // usano (discovery di /management, letta solo per ROLE_ADMIN e di nuovo a ogni cambio di account).
   readonly managementEndpoints: Signal<ReadonlySet<string>>;
@@ -57,6 +62,7 @@ export default class Navbar implements OnInit {
     };
   });
 
+  private readonly accountService = inject(AccountService);
   private readonly loginService = inject(LoginService);
   private readonly translateService = inject(TranslateService);
   private readonly stateStorageService = inject(StateStorageService);

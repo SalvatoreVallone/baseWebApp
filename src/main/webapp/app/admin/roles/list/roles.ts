@@ -17,7 +17,7 @@ import { confirmRoleChange } from '../confirm/role-confirm-dialog';
 import { RoleNamePipe } from '../role-name.pipe';
 import { RoleProblem, toRoleProblem } from '../role-problem';
 import { buildRoleTree } from '../role-tree';
-import { IPermission, IRole, REGISTERED_USER_ROLE } from '../role.model';
+import { IPermission, IRole, MANAGE_USERS_PERMISSION, REGISTERED_USER_ROLE } from '../role.model';
 import { RoleService } from '../role.service';
 
 /** Pagina *Ruoli* (B9b): l'albero, quanti utenti ha ogni ruolo e le azioni. */
@@ -30,6 +30,8 @@ import { RoleService } from '../role.service';
 export default class Roles {
   readonly roles = signal<IRole[]>([]);
   readonly permissions = signal<IPermission[]>([]);
+  /** L'app non dichiara permessi suoi: il catalogo ha solo quello della base. */
+  readonly hasOnlyBasePermissions = computed(() => this.permissions().every(({ code }) => code === MANAGE_USERS_PERMISSION));
   readonly isLoading = signal(false);
   readonly isLoaded = signal(false);
   readonly problem = signal<RoleProblem | null>(null);
