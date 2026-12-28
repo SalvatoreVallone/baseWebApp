@@ -616,6 +616,22 @@ Il riconoscimento è **per nome**: un segreto in un argomento chiamato `value`, 
 stampa, finisce ancora nel log di `dev`. Nel `toString()` di entità e DTO i segreti non si mettono. Lo verifica
 `SecretsInLogsIT`, con l'aspetto acceso, su registrazione, attivazione, login, cambio e reset della password.
 
+#### Alert della PR #52 (B9b, 2026-12-28)
+
+Tre alert, nessuna modifica al codice. Si chiudono a mano, con queste motivazioni:
+
+- *User-controlled bypass of sensitive method (2, high)*, `UserService.createUser` e `updateUser` — "La condizione segnalata,
+  `userDTO.getAuthorities() != null`, non decide un controllo di accesso. L'endpoint è solo per amministratori
+  (`/api/admin/**` e `@PreAuthorize`). Senza ruoli nel corpo, `createUser` crea un utente senza ruoli e `updateUser` lascia
+  quelli che ci sono; il controllo sull'ultimo amministratore resta quando si disattiva un account. Vedi `docs/sicurezza.md`
+  §5.2." → motivo GitHub: *False positive*.
+  Test: `ApiAuthorizationMatrixIT` (accesso), `UserResourceIT.createUserWithoutAuthorities` e
+  `updateUserWithoutLanguageAndAuthorities` (ruoli assenti), `UserAccessIT.lastAdminShouldBeKeptOnEveryRoute` (ultimo
+  amministratore disattivato senza ruoli nel corpo).
+- *Log Injection (1, medium)*, `MailService.sendEmailSync` — "Stesso caso dei 12 già valutati: `%crlf(%m)` in
+  `logback-spring.xml` neutralizza CR/LF. Riappare perché B11 ha cambiato quella riga. Vedi `docs/sicurezza.md` §5.2."
+  → motivo GitHub: *Won't fix*.
+
 ## 6. Raccomandazioni aperte (non ancora implementate)
 
 - **Rate limit distribuito**: quello di B2b (§4.1) è in-memory e per-istanza. Prima di scalare a
