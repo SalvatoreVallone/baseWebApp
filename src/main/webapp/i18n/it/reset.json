@@ -7,7 +7,7 @@
       },
       "messages": {
         "info": "Si prega di inserire l'indirizzo email utilizzato per la registrazione",
-        "success": "Si prega di controllare la tua email per i dettagli su come reimpostare la password."
+        "success": "Si prega di controllare la tua email per i dettagli su come reimpostare la password. Se non arriva, attendere due minuti prima di riprovare."
       }
     },
     "finish": {

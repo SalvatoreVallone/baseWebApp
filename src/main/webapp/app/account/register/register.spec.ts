@@ -111,4 +111,13 @@ describe('Register', () => {
     expect(comp.errorEmailExists()).toBe(false);
     expect(comp.error()).toBe(true);
   }));
+
+  it.each(['password', 'confirmPassword'] as const)('should limit %s to 72 bytes', field => {
+    const control = comp.registerForm.controls[field];
+
+    control.setValue('a'.repeat(72));
+    expect(control.valid).toBe(true);
+    control.setValue('è'.repeat(40));
+    expect(control.hasError('maxlength')).toBe(true);
+  });
 });

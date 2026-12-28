@@ -35,6 +35,16 @@ describe('Authority Form Service', () => {
       });
     });
 
+    describe('name validation', () => {
+      it.each(['ROLE_ADMIN', 'area.read-1'])('should accept %s', name => {
+        expect(service.createAuthorityFormGroup({ name }).valid).toBe(true);
+      });
+
+      it.each(['ROLE_A B', 'ROLE_A/B', 'ROLE_È'])('should reject %s', name => {
+        expect(service.createAuthorityFormGroup({ name }).controls.name.hasError('pattern')).toBe(true);
+      });
+    });
+
     describe('getAuthority', () => {
       it('should return NewAuthority for default Authority initial value', () => {
         const formGroup = service.createAuthorityFormGroup(sampleWithNewData);

@@ -7,11 +7,13 @@
       "403": "Non si dispone dei privilegi sufficienti per accedere a questa pagina.",
       "404": "La pagina non esiste.",
       "405": "Il metodo HTTP utilizzato non è supportato per questo URL.",
+      "429": "Troppe richieste. Si prega di attendere qualche minuto e riprovare.",
       "500": "Errore interno del server.",
       "503": "Il servizio è temporaneamente non disponibile."
     },
     "concurrencyFailure": "Un altro utente ha modificato questi dati nello stesso momento. Le tue modifiche sono state rifiutate.",
     "dataIntegrity": "Operazione non riuscita: i dati sono in conflitto con altri già presenti o collegati.",
+    "builtinauthority": "Questo ruolo è necessario all'applicazione e non può essere eliminato.",
     "validation": "Errore di validazione sul server.",
     "lastAdmin": "Deve restare almeno un amministratore attivo."
   }

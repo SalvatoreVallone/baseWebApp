@@ -149,7 +149,7 @@
 
                 @if (passwordRef?.errors?.maxlength) {
                   <small class="form-text text-danger" jhiTranslate="global.messages.validate.newpassword.maxlength"
-                    >Your password cannot be longer than 50 characters.</small
+                    >Your password is too long: at most 72 characters, fewer with accented letters or symbols.</small
                   >
                 }
               </div>
@@ -189,7 +189,7 @@
 
                 @if (confirmPasswordRef?.errors?.maxlength) {
                   <small class="form-text text-danger" jhiTranslate="global.messages.validate.confirmpassword.maxlength"
-                    >Your confirmation password cannot be longer than 50 characters.</small
+                    >Your confirmation password is too long: at most 72 characters, fewer with accented letters or symbols.</small
                   >
                 }
               </div>

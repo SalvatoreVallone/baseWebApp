@@ -30,6 +30,11 @@
                   >This field cannot be longer than 50 characters.</small
                 >
               }
+              @if (nameRef.errors?.pattern) {
+                <small class="form-text text-danger" jhiTranslate="entity.validation.patternAuthority"
+                  >This field can only contain letters, digits, dots, hyphens and underscores, without spaces.</small
+                >
+              }
             </div>
           }
         </div>

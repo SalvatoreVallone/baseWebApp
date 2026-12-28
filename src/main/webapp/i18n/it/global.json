@@ -63,13 +63,13 @@
         "newpassword": {
           "required": "La password è obbligatoria.",
           "minlength": "La password deve essere di almeno 4 caratteri",
-          "maxlength": "La password non può contenere più di 50 caratteri",
+          "maxlength": "La password è troppo lunga: al massimo 72 caratteri, meno se contiene lettere accentate o simboli.",
           "strength": "Robustezza della password:"
         },
         "confirmpassword": {
           "required": "La password di conferma è obbligatoria.",
           "minlength": "La tua password deve essere di almeno 4 caratteri",
-          "maxlength": "La tua password non può contenere più di 50 caratteri"
+          "maxlength": "La password di conferma è troppo lunga: al massimo 72 caratteri, meno se contiene lettere accentate o simboli."
         },
         "email": {
           "required": "L'indirizzo email è obbligatorio.",
@@ -118,6 +118,7 @@
       "pattern": "Questo campo dovrebbe corrispondere al modello {{ pattern }}.",
       "number": "Questo campo dovrebbe essere un numero.",
       "datetimelocal": "Questo campo dovrebbe essere data e ora.",
+      "patternAuthority": "Questo campo può contenere solo lettere non accentate, cifre, punti, trattini e trattini bassi, senza spazi.",
       "patternLogin": "Questo campo può contenere solo lettere, cifre e indirizzi email."
     },
     "filters": {

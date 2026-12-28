@@ -63,13 +63,13 @@
         "newpassword": {
           "required": "Your password is required.",
           "minlength": "Your password is required to be at least 4 characters.",
-          "maxlength": "Your password cannot be longer than 50 characters.",
+          "maxlength": "Your password is too long: at most 72 characters, fewer with accented letters or symbols.",
           "strength": "Password strength:"
         },
         "confirmpassword": {
           "required": "Your confirmation password is required.",
           "minlength": "Your confirmation password is required to be at least 4 characters.",
-          "maxlength": "Your confirmation password cannot be longer than 50 characters."
+          "maxlength": "Your confirmation password is too long: at most 72 characters, fewer with accented letters or symbols."
         },
         "email": {
           "required": "Your email is required.",
@@ -118,6 +118,7 @@
       "pattern": "This field should follow pattern for {{ pattern }}.",
       "number": "This field should be a number.",
       "datetimelocal": "This field should be a date and time.",
+      "patternAuthority": "This field can only contain letters, digits, dots, hyphens and underscores, without spaces.",
       "patternLogin": "This field can only contain letters, digits and e-mail addresses."
     },
     "filters": {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ElementRef } from '@angular/core';
 import { ComponentFixture, TestBed, inject } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
@@ -92,7 +93,28 @@ describe('PasswordResetFinish', () => {
     expect(service.save).toHaveBeenCalledWith('XYZPDQ', 'password');
     expect(comp.success()).toBe(false);
     expect(comp.error()).toBe(true);
+    expect(comp.rateLimited()).toBe(false);
   }));
+
+  it('should notify of the rate limit instead of the generic error', () => {
+    vi.spyOn(TestBed.inject(PasswordResetFinishService), 'save').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+
+    comp.finishReset();
+    fixture.detectChanges();
+
+    expect(comp.rateLimited()).toBe(true);
+    expect(comp.error()).toBe(false);
+    expect(fixture.nativeElement.querySelector('[data-cy="rateLimited"]')).not.toBeNull();
+  });
+
+  it.each(['newPassword', 'confirmPassword'] as const)('should limit %s to 72 bytes', field => {
+    const control = comp.passwordForm.controls[field];
+
+    control.setValue('a'.repeat(72));
+    expect(control.valid).toBe(true);
+    control.setValue('è'.repeat(40));
+    expect(control.hasError('maxlength')).toBe(true);
+  });
 });
 
 describe('PasswordResetFinish without key', () => {
