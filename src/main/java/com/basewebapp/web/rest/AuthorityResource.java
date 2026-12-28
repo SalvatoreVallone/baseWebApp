@@ -46,7 +46,7 @@ public class AuthorityResource {
      *
      * @param authority the authority to create.
      * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with body the new authority.
-     * @throws URISyntaxException if the Location URI syntax is incorrect, because of the characters in the name.
+     * @throws URISyntaxException if the Location URI syntax is incorrect: it does not happen with a valid name.
      * @throws BadRequestAlertException {@code 400 (Bad Request)} if an authority with the same name already exists.
      */
     @PostMapping("")
@@ -95,6 +95,7 @@ public class AuthorityResource {
      * @param id the id of the authority to delete.
      * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}, even if the authority does not exist.
      * @throws LastAdminRequiredException {@code 409 (Conflict)} if the authority is {@code ROLE_ADMIN}.
+     * @throws BadRequestAlertException {@code 400 (Bad Request)} if the authority is {@code ROLE_USER}, assigned or not.
      */
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
@@ -103,6 +104,10 @@ public class AuthorityResource {
         if (AuthoritiesConstants.ADMIN.equals(id)) {
             // B9: senza ROLE_ADMIN non resterebbe nessun amministratore.
             throw new LastAdminRequiredException();
+        }
+        if (AuthoritiesConstants.USER.equals(id)) {
+            // B11: chi si registra riceve ROLE_USER; senza, i nuovi account nascerebbero senza ruoli.
+            throw new BadRequestAlertException("Built-in authority cannot be deleted", ENTITY_NAME, "builtinauthority");
         }
         authorityRepository.deleteById(id);
         return ResponseEntity.noContent()

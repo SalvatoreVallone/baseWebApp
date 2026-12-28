@@ -9,11 +9,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.basewebapp.IntegrationTest;
 import com.basewebapp.domain.Authority;
 import com.basewebapp.repository.AuthorityRepository;
+import com.basewebapp.repository.UserRepository;
+import com.basewebapp.security.AuthoritiesConstants;
+import com.basewebapp.web.rest.errors.ErrorConstants;
 import jakarta.persistence.EntityManager;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -38,6 +43,9 @@ class AuthorityResourceIT {
 
     @Autowired
     private AuthorityRepository authorityRepository;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Autowired
     private EntityManager em;
@@ -174,6 +182,54 @@ class AuthorityResourceIT {
 
         // Validate the database contains one less item
         assertDecrementedRepositoryCount(databaseSizeBeforeDelete);
+    }
+
+    /** B11: non assegnato, il ruolo si cancellerebbe e chi si registra dopo non ne avrebbe nessuno. */
+    @Test
+    @Transactional
+    void deleteBuiltInAuthority() throws Exception {
+        userRepository.findAll().forEach(user -> user.getAuthorities().clear());
+        em.flush();
+
+        restAuthorityMockMvc
+            .perform(delete(ENTITY_API_URL_ID, AuthoritiesConstants.USER))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.builtinauthority"));
+
+        em.flush();
+        assertThat(authorityRepository.existsById(AuthoritiesConstants.USER)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "", " ", "A B", "A/B", "ROLE_CAFFÈ", "ROLE_USER\n" })
+    @Transactional
+    void createAuthorityWithInvalidName(String name) throws Exception {
+        long databaseSizeBeforeCreate = getRepositoryCount();
+
+        restAuthorityMockMvc
+            .perform(
+                post(ENTITY_API_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(new Authority().name(name)))
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value(ErrorConstants.ERR_VALIDATION))
+            .andExpect(jsonPath("$.fieldErrors.[0].field").value("name"));
+
+        assertSameRepositoryCount(databaseSizeBeforeCreate);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "ROLE_EDITOR", "invoices.read", "a-1" })
+    @Transactional
+    void createAuthorityWithValidName(String name) throws Exception {
+        restAuthorityMockMvc
+            .perform(
+                post(ENTITY_API_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(new Authority().name(name)))
+            )
+            .andExpect(status().isCreated());
     }
 
     protected long getRepositoryCount() {
