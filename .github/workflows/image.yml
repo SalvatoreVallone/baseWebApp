@@ -88,6 +88,22 @@ jobs:
             exit 1
           fi
 
+      - name: 'Entrypoint: profilo vuoto e password da un file CRLF (B10)'
+        # Al posto di java uno script che riporta le variabili ricevute: il valore di prova non è un segreto.
+        run: |
+          mkdir -p entrypoint-ci
+          printf 'prova-crlf-1234\r\n' > entrypoint-ci/password
+          cat > entrypoint-ci/java <<'EOF'
+          #!/bin/bash
+          printf '%q %q\n' "$SPRING_PROFILES_ACTIVE" "$INITIAL_ADMIN_PASSWORD"
+          EOF
+          chmod 755 entrypoint-ci entrypoint-ci/java
+          received="$(docker run --rm -v "$PWD/entrypoint-ci:/ci:ro" -e PATH=/ci:/usr/bin:/bin -e SPRING_PROFILES_ACTIVE= \
+            -e INITIAL_ADMIN_PASSWORD_FILE=/ci/password "$CI_IMAGE" | tail -n 1)"
+          rm -r entrypoint-ci
+          echo "Ricevuto: $received"
+          [ "$received" = 'prod prova-crlf-1234' ] || { echo "::error::Attesi il profilo prod e la password senza fine riga"; exit 1; }
+
       - name: Segreti di prova generati al volo
         # Valori casuali usati solo in questo job: mascherati nei log, mai salvati come artefatti.
         working-directory: src/main/docker/prod

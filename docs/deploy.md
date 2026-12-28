@@ -53,13 +53,13 @@ di `application-prod.yml`; quelle del solo compose servono a `compose.yml` e a C
 
 | Variabile | Server (compose) | Cloud (Cloud Run) | Default | Segreto | Note |
 |-----------|------------------|-------------------|---------|---------|------|
-| `SPRING_PROFILES_ACTIVE` | Obbl. (fissata a `prod` nel compose) | Obbl. | — | No | Solo `prod`: **mai** `secret-samples` né `api-docs` |
+| `SPRING_PROFILES_ACTIVE` | Obbl. (fissata a `prod` nel compose) | Obbl. | — | No | Solo `prod`: **mai** `secret-samples` né `api-docs`. Se è vuota l'entrypoint usa `prod` |
 | `SPRING_DATASOURCE_URL` | Obbl. (fissata nel compose) | Obbl. | `jdbc:postgresql://localhost:5432/baseWebApp` | No | Cloud: endpoint **diretto** di Neon con TLS (§3.3) |
 | `SPRING_DATASOURCE_USERNAME` | Obbl. (fissata: `baseWebApp`) | Obbl. | — | No | |
 | `SPRING_DATASOURCE_PASSWORD` | Obbl. (da `POSTGRES_PASSWORD`) | Obbl. (Secret Manager) | — | **Sì** | L'entrypoint accetta anche `SPRING_DATASOURCE_PASSWORD_FILE` |
 | `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE` | Fac. | Fac. (consigliata `5`) | `10` (Hikari) | No | Da ridurre sui DB gestiti con poche connessioni |
 | `JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET` | Obbl. | Obbl. (Secret Manager) | nessuno: senza valore l'app **non parte** | **Sì** | `openssl rand -base64 64 \| tr -d '\n'`. Se cambia, i token emessi decadono |
-| `INITIAL_ADMIN_PASSWORD` | Obbl. al primo avvio (`.env`), poi si toglie | Obbl. al primo avvio (Secret Manager), poi si toglie | vuota | **Sì** | Prima password di `admin`, da 12 caratteri a 72 byte: `openssl rand -hex 16`. Se serve e manca, l'app **non parte** (§1.5). L'entrypoint accetta anche `INITIAL_ADMIN_PASSWORD_FILE` |
+| `INITIAL_ADMIN_PASSWORD` | Obbl. al primo avvio (`.env`), poi si toglie | Obbl. al primo avvio (Secret Manager), poi si toglie | vuota | **Sì** | Prima password di `admin`, da 12 caratteri a 72 byte: `openssl rand -hex 16`. Se serve e manca, l'app **non parte** (§1.5). Senza caratteri di controllo. L'entrypoint accetta anche `INITIAL_ADMIN_PASSWORD_FILE` e toglie il fine riga finale |
 | `JHIPSTER_MAIL_BASE_URL` | Fac. (il compose usa `https://${SITE_ADDRESS}`) | Fac. (URL `run.app`) | segnaposto | No | Nessun SMTP in prod (§1.7) |
 | `CORS_ALLOWED_ORIGINS` | Fac. | Fac. | vuota = CORS disattivato | No | Origini separate da virgole |
 | `CORS_ALLOWED_ORIGIN_PATTERNS` | Fac. | Fac. | vuota | No | |
@@ -92,7 +92,9 @@ default di `application-prod.yml` e l'avvio fallisce.
 ### 1.3 Rilascio e rollback (manuali, D4)
 
 - **Server**: in `.env` si cambia `APP_IMAGE` con il nuovo tag `sha-…`, poi
-  `docker compose pull && docker compose up -d`. Liquibase applica i changeset all'avvio.
+  `docker compose pull && docker compose up -d`. Liquibase applica i changeset all'avvio. Se la versione cambia
+  anche `src/main/docker/prod/` (compose, `Caddyfile`), **prima** si aggiornano quei file sulla VM: il `.env` resta com'è.
+  È il caso della versione che introduce `INITIAL_ADMIN_PASSWORD` (§1.5).
 - **Cloud**: `gcloud run services update basewebapp --region=<REGION> --image=<…:sha-…>`. Crea
   una revisione nuova cambiando **solo** l'immagine: variabili d'ambiente (compresa
   `JHIPSTER_MAIL_BASE_URL`), segreti e limiti restano quelli della revisione precedente. Se invece
@@ -145,7 +147,8 @@ database: basta impostare la variabile e riavviare.
 **Primo avvio**
 
 1. Generare la password con `openssl rand -hex 16` e metterla in `INITIAL_ADMIN_PASSWORD` (server: §2.4; cloud:
-   §3.4). Meglio non inventarla: il carattere `$` e le sequenze `${…}` vengono sostituiti da Compose e da Spring.
+   §3.4). Meglio non inventarla: il carattere `$` e le sequenze `${…}` vengono sostituiti da Compose e da Spring, e
+   un valore che contiene `${INITIAL_ADMIN_PASSWORD}` fa fallire l'avvio con un errore che lo può mostrare.
 2. Avviare **una sola istanza**: due insieme su un database vuoto possono scontrarsi mentre Liquibase crea le
    sue tabelle, e una delle due esce.
 3. Accedere come `admin` con quella password e cambiarla (pagina *Account → Password*), con una generata e
@@ -155,9 +158,14 @@ database: basta impostare la variabile e riavviare.
 
 Aprire l'accesso pubblico solo dopo il passo 4 resta possibile (§2.6, §3.6), ma non è più necessario.
 
-**Aggiornare un'app già installata.** Se `admin` ha ancora la password predefinita, impostare la variabile **prima**
-di passare alla versione con questo controllo: senza, la nuova versione non parte e il sito resta fermo finché
-non la si imposta o non si torna al tag precedente (§1.3). Se la password è già stata cambiata non serve nulla.
+**Aggiornare un'app già installata.** Se la password di `admin` è già stata cambiata non serve impostare nulla. Se è
+ancora quella predefinita, la variabile va impostata **insieme** alla nuova versione: senza, l'app non parte e il sito
+resta fermo finché non la si imposta o non si torna al tag precedente (§1.3).
+
+- **Server**: per prima cosa aggiornare `src/main/docker/prod/` sulla VM. Il `compose.yml` di prima **non passa la
+  variabile all'app**, che si riavvierebbe di continuo anche con il `.env` giusto. Poi in `.env` aggiungere
+  `INITIAL_ADMIN_PASSWORD=…`, cambiare `APP_IMAGE` ed eseguire `docker compose pull && docker compose up -d`.
+- **Cloud**: creare il segreto e pubblicare immagine e variabile nella stessa revisione (§3.6).
 
 **App già raggiungibile da internet con `admin`/`admin`.** Cambiare la password non basta: chi era entrato ha un
 token che vale fino a 30 giorni. Oltre alla variabile:
@@ -168,20 +176,34 @@ token che vale fino a 30 giorni. Oltre alla variabile:
 **Recupero della password di un amministratore** (in produzione non c'è un server di posta, §1.7). L'account deve
 essere attivo e avere `ROLE_ADMIN`.
 
-1. Sul server, dalla cartella del compose; sul cloud la stessa query si esegue dalla console del database:
+1. Preparare la nuova password **prima** di toccare il database, senza ancora riavviare (server: `INITIAL_ADMIN_PASSWORD` in
+   `.env`; cloud: segreto e permesso di §3.6).
+2. Sul server, dalla cartella del compose; sul cloud la stessa query si esegue dalla console del database:
 
    ```bash
    docker compose exec postgresql psql -U baseWebApp -d baseWebApp \
      -c "update jhi_user set password_hash = 'RESET' where login = '<login>'"
    ```
 
-   Deve rispondere `UPDATE 1`. Da qui nessuno entra con quell'account; le altre persone continuano a usare l'app.
-2. Impostare un nuovo `INITIAL_ADMIN_PASSWORD` e riavviare (server: `docker compose up -d`). Senza la variabile l'app
-   non parte: `An administrator is waiting for a new password: set INITIAL_ADMIN_PASSWORD…`.
-3. Accedere, cambiare la password e togliere la variabile, come nei passi 3 e 4 del primo avvio.
+   Deve rispondere `UPDATE 1`. Da qui nessuno accede con la password di quell'account.
+3. **Subito dopo** riavviare con la variabile (server: `docker compose up -d`; cloud: `gcloud run services update` di §3.6).
+   Nel frattempo gli altri usano l'app solo finché resta accesa: un avvio senza la variabile fallisce con
+   `An administrator is waiting for a new password: set INITIAL_ADMIN_PASSWORD…`. Sul cloud, con `--min-instances=0`,
+   basta un avvio a freddo.
+4. Accedere, cambiare la password e togliere la variabile, come nei passi 3 e 4 del primo avvio.
+
+Se nei log all'avvio compare `There is no active administrator`, nessun account attivo ha `ROLE_ADMIN` e l'app parte
+lo stesso. Si usa la stessa procedura su un account che ha il ruolo, aggiungendo `activated = true` alla query:
+`set password_hash = 'RESET', activated = true`.
 
 **Se l'app non parte** il compose la riavvia di continuo (`restart: unless-stopped`) e `docker compose up -d` resta in
-attesa o segnala `app` come non healthy. Il motivo si legge con `docker compose logs app`.
+attesa o segnala `app` come non healthy. Il motivo si legge con `docker compose logs app`. Se chiede
+`INITIAL_ADMIN_PASSWORD` ma in `.env` c'è, controllare che arrivi all'app, senza stampare il valore:
+
+```bash
+docker compose config | grep -c INITIAL_ADMIN_PASSWORD                  # 0: compose.yml vecchio, da aggiornare
+docker compose config | grep INITIAL_ADMIN_PASSWORD | grep -vc '""$'    # 0: valore vuoto in .env
+```
 
 ### 1.6 Smoke test
 
@@ -527,6 +549,21 @@ gcloud run deploy basewebapp \
    --role=roles/run.invoker` (oppure un nuovo deploy con `--allow-unauthenticated`). Un vincolo
    dell'organizzazione sulla condivisione per dominio può impedirlo: da verificare in B4a.
 5. `smoke-test.sh https://<servizio>.run.app --no-http-redirect --default-accounts`.
+
+**Impostare di nuovo la password iniziale**, per aggiornare un'app che ha ancora `admin`/`admin` o per il recupero (§1.5):
+il passo 3 ha cancellato il segreto, quindi si ricrea con il suo permesso.
+
+```bash
+openssl rand -hex 16 | tr -d '\n' | gcloud secrets create basewebapp-initial-admin --data-file=-
+gcloud secrets add-iam-policy-binding basewebapp-initial-admin \
+  --member='serviceAccount:<service-account-del-servizio>' --role='roles/secretmanager.secretAccessor'
+# recupero: ora la query di §1.5, poi subito il comando seguente
+gcloud run services update basewebapp --region=<REGION> \
+  --update-secrets=INITIAL_ADMIN_PASSWORD=basewebapp-initial-admin:latest
+```
+
+Per un aggiornamento si aggiunge `--image=<…:sha-…>` all'ultimo comando: immagine e variabile arrivano nella stessa
+revisione. Poi si leggono, cambiano e tolgono password e segreto come nei passi 2 e 3.
 
 ### 3.7 Limiti del target cloud
 
