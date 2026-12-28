@@ -118,7 +118,7 @@
       "pattern": "Questo campo dovrebbe corrispondere al modello {{ pattern }}.",
       "number": "Questo campo dovrebbe essere un numero.",
       "datetimelocal": "Questo campo dovrebbe essere data e ora.",
-      "patternAuthority": "Questo campo può contenere solo lettere non accentate, cifre, punti, trattini e trattini bassi, senza spazi.",
+      "patternAuthority": "Questo campo può contenere solo lettere non accentate, cifre, punti, trattini e trattini bassi, senza spazi, con almeno una lettera o una cifra.",
       "patternLogin": "Questo campo può contenere solo lettere, cifre e indirizzi email."
     },
     "filters": {

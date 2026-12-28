@@ -118,7 +118,7 @@
       "pattern": "This field should follow pattern for {{ pattern }}.",
       "number": "This field should be a number.",
       "datetimelocal": "This field should be a date and time.",
-      "patternAuthority": "This field can only contain letters, digits, dots, hyphens and underscores, without spaces.",
+      "patternAuthority": "This field can only contain letters, digits, dots, hyphens and underscores, without spaces, and needs at least one letter or digit.",
       "patternLogin": "This field can only contain letters, digits and e-mail addresses."
     },
     "filters": {

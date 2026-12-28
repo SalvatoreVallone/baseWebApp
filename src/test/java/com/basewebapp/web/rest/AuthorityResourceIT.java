@@ -201,7 +201,7 @@ class AuthorityResourceIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "", " ", "A B", "A/B", "ROLE_CAFFÈ", "ROLE_USER\n" })
+    @ValueSource(strings = { "", " ", "A B", "A/B", "ROLE_CAFFÈ", "ROLE_USER\n", ".", "..", "_-." })
     @Transactional
     void createAuthorityWithInvalidName(String name) throws Exception {
         long databaseSizeBeforeCreate = getRepositoryCount();
@@ -220,7 +220,7 @@ class AuthorityResourceIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "ROLE_EDITOR", "invoices.read", "a-1" })
+    @ValueSource(strings = { "ROLE_EDITOR", "invoices.read", "a-1", ".a", "__1" })
     @Transactional
     void createAuthorityWithValidName(String name) throws Exception {
         restAuthorityMockMvc

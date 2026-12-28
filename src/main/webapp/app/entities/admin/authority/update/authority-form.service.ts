@@ -33,8 +33,8 @@ export class AuthorityFormService {
     return new FormGroup<AuthorityFormGroupContent>({
       name: new FormControl(authorityRawValue.name, {
         nonNullable: true,
-        // B11: gli stessi caratteri del backend: altri (spazi, barre) rendono il ruolo impossibile da aprire o cancellare.
-        validators: [Validators.required, Validators.maxLength(50), Validators.pattern('^[A-Za-z0-9_.-]+$')],
+        // B11: la stessa regola del backend: spazi, barre o soli punti rendono il ruolo impossibile da aprire o cancellare.
+        validators: [Validators.required, Validators.maxLength(50), Validators.pattern('^[_.-]*[A-Za-z0-9][A-Za-z0-9_.-]*$')],
       }),
     });
   }
