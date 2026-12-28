@@ -117,6 +117,7 @@ ac11() {
             echo "ACME_EMAIL=ci@example.org"
             echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)"
             echo "JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET=$(openssl rand -base64 64 | tr -d '\n')"
+            echo "INITIAL_ADMIN_PASSWORD=$(openssl rand -hex 16)"
         } > "$prod/.env"
     )
     trap arresta_compose EXIT
@@ -132,7 +133,7 @@ ac11() {
     done
     [[ "$(curl -sfk https://localhost/management/health || true)" == *'"status":"UP"'* ]] || errore "l'app non risponde dietro Caddy dopo ${i} s"
     passo "AC11 smoke test"
-    bash "$prod/smoke-test.sh" https://localhost --insecure
+    bash "$prod/smoke-test.sh" https://localhost --insecure --default-accounts
     passo "AC11 titolo della pagina"
     local titolo
     titolo="$(curl -sfk https://localhost/ | grep -o '<title>[^<]*</title>' | head -n 1)"

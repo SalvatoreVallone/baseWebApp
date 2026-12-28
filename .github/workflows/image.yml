@@ -94,8 +94,10 @@ jobs:
         run: |
           jwt="$(openssl rand -base64 64 | tr -d '\n')"
           db_password="$(openssl rand -hex 32)"
+          admin_password="$(openssl rand -hex 16)"
           echo "::add-mask::$jwt"
           echo "::add-mask::$db_password"
+          echo "::add-mask::$admin_password"
           umask 077
           {
             echo "APP_IMAGE=$CI_IMAGE"
@@ -104,6 +106,7 @@ jobs:
             echo "ACME_EMAIL=ci@example.org"
             echo "POSTGRES_PASSWORD=$db_password"
             echo "JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET=$jwt"
+            echo "INITIAL_ADMIN_PASSWORD=$admin_password"
           } > .env
           grep -v '^JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET=' .env > nojwt.env
 
@@ -124,6 +127,40 @@ jobs:
             echo "::error::compose accetta una configurazione senza segreto JWT"; exit 1
           fi
           grep -q JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET nojwt.err
+
+      - name: "Scenario server: su un database nuovo, senza password iniziale, l'app non parte (B10)"
+        # admin/admin non deve mai essere raggiungibile: l'app termina, nomina la variabile e non apre la porta.
+        working-directory: src/main/docker/prod
+        run: |
+          set -a; . ./.env; set +a
+          docker compose up -d --wait postgresql
+          network="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$(docker compose ps -q postgresql)")"
+          docker run -d --name app-noadmin --network "$network" \
+            -e SPRING_PROFILES_ACTIVE=prod \
+            -e SPRING_DATASOURCE_URL=jdbc:postgresql://postgresql:5432/baseWebApp \
+            -e SPRING_DATASOURCE_USERNAME=baseWebApp \
+            -e SPRING_DATASOURCE_PASSWORD="$POSTGRES_PASSWORD" \
+            -e JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET \
+            "$CI_IMAGE" > /dev/null
+          port=closed
+          for _ in $(seq 1 600); do
+            [ "$(docker inspect -f '{{.State.Running}}' app-noadmin)" = true ] || break
+            if docker exec app-noadmin bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' 2> /dev/null; then port=open; break; fi
+            sleep 0.3
+          done
+          running="$(docker inspect -f '{{.State.Running}}' app-noadmin)"
+          code="$(docker inspect -f '{{.State.ExitCode}}' app-noadmin)"
+          docker logs app-noadmin > noadmin.log 2>&1
+          docker rm -f app-noadmin > /dev/null
+          echo "Porta: $port, in esecuzione: $running, exit code: $code"
+          [ "$port" = closed ] || { echo "::error::L'app ha aperto la porta con admin/admin attivo"; exit 1; }
+          [ "$running" = false ] && [ "$code" -ne 0 ] || { echo "::error::L'app non è terminata con errore"; tail -50 noadmin.log; exit 1; }
+          grep -m 1 -o 'The administrator still has the default password: set INITIAL_ADMIN_PASSWORD.*' noadmin.log || {
+            echo "::error::Il log non nomina INITIAL_ADMIN_PASSWORD"; tail -50 noadmin.log; exit 1
+          }
+          active="$(docker compose exec -T postgresql psql -U baseWebApp -d baseWebApp -tAc 'select count(*) from jhi_user where activated')"
+          [ "$active" = 2 ] || { echo "::error::L'avvio fallito ha cambiato gli account ($active attivi, attesi 2)"; exit 1; }
+          rm noadmin.log
 
       - name: 'Scenario server: avvio del compose'
         # Prima Postgres, poi l'app da sola (per misurarne l'avvio senza il ritardo dell'healthcheck),
@@ -157,8 +194,29 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: 'Scenario server: smoke test (AC4)'
-        run: bash src/main/docker/prod/smoke-test.sh https://localhost --insecure
+      - name: "Scenario server: l'amministratore entra con la password iniziale (B10)"
+        # Prima dello smoke test, che alla fine blocca il login da questo indirizzo. Il corpo passa da stdin:
+        # la password non compare tra gli argomenti dei processi.
+        working-directory: src/main/docker/prod
+        run: |
+          set -a; . ./.env; set +a
+          status="$(jq -n '{username: "admin", password: env.INITIAL_ADMIN_PASSWORD}' |
+            curl -sk -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @- https://localhost/api/authenticate)"
+          [ "$status" = 200 ] || { echo "::error::Login di admin con la password iniziale: $status"; exit 1; }
+
+      - name: 'Scenario server: smoke test (AC4, B10)'
+        run: bash src/main/docker/prod/smoke-test.sh https://localhost --insecure --default-accounts
+
+      - name: 'Scenario server: password iniziale assente dai log (B10)'
+        working-directory: src/main/docker/prod
+        run: |
+          set -a; . ./.env; set +a
+          docker compose logs --no-color > server.log 2>&1
+          grep -q 'password set from INITIAL_ADMIN_PASSWORD' server.log || { echo "::error::Il log non riporta il cambio della password"; exit 1; }
+          if grep -qF "$INITIAL_ADMIN_PASSWORD" server.log; then
+            echo "::error::Il log contiene la password iniziale"; exit 1
+          fi
+          rm server.log
 
       - name: 'Scenario server: memoria dopo lo smoke test (AC9)'
         working-directory: src/main/docker/prod
@@ -209,8 +267,9 @@ jobs:
         if: always()
         working-directory: src/main/docker/prod
         run: |
+          docker rm -f app-noadmin > /dev/null 2>&1 || true
           docker compose down -v || true
-          rm -f .env nojwt.env nojwt.err
+          rm -f .env nojwt.env nojwt.err noadmin.log server.log
 
       - name: 'Scenario cloud: Postgres con TLS'
         # Certificato autofirmato valido un giorno, generato qui. L'immagine Postgres richiede che la
@@ -222,10 +281,15 @@ jobs:
           chmod 600 pg-tls/server.key
           db_password="$(openssl rand -hex 32)"
           jwt="$(openssl rand -base64 64 | tr -d '\n')"
+          admin_password="$(openssl rand -hex 16)"
           echo "::add-mask::$db_password"
           echo "::add-mask::$jwt"
-          echo "CLOUD_DB_PASSWORD=$db_password" >> "$GITHUB_ENV"
-          echo "CLOUD_JWT=$jwt" >> "$GITHUB_ENV"
+          echo "::add-mask::$admin_password"
+          {
+            echo "CLOUD_DB_PASSWORD=$db_password"
+            echo "CLOUD_JWT=$jwt"
+            echo "CLOUD_ADMIN_PASSWORD=$admin_password"
+          } >> "$GITHUB_ENV"
           docker network create cloud-ci
           docker run -d --name pg-tls --network cloud-ci \
             -e POSTGRES_USER=baseWebApp -e POSTGRES_DB=baseWebApp -e POSTGRES_PASSWORD="$db_password" \
@@ -251,10 +315,11 @@ jobs:
         run: |
           SPRING_DATASOURCE_PASSWORD="$CLOUD_DB_PASSWORD" \
           JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET="$CLOUD_JWT" \
+          INITIAL_ADMIN_PASSWORD="$CLOUD_ADMIN_PASSWORD" \
           docker run -d --name app-cloud --network cloud-ci --memory 1g -p 127.0.0.1:8081:8080 \
             -e PORT=8080 -e SPRING_PROFILES_ACTIVE -e SPRING_DATASOURCE_URL -e SPRING_DATASOURCE_USERNAME \
             -e SPRING_DATASOURCE_PASSWORD -e SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE \
-            -e JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET -e JAVA_OPTS \
+            -e JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET -e INITIAL_ADMIN_PASSWORD -e JAVA_OPTS \
             "$CI_IMAGE"
           started="$(date -d "$(docker inspect -f '{{.State.StartedAt}}' app-cloud)" +%s.%N)"
           for _ in $(seq 1 180); do
@@ -265,6 +330,11 @@ jobs:
             echo "::error::L'app (scenario cloud) non è UP"; docker logs --tail 200 app-cloud; exit 1
           }
           seconds="$(awk -v now="$(date +%s.%N)" -v start="$started" 'BEGIN { printf "%.1f", now - start }')"
+          docker logs app-cloud > cloud.log 2>&1
+          if grep -qF "$CLOUD_ADMIN_PASSWORD" cloud.log; then
+            echo "::error::Il log contiene la password iniziale"; exit 1
+          fi
+          rm cloud.log
           # Connessioni dell'app (TCP, non la sessione psql locale): tutte cifrate.
           read -r total encrypted < <(docker exec pg-tls psql -U baseWebApp -d baseWebApp -tA -F ' ' -c "
             select count(*), count(*) filter (where s.ssl)
