@@ -36,6 +36,7 @@ file_env 'SPRING_LIQUIBASE_URL'
 file_env 'SPRING_LIQUIBASE_USER'
 file_env 'SPRING_LIQUIBASE_PASSWORD'
 file_env 'JHIPSTER_REGISTRY_PASSWORD'
+file_env 'INITIAL_ADMIN_PASSWORD'
 
 # -XX:-UseBASE64Intrinsics turns off the JVM's hardware-accelerated Base64 decoding, to mitigate Java4Shell (CVE-2026-114938,
 # https://openjdk.org/groups/vulnerability/advisories/2026-11-17) until the JDK of the image is patched. It only costs Base64

@@ -39,6 +39,9 @@ services:
       SPRING_DATASOURCE_USERNAME: baseWebApp
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?impostare POSTGRES_PASSWORD in .env}
       JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET: ${JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET:?impostare JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET in .env}
+      # Prima password dell'amministratore (B10): serve solo al primo avvio, poi si toglie da .env. Se manca
+      # quando serve, l'app non parte e lo scrive nei log.
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
       # Base degli URL nelle email: nessun SMTP in prod (D5), resta comunque coerente col dominio.
       JHIPSTER_MAIL_BASE_URL: https://${SITE_ADDRESS}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}

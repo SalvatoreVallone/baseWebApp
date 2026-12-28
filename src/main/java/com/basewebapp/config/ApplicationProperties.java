@@ -56,6 +56,12 @@ public class ApplicationProperties {
         /** Attesa minima fra due email di reset della password allo stesso account (B11); zero per non averne. */
         private Duration passwordResetInterval = Duration.ofMinutes(2);
 
+        /**
+         * Password da dare in produzione all'amministratore che ha ancora quella predefinita (B10); vuota se non
+         * serve. La legge solo {@code DefaultAccountsGuard}, all'avvio.
+         */
+        private String initialAdminPassword;
+
         public LoginRateLimit getLoginRateLimit() {
             return loginRateLimit;
         }
@@ -70,6 +76,14 @@ public class ApplicationProperties {
 
         public void setPasswordResetInterval(Duration passwordResetInterval) {
             this.passwordResetInterval = passwordResetInterval;
+        }
+
+        public String getInitialAdminPassword() {
+            return initialAdminPassword;
+        }
+
+        public void setInitialAdminPassword(String initialAdminPassword) {
+            this.initialAdminPassword = initialAdminPassword;
         }
 
         /**

@@ -211,6 +211,9 @@ application:
       max-tracked-clients: ${ACCOUNT_RATE_LIMIT_MAX_TRACKED_CLIENTS:10000}
     # Attesa minima fra due email di reset allo stesso account (B11); 0 per non averne.
     password-reset-interval: ${PASSWORD_RESET_INTERVAL:2m}
+    # Prima password dell'amministratore (B10): da 12 caratteri a 72 byte, serve solo finché `admin` ha la
+    # password predefinita (docs/deploy.md §1.5). Mai un valore qui: arriva dall'ambiente.
+    initial-admin-password: ${INITIAL_ADMIN_PASSWORD:}
 
 # Starter AI/ML (B5, D7-B): il provider mock è attivo per default e in produzione va spento
 # (README dello starter, "Configurazione"). I provider reali si dichiarano sotto platform.ai.rest.*.
