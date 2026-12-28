@@ -322,7 +322,7 @@ consumer che scrive direttamente con `UserRepository` aggira il controllo.
 `DefaultAccountsGuard` li controlla a ogni avvio, dopo Liquibase e prima di aprire la porta: l'admin riceve
 `INITIAL_ADMIN_PASSWORD`, ogni altro account con una password predefinita viene disattivato con una password casuale. Se
 la variabile serve e manca, l'app non parte. Prende lo stesso lock dell'ultimo admin. Procedure in
-[`deploy.md`](deploy.md) §1.5.
+[`deploy.md`](deploy.md) §1.5. Home e registrazione suggeriscono quegli account solo fuori produzione.
 
 **Rigenerazione di JHipster.** Sono modificati a mano, e vanno ricontrollati, `SecurityConfiguration`,
 `SecurityJwtConfiguration`, `CacheConfiguration`, `User` (`@DynamicUpdate`), `UserService`,
@@ -331,7 +331,7 @@ la variabile serve e manca, l'app non parte. Prende lo stesso lock dell'ultimo a
 (senza cache), `UserResource`, `AccountResource`, `AdminUserDTO`, `Authority` (`@Pattern` sul nome), `MailService`,
 `LoggingAspect`, `SecurityMetersService`, `application-prod.yml` e, nel frontend, i form di registrazione, nuova password,
 cambio password e authority. Da B10 anche `src/main/docker/app.yml` e `src/main/docker/jib/entrypoint.sh`
-(`INITIAL_ADMIN_PASSWORD`); la stessa variabile è in `application-prod.yml`.
+(`INITIAL_ADMIN_PASSWORD`); la stessa variabile è in `application-prod.yml`. Nel frontend anche `home` e `register` (suggerimento degli account predefiniti).
 `UserAccessIT` e `UserAccessTokenIT` falliscono se i ruoli tornano a venire dal token.
 
 **Nei test.** Un token costruito a mano deve avere un `userId` di un utente presente nel database. Nei

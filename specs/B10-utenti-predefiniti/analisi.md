@@ -60,6 +60,9 @@ In produzione non c'è un server di posta (`deploy.md` §1.7): un link di reset 
 - **R10 Configurazione.** La variabile arriva all'app con entrambi i target di `deploy.md`, anche da file
   (`INITIAL_ADMIN_PASSWORD_FILE`). Nel compose di produzione è facoltativa: serve solo al primo avvio.
 - **R11 Documentazione.** Il primo avvio non richiede più tunnel SSH o proxy per cambiare la password.
+- **R12 Suggerimento nelle pagine pubbliche** *(aggiunto durante lo sviluppo, 2026-12-28)*. Home e registrazione mostravano a
+  chiunque, anche in produzione, di provare `admin`/`admin` e `user`/`user`. In produzione resta solo il link per accedere; vale
+  "produzione" anche finché `/management/info` non ha risposto o se non dice il profilo. In sviluppo e test non cambia nulla.
 
 ## Fuori ambito
 
@@ -94,6 +97,9 @@ In produzione non c'è un server di posta (`deploy.md` §1.7): un link di reset 
   `--default-accounts` nello scenario server; `verifica-consumer.sh` lo lancia sul consumer creato.
 - **AC14** — Data `docs/deploy.md`, allora descrive primo avvio, aggiornamento di un'app già installata e recupero, e
   `INITIAL_ADMIN_PASSWORD` è nella tabella delle variabili; `controlla-append-only.mjs` è verde.
+- **AC15** *(aggiunto durante lo sviluppo)* — Data la build di produzione, quando si aprono home e registrazione in `it` e `en`,
+  allora non compaiono gli account predefiniti e c'è il link per accedere, senza frasi a metà; con il profilo `dev` il
+  suggerimento c'è ancora.
 
 ## Impatti
 
@@ -103,7 +109,7 @@ In produzione non c'è un server di posta (`deploy.md` §1.7): un link di reset 
 | Modello dati / JDL | Nessuno: cambiano solo valori di `jhi_user`, all'avvio | `docs/guida-entita-jdl.md` §3 |
 | Sicurezza (accessi, log, dati sensibili) | Chiude l'accesso con credenziali note. Nuovo segreto, usato una sola volta | `docs/sicurezza.md` §4, §6, §8 |
 | Configurazione e deploy | `application.security.initial-admin-password`, letta in `application-prod.yml` da `INITIAL_ADMIN_PASSWORD`; `compose.yml`, `.env.example`, `entrypoint.sh`, `app.yml`, workflow `image` e `smoke` | `docs/deploy.md` §1.2, §1.5, §2.4, §2.6, §3.4–§3.6 |
-| Frontend | Nessuno | — |
+| Frontend | `home` e `register`: suggerimento degli account predefiniti solo fuori produzione (R12) | `ProfileService`, come `navbar.ts` |
 | Starter AI/ML | Nessuno | — |
 | Consumer | Ricevono tutto con `update-from-base`. Prima di aggiornare un'app installata va impostata la variabile, se `admin` ha ancora la password predefinita | `docs/create-app.md` §4, §5 |
 
@@ -115,7 +121,7 @@ basta la variabile, in ognuno dei due ambienti previsti (sito e anteprima). Da r
 
 ## Testi e chiavi i18n
 
-Nessuna chiave: gli unici testi nuovi sono messaggi di avvio, in inglese come tutti i log.
+Nessuna chiave nuova: per R12 il link usa `login.title` ("Accedi", "Sign in"), già presente. Gli unici testi nuovi sono messaggi di avvio, in inglese come tutti i log.
 
 | Caso | Testo |
 |------|-------|

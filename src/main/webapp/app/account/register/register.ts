@@ -1,10 +1,11 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
-import { AfterViewInit, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { ProfileService } from 'app/layouts/profiles/profile.service';
 import { EMAIL_ALREADY_USED_TYPE, LOGIN_ALREADY_USED_TYPE } from 'app/shared/jhipster/error.constants';
 import { TranslateDirective } from 'app/shared/language';
 import { passwordMaxBytes } from '../password/password-max-bytes.validator';
@@ -20,7 +21,7 @@ const TOO_MANY_REQUESTS: number = HttpStatusCode.TooManyRequests;
   imports: [TranslateDirective, TranslatePipe, RouterLink, ReactiveFormsModule, PasswordStrengthBar],
   templateUrl: './register.html',
 })
-export default class Register implements AfterViewInit {
+export default class Register implements OnInit, AfterViewInit {
   readonly login = viewChild.required<ElementRef>('login');
 
   readonly doNotMatch = signal(false);
@@ -30,6 +31,8 @@ export default class Register implements AfterViewInit {
   /** B11: il backend ha respinto la richiesta per il limite di richieste (429). */
   readonly rateLimited = signal(false);
   readonly success = signal(false);
+  /** B10: gli account predefiniti si suggeriscono solo fuori produzione; finché il profilo non è noto vale produzione. */
+  readonly inProduction = signal(true);
 
   registerForm = new FormGroup({
     login: new FormControl('', {
@@ -57,6 +60,11 @@ export default class Register implements AfterViewInit {
 
   private readonly translateService = inject(TranslateService);
   private readonly registerService = inject(RegisterService);
+  private readonly profileService = inject(ProfileService);
+
+  ngOnInit(): void {
+    this.profileService.getProfileInfo().subscribe(({ inProduction }) => this.inProduction.set(inProduction ?? true));
+  }
 
   ngAfterViewInit(): void {
     this.login().nativeElement.focus();
