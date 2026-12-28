@@ -30,6 +30,7 @@ import com.basewebapp.repository.UserRepository;
 import com.basewebapp.security.ApiAuthorizationCustomizer;
 import com.basewebapp.security.AuthoritiesConstants;
 import com.basewebapp.security.access.AccessAudit;
+import com.basewebapp.security.access.PermissionCatalog;
 import com.basewebapp.security.access.PermissionContributor;
 import com.basewebapp.security.access.UserAccessService;
 import com.basewebapp.service.LastAdminException;
@@ -47,6 +48,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -134,6 +136,9 @@ class RoleResourceIT {
     private RoleService roleService;
 
     @Autowired
+    private PermissionCatalog permissionCatalog;
+
+    @Autowired
     private UserService userService;
 
     @Autowired
@@ -176,6 +181,7 @@ class RoleResourceIT {
     @BeforeEach
     void init() throws Exception {
         transaction = new TransactionTemplate(transactionManager);
+        deleteRoles();
         initialAdmins = userAccessRepository.findActiveAdminIds();
         createUser(ADMIN, AuthoritiesConstants.ADMIN);
         adminToken = login(ADMIN);
@@ -194,6 +200,11 @@ class RoleResourceIT {
             .map(User::getLogin)
             .filter(login -> login.startsWith(PREFIX))
             .forEach(userService::deleteUser);
+        deleteRoles();
+    }
+
+    /** Anche prima di ogni prova: un'app può avere dei ruoli iniziali, creati all'avvio del contesto. */
+    private void deleteRoles() {
         transaction.executeWithoutResult(status -> {
             jdbcTemplate.update("delete from app_role_permission");
             // Senza padri le righe si cancellano in qualsiasi ordine.
@@ -373,7 +384,10 @@ class RoleResourceIT {
 
         RoleDTO owner = root("Owner");
         assertThat(owner.administrator()).isTrue();
-        assertThat(owner.permissions()).containsExactly("test.print", "test.read", "test.write");
+        // Tutto il catalogo: quelli di prova e quelli che l'app dichiara.
+        assertThat(owner.permissions())
+            .contains("test.print", "test.read", "test.write")
+            .containsExactlyElementsOf(new TreeSet<>(permissionCatalog.codes()));
         createUser(ALICE, owner.code());
         String token = login(ALICE);
         call(HttpMethod.GET, ADMIN_ONLY, token).andExpect(status().isOk());
@@ -382,7 +396,7 @@ class RoleResourceIT {
         call(HttpMethod.GET, ROLES, token).andExpect(status().isOk());
         call(HttpMethod.GET, "/api/account", token)
             .andExpect(jsonPath("$.authorities", containsInAnyOrder(owner.code(), AuthoritiesConstants.ADMIN)))
-            .andExpect(jsonPath("$.permissions.length()").value(3));
+            .andExpect(jsonPath("$.permissions.length()").value(permissionCatalog.codes().size()));
     }
 
     @Test
@@ -549,15 +563,15 @@ class RoleResourceIT {
     void catalogShouldBelongToTheAdministratorAndToNobodyElse() throws Exception {
         call(HttpMethod.GET, "/api/v1/permissions", adminToken)
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[*].code", contains("test.read", "test.write", "test.print")))
-            .andExpect(jsonPath("$[0].area").value("test"))
-            .andExpect(jsonPath("$[0].areaKey").value("permissionArea.test"))
-            .andExpect(jsonPath("$[0].labelKey").value("permission.test.read.label"))
-            .andExpect(jsonPath("$[0].descriptionKey").value("permission.test.read.description"));
+            .andExpect(jsonPath("$.length()").value(permissionCatalog.codes().size()))
+            .andExpect(jsonPath("$[?(@.area == 'test')].code", contains("test.read", "test.write", "test.print")))
+            .andExpect(jsonPath("$[?(@.code == 'test.read')].areaKey", contains("permissionArea.test")))
+            .andExpect(jsonPath("$[?(@.code == 'test.read')].labelKey", contains("permission.test.read.label")))
+            .andExpect(jsonPath("$[?(@.code == 'test.read')].descriptionKey", contains("permission.test.read.description")));
         call(HttpMethod.GET, ROLES, adminToken)
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[*].code", containsInAnyOrder(AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER)))
-            .andExpect(jsonPath("$[?(@.code == 'ROLE_ADMIN')].permissions.length()", contains(3)))
+            .andExpect(jsonPath("$[?(@.code == 'ROLE_ADMIN')].permissions.length()", contains(permissionCatalog.codes().size())))
             .andExpect(jsonPath("$[?(@.code == 'ROLE_ADMIN')].administrator", contains(true)))
             .andExpect(jsonPath("$[?(@.code == 'ROLE_USER')].permissions[*]", empty()))
             .andExpect(jsonPath("$[?(@.code == 'ROLE_USER')].administrator", contains(false)))

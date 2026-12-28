@@ -98,6 +98,7 @@ class InitialRolesIT {
     @BeforeEach
     void init() {
         transaction = new TransactionTemplate(transactionManager);
+        deleteRoles();
         appender.start();
         logger.addAppender(appender);
     }
@@ -105,6 +106,11 @@ class InitialRolesIT {
     @AfterEach
     void cleanup() {
         logger.detachAppender(appender);
+        deleteRoles();
+    }
+
+    /** Anche prima di ogni prova: un'app può avere dei ruoli iniziali, creati all'avvio del contesto. */
+    private void deleteRoles() {
         transaction.executeWithoutResult(status -> {
             jdbcTemplate.update("delete from app_initial_role");
             jdbcTemplate.update("delete from app_role_permission");
