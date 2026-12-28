@@ -81,11 +81,16 @@ ac8() {
     done
 }
 
+# Cancella la configurazione di prova dei permessi (anche in caso di errore): non deve restare nel consumer.
+prova_permessi="src/main/java/$(tr . / <<< "$package_name")/config/ProvaPermessiConfiguration.java"
+togli_prova_permessi() {
+    rm -f "$consumer/$prova_permessi"
+}
+
 permessi() {
     passo "Permessi e ruoli iniziali propri"
-    local config
-    config="src/main/java/$(tr . / <<< "$package_name")/config/ProvaPermessiConfiguration.java"
-    cat > "$config" << EOF
+    trap togli_prova_permessi EXIT
+    cat > "$prova_permessi" << EOF
 package $package_name.config;
 
 import $package_name.security.access.InitialRole;
@@ -114,7 +119,8 @@ class ProvaPermessiConfiguration {
 EOF
     ./mvnw "${mvn_args[@]}" -DskipUTs -Dcheckstyle.skip test-compile failsafe:integration-test failsafe:verify \
         -Dit.test=RoleResourceIT,InitialRolesIT,UserAccessIT,ApiAuthorizationMatrixIT
-    rm "$config"
+    togli_prova_permessi
+    trap - EXIT
     for t in RoleResourceIT InitialRolesIT UserAccessIT ApiAuthorizationMatrixIT; do
         test_verde "$t"
     done
