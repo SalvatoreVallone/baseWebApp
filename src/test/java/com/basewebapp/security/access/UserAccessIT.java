@@ -561,6 +561,19 @@ class UserAccessIT {
         call(ADMIN_ONLY, token).andExpect(status().isOk());
     }
 
+    /** B9c: le due modifiche mirate non passano da {@code updateUser}, quindi il controllo va provato anche lì. */
+    @Test
+    void lastAdminShouldBeKeptByTheServiceOfManagedUsers() {
+        User alice = createUser(ALICE, AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER);
+        setActivated(initialAdmins, false);
+        Set<String> onlyUser = Set.of(AuthoritiesConstants.USER);
+
+        assertThatThrownBy(() -> userService.deactivateUser(alice.getId())).isInstanceOf(LastAdminException.class);
+        assertThatThrownBy(() -> userService.replaceRoles(alice.getId(), onlyUser)).isInstanceOf(LastAdminException.class);
+
+        assertStored(alice, true, AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER);
+    }
+
     @Test
     void lastAdminShouldStillBeEditable() throws Exception {
         User alice = createUser(ALICE, AuthoritiesConstants.ADMIN);

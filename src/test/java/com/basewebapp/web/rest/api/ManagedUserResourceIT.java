@@ -82,6 +82,9 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.authorization.AuthorizationDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -139,6 +142,9 @@ class ManagedUserResourceIT {
 
     @Autowired
     private ObjectMapper om;
+
+    @Autowired
+    private ManagedUserResource managedUserResource;
 
     @Autowired
     private RoleService roleService;
@@ -381,6 +387,21 @@ class ManagedUserResourceIT {
         call(HttpMethod.DELETE, "/api/admin/users/" + WAITER, bossToken).andExpect(status().isForbidden());
     }
 
+    /**
+     * La regola per percorso ferma già le richieste: la seconda barriera, {@code @PreAuthorize}, si vede solo chiamando il
+     * controller. Il servizio rifiuterebbe comunque, ma con un'altra eccezione.
+     */
+    @Test
+    void controllerShouldCheckThePermissionByItself() {
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(BOSS, null, AuthoritiesConstants.USER));
+        try {
+            assertThatThrownBy(() -> managedUserResource.getAssignableRoles()).isInstanceOf(AuthorizationDeniedException.class);
+            assertThatThrownBy(() -> managedUserResource.deactivateManagedUser(WAITER)).isInstanceOf(AuthorizationDeniedException.class);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
     @Test
     void administratorShouldManageEverybodyButHimself() throws Exception {
         String token = login(ADMIN);
@@ -445,6 +466,16 @@ class ManagedUserResourceIT {
     void sortShouldAcceptOnlyVisibleProperties(String property) throws Exception {
         call(HttpMethod.GET, MANAGED_USERS + "?sort=" + property, bossToken).andExpect(status().isBadRequest());
         call(HttpMethod.GET, MANAGED_USERS + "?sort=login&sort=" + property + ",desc", bossToken).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void pageOutOfRangeShouldBeABadRequest() throws Exception {
+        call(HttpMethod.GET, MANAGED_USERS + "?page=2147483647&size=2000", bossToken)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.http.400"))
+            .andExpect(jsonPath("$.detail").value("Page out of range"));
+        // L'ultima pagina ammessa: è solo vuota.
+        list(bossToken, "page=1073741&size=2000").andExpect(jsonPath("$", empty())).andExpect(header().string("X-Total-Count", "2"));
     }
 
     /** Un ruolo dato fra la query della pagina e quella dei ruoli: la risposta non deve mostrarlo. */
