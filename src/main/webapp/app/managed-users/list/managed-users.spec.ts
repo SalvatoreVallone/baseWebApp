@@ -50,6 +50,7 @@ describe('Managed users page (B9c)', () => {
   function render(): HTMLElement {
     fixture = TestBed.createComponent(ManagedUsers);
     fixture.detectChanges();
+    document.body.append(fixture.nativeElement);
     return fixture.nativeElement as HTMLElement;
   }
 
@@ -110,8 +111,10 @@ describe('Managed users page (B9c)', () => {
     expect(service.deactivate).not.toHaveBeenCalled();
 
     closed.next(true);
+    closed.next(true);
 
-    expect(service.deactivate).toHaveBeenCalledWith('ann');
+    expect(service.deactivate).toHaveBeenCalledExactlyOnceWith('ann');
+    expect(document.activeElement).toBe(shown(page, 'managedUsersHeading'));
     expect(service.query).toHaveBeenCalledTimes(2);
     expect(addAlert).toHaveBeenCalledWith(expect.objectContaining({ translationKey: 'managedUsers.deactivated' }));
   });

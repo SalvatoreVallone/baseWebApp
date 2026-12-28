@@ -1,6 +1,6 @@
 {
   "managedUsers": {
-    "intro": "This page lists the users whose roles are below yours. You can create them, deactivate them and change their roles.",
+    "intro": "This page lists the users whose roles are below yours. Here you can add new ones, deactivate them and choose their roles.",
     "actions": "Actions",
     "empty": "There are no users below your role yet.",
     "noRoles": "There are no roles below yours, so there are no users to manage. Roles are created by an administrator.",
@@ -9,6 +9,7 @@
     "createHelp": "The user receives an email with a link to choose the password.",
     "rolesTitle": "User roles",
     "rolesRequired": "At least one role is required.",
+    "invalidCharacters": "The first or last name contains characters that are not allowed, such as some emoji or invisible characters. Remove them; if you can't see them, type the text again.",
     "created": "The user {{ login }} has been created. The link to choose the password has been sent to {{ email }}.",
     "rolesSaved": "The roles of the user {{ login }} have been saved.",
     "deactivated": "The user {{ login }} has been deactivated.",

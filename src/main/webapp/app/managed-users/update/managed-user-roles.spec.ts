@@ -6,7 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { FaIconLibrary } from '@fortawesome/angular-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { provideTranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { ManagedUserService } from '../managed-user.service';
 import { aManagedUser, sampleAssignableRoles } from '../managed-user.test-samples';
@@ -37,6 +37,7 @@ describe('Managed user roles page (B9c)', () => {
     fixture.componentRef.setInput('login', login);
     fixture.detectChanges();
     page = fixture.nativeElement;
+    document.body.append(page);
   }
 
   const boxes = (): HTMLInputElement[] => Array.from(page.querySelectorAll<HTMLInputElement>('[data-cy="userRole"]'));
@@ -98,5 +99,18 @@ describe('Managed user roles page (B9c)', () => {
 
     expect(service.find).not.toHaveBeenCalled();
     expect(page.querySelector('[data-cy="managedUserProblem"]')).not.toBeNull();
+  });
+
+  it('should save once when asked twice, keeping the button focusable meanwhile', () => {
+    service.replaceRoles.mockReturnValue(new Subject());
+    render('ann');
+    const button = page.querySelector<HTMLButtonElement>('[data-cy="managedUserSave"]')!;
+    button.click();
+    button.click();
+    fixture.detectChanges();
+
+    expect(service.replaceRoles).toHaveBeenCalledOnce();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
   });
 });

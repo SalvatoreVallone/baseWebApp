@@ -49,11 +49,15 @@ describe('Managed user service (B9c)', () => {
     expect(http.expectOne('api/v1/managed-users/roles/assignable').request.method).toBe('GET');
   });
 
-  it('should not talk about pages when a user is not found', () => {
+  it('should explain the errors in the words of this page', () => {
     const problem = (status: number, message: string): string =>
       toManagedUserProblem(new HttpErrorResponse({ status, error: { message } })).key;
 
     expect(problem(404, 'error.http.404')).toBe('managedUsers.notFound');
+    const fieldErrors = [{ objectName: 'managedUserCreation', field: 'lastName', message: 'must match' }];
+    expect(toManagedUserProblem(new HttpErrorResponse({ status: 400, error: { message: 'error.validation', fieldErrors } })).key).toBe(
+      'managedUsers.invalidCharacters',
+    );
     expect(problem(403, 'error.roleNotAssignable')).toBe('error.roleNotAssignable');
   });
 });

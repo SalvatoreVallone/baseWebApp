@@ -55,7 +55,15 @@ export class ManagedUserService {
 
 /** Il messaggio di un errore. Un 404 non dice se l'utente non esiste o non è gestibile, e nemmeno la pagina lo sa. */
 export function toManagedUserProblem(error: HttpErrorResponse): RoleProblem {
-  return error.status === 404 ? { key: 'managedUsers.notFound', params: {} } : toRoleProblem(error);
+  if (error.status === 404) {
+    return { key: 'managedUsers.notFound', params: {} };
+  }
+  const { fieldErrors } = (error.error ?? {}) as { fieldErrors?: { field: string }[] };
+  if (Array.isArray(fieldErrors) && fieldErrors.some(({ field }) => field === 'firstName' || field === 'lastName')) {
+    // La lunghezza la controlla già la pagina: restano i caratteri.
+    return { key: 'managedUsers.invalidCharacters', params: {} };
+  }
+  return toRoleProblem(error);
 }
 
 function toManagedUser(user: RestManagedUser): IManagedUser {

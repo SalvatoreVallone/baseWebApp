@@ -6,7 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { FaIconLibrary } from '@fortawesome/angular-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { TranslateService, provideTranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { ManagedUserService } from '../managed-user.service';
 import { aManagedUser, sampleAssignableRoles } from '../managed-user.test-samples';
@@ -33,6 +33,7 @@ describe('Managed user creation page (B9c)', () => {
     fixture = TestBed.createComponent(ManagedUserCreate);
     fixture.detectChanges();
     page = fixture.nativeElement;
+    document.body.append(page);
   });
 
   function fill(): void {
@@ -65,6 +66,7 @@ describe('Managed user creation page (B9c)', () => {
     click('[data-cy="managedUserSave"]');
 
     expect(page.querySelector('[data-cy="managedUserRolesRequired"]')).not.toBeNull();
+    expect(document.activeElement).toBe(page.querySelector('[data-cy="userRole"]'));
     expect(service.create).not.toHaveBeenCalled();
   });
 
@@ -73,6 +75,7 @@ describe('Managed user creation page (B9c)', () => {
     click('[data-role="ROLE_C_3"]');
     click('[data-cy="managedUserSave"]');
 
+    expect(document.activeElement).toBe(page.querySelector('#field_login'));
     expect(page.querySelector('#error_login')!.textContent).toContain('patternLogin');
     expect(page.querySelector('#error_email')!.textContent).toContain('email.invalid');
     expect(page.querySelector('#error_lastName small')).not.toBeNull();
@@ -89,5 +92,19 @@ describe('Managed user creation page (B9c)', () => {
     expect(page.querySelector('[data-cy="managedUserProblem"]')!.textContent).toContain('error.userexists');
     expect(fixture.componentInstance.editForm.controls.login.value).toBe('ann');
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('should save once when asked twice, keeping the button focusable meanwhile', () => {
+    service.create.mockReturnValue(new Subject());
+    fill();
+    click('[data-role="ROLE_C_3"]');
+    const button = page.querySelector<HTMLButtonElement>('[data-cy="managedUserSave"]')!;
+    button.click();
+    button.click();
+    fixture.detectChanges();
+
+    expect(service.create).toHaveBeenCalledOnce();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
   });
 });

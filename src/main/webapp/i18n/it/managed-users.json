@@ -1,6 +1,6 @@
 {
   "managedUsers": {
-    "intro": "Questa pagina elenca gli utenti con ruoli sotto il tuo. Si possono creare, disattivare e cambiare i loro ruoli.",
+    "intro": "Questa pagina elenca gli utenti con ruoli sotto il tuo. Qui si possono aggiungere utenti nuovi, disattivarli e scegliere i loro ruoli.",
     "actions": "Azioni",
     "empty": "Per ora non ci sono utenti sotto il tuo ruolo.",
     "noRoles": "Non ci sono ruoli sotto il tuo, quindi non ci sono utenti da gestire. I ruoli li crea un amministratore.",
@@ -9,6 +9,7 @@
     "createHelp": "L'utente riceve un'email con il link per scegliere la password.",
     "rolesTitle": "Ruoli dell'utente",
     "rolesRequired": "Serve almeno un ruolo.",
+    "invalidCharacters": "Il nome o il cognome contiene caratteri non ammessi, per esempio alcune emoji o caratteri invisibili. Vanno tolti; se non si vedono, basta riscrivere il testo.",
     "created": "L'utente {{ login }} è stato creato. Il link per scegliere la password è stato inviato a {{ email }}.",
     "rolesSaved": "I ruoli dell'utente {{ login }} sono stati salvati.",
     "deactivated": "L'utente {{ login }} è stato disattivato.",

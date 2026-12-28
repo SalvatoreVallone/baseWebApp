@@ -16,6 +16,8 @@ export interface RoleChoice {
 @Component({
   selector: 'jhi-role-checkboxes',
   templateUrl: './role-checkboxes.html',
+  // Un blocco: la legenda di Bootstrap è flottante, e in linea la prima casella le finirebbe accanto.
+  styles: ':host { display: block; }',
   imports: [TranslateDirective, RoleNamePipe],
 })
 export class RoleCheckboxes {

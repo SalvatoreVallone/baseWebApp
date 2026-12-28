@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 
@@ -7,7 +7,7 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal';
 import { NgbPagination } from '@ng-bootstrap/ng-bootstrap/pagination';
 import { TranslatePipe } from '@ngx-translate/core';
-import { EMPTY, Subject, catchError, combineLatest, finalize, startWith, switchMap } from 'rxjs';
+import { EMPTY, Subject, catchError, combineLatest, finalize, startWith, switchMap, take } from 'rxjs';
 
 import { RoleBadges } from 'app/admin/roles/role-badges';
 import { RoleProblem } from 'app/admin/roles/role-problem';
@@ -56,6 +56,7 @@ export default class ManagedUsers {
   sortState = sortStateSignal({});
 
   private readonly refresh = new Subject<void>();
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   private readonly managedUserService = inject(ManagedUserService);
   private readonly alertService = inject(AlertService);
@@ -92,21 +93,29 @@ export default class ManagedUsers {
   deactivate({ login }: IManagedUser): void {
     const modalRef = this.modalService.open(ManagedUserDeactivateDialog, { backdrop: 'static', ariaLabelledBy: 'deactivate-heading' });
     modalRef.componentInstance.login = login;
-    modalRef.closed.pipe(switchMap(() => this.managedUserService.deactivate(login))).subscribe({
-      next: () => {
-        this.alertService.addAlert({
-          type: 'success',
-          translationKey: 'managedUsers.deactivated',
-          translationParams: escapeHtmlParams({ login }),
-        });
-        this.load();
-      },
-      error: (error: HttpErrorResponse) => {
-        // Prima l'elenco aggiornato, che toglie il messaggio di prima, poi il motivo.
-        this.load();
-        this.problem.set(toManagedUserProblem(error));
-      },
-    });
+    modalRef.closed
+      .pipe(
+        // Una volta sola, anche con un doppio clic durante la chiusura.
+        take(1),
+        switchMap(() => this.managedUserService.deactivate(login)),
+      )
+      .subscribe({
+        next: () => {
+          this.alertService.addAlert({
+            type: 'success',
+            translationKey: 'managedUsers.deactivated',
+            translationParams: escapeHtmlParams({ login }),
+          });
+          // Il pulsante usato sparisce: il focus passa al titolo, che resta.
+          this.heading().nativeElement.focus();
+          this.load();
+        },
+        error: (error: HttpErrorResponse) => {
+          // Prima l'elenco aggiornato, che toglie il messaggio di prima, poi il motivo.
+          this.load();
+          this.problem.set(toManagedUserProblem(error));
+        },
+      });
   }
 
   navigate(page: number, sortState: SortState): void {

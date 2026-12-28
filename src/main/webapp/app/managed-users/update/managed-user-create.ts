@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
@@ -47,18 +47,19 @@ export default class ManagedUserCreate implements OnInit {
       nonNullable: true,
       validators: [Validators.required, Validators.maxLength(50), Validators.pattern(LOGIN_PATTERN)],
     }),
-    firstName: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(50)] }),
-    lastName: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(50)] }),
     email: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required, Validators.email, Validators.minLength(5), Validators.maxLength(254)],
     }),
+    firstName: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(50)] }),
+    lastName: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(50)] }),
     langKey: new FormControl(inject(TranslateService).getCurrentLang() ?? LANGUAGES[0], { nonNullable: true }),
   });
 
   private readonly managedUserService = inject(ManagedUserService);
   private readonly alertService = inject(AlertService);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   ngOnInit(): void {
     this.managedUserService.assignableRoles().subscribe({
@@ -68,10 +69,15 @@ export default class ManagedUserCreate implements OnInit {
   }
 
   save(): void {
+    // Il pulsante non è `disabled` durante il salvataggio, per non perdere il focus: il secondo clic si ferma qui.
+    if (this.isSaving()) {
+      return;
+    }
     this.problem.set(null);
     this.isSubmitted.set(true);
     if (this.editForm.invalid || this.selected().length === 0) {
       this.editForm.markAllAsTouched();
+      this.focusFirstError();
       return;
     }
     const { login, firstName, lastName, email, langKey } = this.editForm.getRawValue();
@@ -90,5 +96,11 @@ export default class ManagedUserCreate implements OnInit {
         },
         error: (error: HttpErrorResponse) => this.problem.set(toManagedUserProblem(error)),
       });
+  }
+
+  /** Il pulsante è in fondo: senza spostarsi, l'errore potrebbe restare fuori dallo schermo. */
+  private focusFirstError(): void {
+    const field = Object.entries(this.editForm.controls).find(([, control]) => control.invalid)?.[0];
+    this.host.nativeElement.querySelector<HTMLElement>(field ? `#field_${field}` : '[data-cy="userRole"]')?.focus();
   }
 }

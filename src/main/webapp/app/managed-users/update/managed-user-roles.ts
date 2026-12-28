@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
@@ -34,6 +34,7 @@ export default class ManagedUserRoles implements OnInit {
   private readonly managedUserService = inject(ManagedUserService);
   private readonly alertService = inject(AlertService);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   ngOnInit(): void {
     const login = this.login();
@@ -52,10 +53,15 @@ export default class ManagedUserRoles implements OnInit {
   }
 
   save(): void {
+    // Il pulsante non è `disabled` durante il salvataggio, per non perdere il focus: il secondo clic si ferma qui.
+    if (this.isSaving()) {
+      return;
+    }
     const user = this.user();
     this.problem.set(null);
     this.isSubmitted.set(true);
     if (!user || this.selected().length === 0) {
+      this.host.nativeElement.querySelector<HTMLElement>('[data-cy="userRole"]')?.focus();
       return;
     }
     this.isSaving.set(true);

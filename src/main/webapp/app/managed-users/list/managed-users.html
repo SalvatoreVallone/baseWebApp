@@ -1,9 +1,18 @@
 <div>
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h2 class="mb-0" id="page-heading" data-cy="managedUsersHeading" jhiTranslate="userManagement.home.title">Users</h2>
+    <h2 class="mb-0" id="page-heading" tabindex="-1" #heading data-cy="managedUsersHeading" jhiTranslate="userManagement.home.title">
+      Users
+    </h2>
 
     <div class="d-flex flex-wrap gap-2">
-      <button type="button" class="btn btn-info" data-cy="managedUsersRefresh" (click)="load()" [disabled]="isLoading()">
+      <button
+        type="button"
+        class="btn btn-info"
+        data-cy="managedUsersRefresh"
+        (click)="load()"
+        [class.disabled]="isLoading()"
+        [attr.aria-disabled]="isLoading()"
+      >
         <fa-icon icon="sync" [animation]="isLoading() ? 'spin' : undefined" />
         <span jhiTranslate="userManagement.home.refreshListLabel">Refresh list</span>
       </button>
@@ -17,7 +26,7 @@
   </div>
 
   <p jhiTranslate="managedUsers.intro">
-    This page lists the users whose roles are below yours. You can create them, deactivate them and change their roles.
+    This page lists the users whose roles are below yours. Here you can add new ones, deactivate them and choose their roles.
   </p>
 
   <jhi-alert />
@@ -38,7 +47,7 @@
 
   @if (users().length > 0) {
     <div class="table-responsive">
-      <table class="table table-striped align-middle" aria-describedby="page-heading">
+      <table class="table table-striped" aria-describedby="page-heading">
         <thead>
           <tr jhiSort [(sortState)]="sortState" (sortChange)="navigate(page(), $event)">
             <th scope="col" jhiSortBy="login">
@@ -63,7 +72,7 @@
             <th scope="col"><span class="visually-hidden" jhiTranslate="managedUsers.actions">Actions</span></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody class="align-middle">
           @for (user of users(); track user.login) {
             <tr data-cy="managedUserRow" [attr.data-login]="user.login">
               <td class="text-break">
