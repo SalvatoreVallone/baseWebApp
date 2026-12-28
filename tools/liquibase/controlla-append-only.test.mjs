@@ -141,6 +141,31 @@ describe('violazioni: uscita 1 con file e motivo', () => {
     assert.match(r.err, new RegExp(`${DATI}: modificato`));
   });
 
+  test('changelog fuori da changelog/, data/ e fake-data/', () => {
+    for (const altro of [`${LIQUIBASE}/extra/x.xml`, `${LIQUIBASE}/base.xml`]) {
+      git('switch', '-q', 'main');
+      scrivi(altro, '<databaseChangeLog/>\n');
+      commit(`main con ${altro}`);
+      git('switch', '-q', '-c', `ramo-${altro.length}`);
+      scrivi(altro, '<databaseChangeLog><changeSet/></databaseChangeLog>\n');
+      commit('modifica');
+      const r = controlla();
+      assert.equal(r.codice, 1, r.out);
+      assert.match(r.err, new RegExp(`${altro}: modificato`));
+      assert.match(r.err, /1 violazioni/);
+    }
+  });
+
+  test('permessi e contenuto cambiati insieme', () => {
+    scrivi(CHANGELOG, leggi(CHANGELOG).replace('varchar(10)', 'varchar(30)'));
+    commit('riscrive');
+    git('update-index', '--chmod=+x', CHANGELOG);
+    git('commit', '-q', '-m', 'permessi');
+    const r = controlla();
+    assert.equal(r.codice, 1, r.out);
+    assert.match(r.err, new RegExp(`${CHANGELOG}: modificato`));
+  });
+
   test('deroga già in main, nuova modifica: violazione', () => {
     scrivi(CHANGELOG, leggi(CHANGELOG).replace('varchar(10)', 'varchar(30)'));
     git('add', '-A');
@@ -208,6 +233,14 @@ describe('modifiche ammesse: uscita 0', () => {
       ),
     );
     commit('nuova entità');
+    const r = controlla();
+    assert.equal(r.codice, 0, r.err);
+    assert.match(r.out, /nessuna violazione/);
+  });
+
+  test('cambio dei soli permessi, anche di master.xml', () => {
+    git('update-index', '--chmod=+x', CHANGELOG, MASTER);
+    git('commit', '-q', '-m', 'permessi');
     const r = controlla();
     assert.equal(r.codice, 0, r.err);
     assert.match(r.out, /nessuna violazione/);
