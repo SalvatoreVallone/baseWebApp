@@ -45,6 +45,8 @@ jobs:
       - name: Test dello script che completa il codice generato
         # B12 — vedi docs/guida-entita-jdl.md §3.
         run: node --test tools/regole-java/*.test.mjs
+      - name: Test dello smoke test (script inline e dati strutturati)
+        run: node --test tools/deploy/*.test.mjs
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

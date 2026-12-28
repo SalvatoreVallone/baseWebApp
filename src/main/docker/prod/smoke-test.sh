@@ -110,11 +110,14 @@ header() {
     ' "$tmp/headers"
 }
 
-# has_inline_script: vero se il corpo dell'ultima risposta contiene un <script> senza src.
+# has_inline_script: vero se il corpo dell'ultima risposta contiene un <script> senza src, anche scritto su
+# più righe. I blocchi di dati JSON (application/ld+json dei dati strutturati, application/json) non contano:
+# il browser non li esegue e la CSP non li blocca.
 has_inline_script() {
-    local script_tags
-    script_tags="$(grep -Eio '<script([[:space:]][^>]*)?>' "$tmp/body" || true)"
-    [ -n "$script_tags" ] && grep -viq 'src=' <<<"$script_tags"
+    local script_tags data_block
+    data_block="[[:space:]]type=[\"']?application/(ld\\+)?json[\"']?[[:space:]>]"
+    script_tags="$(tr '\r\n' '  ' <"$tmp/body" | grep -Eio '<script([[:space:]][^>]*)?>' | grep -Eiv "$data_block" || true)"
+    [ -n "$script_tags" ] && grep -Eivq '[[:space:]]src=' <<<"$script_tags"
 }
 
 # CSP attesa: letta da application-prod.yml, non duplicata qui.
