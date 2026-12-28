@@ -1,6 +1,6 @@
 # B11 — Correzioni dell'audit
 
-**Stato:** bozza · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-27
+**Stato:** approvata · **Ambito:** framework · **Autore:** analista · **Data:** 2026-12-27
 
 ## Contesto e obiettivo
 
@@ -60,7 +60,13 @@ generate, oppure con un test o uno script isolato. *Letto* = solo dal codice.
   `/api/account/reset-password/init`, `/api/account/reset-password/finish`, `/api/account/change-password`. Conta
   **ogni** richiesta, anche riuscita, per indirizzo del client e con contatore separato dal login. Oltre la
   soglia: 429 con `Retry-After`. Un percorso presente in entrambi gli elenchi segue solo questo limite, quindi
-  non azzera più il contatore del login. Soglia: D1.
+  non azzera più il contatore del login. Soglia: 10 richieste ogni 10 minuti (D1).
+- **R9a** Una sola email di reset per account ogni 2 minuti (D1 = C), con durata configurabile
+  (`application.security.password-reset-interval`, `0` per disattivarla). Entro l'intervallo `requestPasswordReset` non cambia
+  chiave né data e non invia nulla: il link già inviato resta valido. Si legge da `resetKey` e `resetDate`, senza cambi allo
+  schema, quindi vale con più istanze; dopo un reset completato (`resetKey` nulla) non c'è attesa. Riga bloccata durante il
+  controllo, così due richieste insieme mandano una sola email. La risposta resta 200 in ogni caso, per non rivelare se
+  l'account esiste; il messaggio della pagina dice di aspettare due minuti prima di riprovare.
 - **R10** Un percorso non valido negli elenchi ferma l'avvio con un messaggio che nomina la proprietà.
 - **R11** Nessuna chiave, password o token nei log a nessun livello: `User.toString()` senza chiave di attivazione,
   `MailService` senza contenuto, `LoggingAspect` con i valori sensibili sostituiti da `***`.
@@ -107,6 +113,9 @@ generate, oppure con un test o uno script isolato. *Letto* = solo dal codice.
 - **AC11** — Quando lo stesso client supera la soglia sui percorsi di R9, anche con richieste tutte riuscite, allora
   riceve 429 con `Retry-After` e `message` `error.http.429`, e non parte nessuna email. Il login dello stesso client
   funziona ancora.
+- **AC11a** — Quando si chiede due volte il reset per lo stesso account entro 2 minuti, anche insieme e da indirizzi diversi, allora
+  parte una sola email, il suo link funziona ed entrambe le risposte sono 200. Passati i 2 minuti, o completato il reset, ne
+  parte un'altra.
 - **AC12** — Dato `reset-password/init` anche in `login-rate-limit.paths`, quando lo si alterna a login errati, allora il
   login si blocca alla soglia.
 - **AC13** — Quando si supera la soglia nei form di richiesta reset, nuova password e cambio password, allora si legge il
@@ -150,6 +159,7 @@ Tutte in `src/main/webapp/i18n/<lingua>/`. Nessuna chiave backend.
 | Chiave | en | it | Dove |
 |--------|----|----|------|
 | `error.http.429` (nuova) | Too many requests. Please wait a few minutes and try again. | Troppe richieste. Si prega di attendere qualche minuto e riprovare. | `error.json`; richiesta reset (avviso), nuova password, cambio password |
+| `reset.request.messages.success` (testo cambiato) | Check your email for details on how to reset your password. If it does not arrive, wait two minutes before trying again. | Si prega di controllare la tua email per i dettagli su come reimpostare la password. Se non arriva, attendere due minuti prima di riprovare. | `reset.json`; richiesta reset |
 | `error.builtinauthority` (nuova) | This authority is required by the application and cannot be deleted. | Questo ruolo è necessario all'applicazione e non può essere eliminato. | `error.json`; elenco delle authority |
 | `entity.validation.patternAuthority` (nuova) | This field can only contain letters, digits, dots, hyphens and underscores, without spaces. | Questo campo può contenere solo lettere non accentate, cifre, punti, trattini e trattini bassi, senza spazi. | `global.json`, accanto a `patternLogin`; form authority |
 | `global.messages.validate.newpassword.maxlength` (testo cambiato) | Your password is too long: at most 72 characters, fewer with accented letters or symbols. | La password è troppo lunga: al massimo 72 caratteri, meno se contiene lettere accentate o simboli. | `global.json`; tre form |
@@ -179,14 +189,16 @@ Tutte in `src/main/webapp/i18n/<lingua>/`. Nessuna chiave backend.
 
 ## Domande aperte
 
-- [ ] **D1 — Soglia per registrazione, reset e cambio password.** Chi la supera non può registrarsi, chiedere il reset o
+Decise dall'utente il 2026-12-28: **D1 = C**, **D2 = A**.
+
+- [x] **D1 — Soglia per registrazione, reset e cambio password.** Chi la supera non può registrarsi, chiedere il reset o
   cambiare la password fino alla fine della finestra; chi condivide la stessa rete condivide la soglia.
   - **A (raccomandata)** — 10 richieste ogni 10 minuti per indirizzo, modificabili con variabili d'ambiente. Basta a più persone
     sulla stessa rete e riduce un attacco da un solo indirizzo a 60 email l'ora.
   - **B** — 5 ogni 10 minuti: dimezza le email, ma pochi clienti sullo stesso Wi-Fi possono bloccarsi a vicenda.
   - **C** — A, più una sola email di reset ogni 2 minuti per account: protegge anche da attacchi con molti indirizzi, ma chi non
-    riceve l'email e riprova subito non ne riceve un'altra, e la pagina non lo dice.
-- [ ] **D2 — Release dello starter.** Le correzioni P20 e P21 arrivano ai consumer solo con una nuova versione su Maven Central, che
+    riceve l'email e riprova subito non ne riceve un'altra: la pagina ora lo dice (R9a).
+- [x] **D2 — Release dello starter.** Le correzioni P20 e P21 arrivano ai consumer solo con una nuova versione su Maven Central, che
   una volta pubblicata non si può ritirare. Oggi né la base né ristoWebApp configurano un servizio di inferenza reale.
   - **A (raccomandata)** — pubblicare `0.1.1` dopo il merge, poi una piccola PR che aggiorna la versione nella base: la versione
     pubblicata promette timeout che non applica.
