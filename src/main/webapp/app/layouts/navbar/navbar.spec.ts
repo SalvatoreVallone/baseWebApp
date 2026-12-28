@@ -150,7 +150,7 @@ describe('Navbar Component', () => {
     it('should show only Metrics and Health among the management pages with the prod exposure', () => {
       const links = renderAdminMenu(PROD_ENDPOINTS, ['prod']);
 
-      expect(links).toEqual(['/user-management', '/authority', '/admin/metrics', '/admin/health']);
+      expect(links).toEqual(['/user-management', '/admin/roles', '/admin/metrics', '/admin/health']);
     });
 
     it('should show every page with the dev exposure and the api-docs profile', () => {
@@ -158,7 +158,7 @@ describe('Navbar Component', () => {
 
       expect(links).toEqual([
         '/user-management',
-        '/authority',
+        '/admin/roles',
         '/admin/metrics',
         '/admin/health',
         '/admin/configuration',

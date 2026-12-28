@@ -8,6 +8,9 @@ import { faArrowLeft, faPencilAlt } from '@fortawesome/free-solid-svg-icons';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
+import { RoleService } from 'app/admin/roles/role.service';
+import { sampleRoles } from 'app/admin/roles/role.test-samples';
+
 import { UserManagementDetail } from './user-management-detail';
 
 describe('UserManagement Management Detail Component', () => {
@@ -18,6 +21,7 @@ describe('UserManagement Management Detail Component', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
+        { provide: RoleService, useValue: { query: () => of(sampleRoles) } },
         provideRouter(
           [
             {
@@ -48,6 +52,14 @@ describe('UserManagement Management Detail Component', () => {
       // THEN
       expect(instance.userManagement()).toEqual(expect.objectContaining({ login: 'Ozella.Kertzmann' }));
     });
+  });
+
+  it('should show the names of the roles (B9b)', () => {
+    fixture.componentRef.setInput('userManagement', { login: 'john', authorities: ['ROLE_C_1', 'ROLE_OLD'] });
+    fixture.detectChanges();
+
+    const badges = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('jhi-role-badges .badge'));
+    expect(badges.map(badge => badge.textContent.trim())).toEqual(['Manager', 'ROLE_OLD']);
   });
 
   describe('PreviousState', () => {

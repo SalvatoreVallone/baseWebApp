@@ -78,6 +78,67 @@ describe('Account Service', () => {
     });
   });
 
+  describe('hasPermission (B9b)', () => {
+    it.each([
+      [undefined, 'invoices.read', false],
+      [[], 'invoices.read', false],
+      [['invoices.read'], 'invoices.read', true],
+      [['invoices.read'], ['invoices.write', 'invoices.read'], true],
+      [['invoices.read'], ['invoices.write'], false],
+      [['invoices.read'], [], false],
+    ])('with %s should answer for %s: %s', (permissions, requested, expected) => {
+      service.authenticate({ ...accountWithAuthorities([]), permissions });
+
+      expect(service.hasPermission(requested)).toBe(expected);
+    });
+
+    it('should be false for an anonymous visitor', () => {
+      expect(service.hasPermission('invoices.read')).toBe(false);
+    });
+  });
+
+  describe('refreshAccess (B9b)', () => {
+    const current = { ...accountWithAuthorities(['ROLE_USER', 'ROLE_C_1']), login: 'john', permissions: ['invoices.read'] };
+
+    beforeEach(() => service.authenticate(current));
+
+    function answer(account: Account): void {
+      service.refreshAccess();
+      httpMock.expectOne({ method: 'GET' }).flush(account);
+    }
+
+    it('should take the new roles and permissions, also for the next guard', () => {
+      const changed = { ...current, authorities: ['ROLE_USER'], permissions: [] };
+      answer(changed);
+
+      expect(service.account()).toBe(changed);
+      service.identity().subscribe();
+      httpMock.expectNone({ method: 'GET' });
+      expect(service.hasPermission('invoices.read')).toBe(false);
+    });
+
+    it('should keep the same account when nothing changed, whatever the order', () => {
+      answer({ ...current, authorities: ['ROLE_C_1', 'ROLE_USER'] });
+
+      expect(service.account()).toBe(current);
+    });
+
+    it('should not sign in again who signed out meanwhile', () => {
+      service.refreshAccess();
+      service.authenticate(null);
+      httpMock.expectOne({ method: 'GET' }).flush({ ...current, permissions: [] });
+
+      expect(service.account()).toBeNull();
+    });
+
+    it('should keep the account when the request fails', () => {
+      service.refreshAccess();
+      httpMock.expectOne({ method: 'GET' }).flush(null, { status: 503, statusText: 'Unavailable' });
+
+      expect(service.account()).toBe(current);
+    });
+  });
+
   describe('identity', () => {
     it('should set account after successful identity request', () => {
       const account = { ...accountWithAuthorities([]) };

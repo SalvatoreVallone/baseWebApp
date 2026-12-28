@@ -1,0 +1,81 @@
+@if (confirmation; as request) {
+  <div class="modal-header">
+    <h4 class="modal-title" id="role-confirm-heading" data-cy="roleConfirmHeading">
+      @switch (request.kind) {
+        @case ('administrator') {
+          <span jhiTranslate="roles.confirm.administratorTitle">Create an administrator role?</span>
+        }
+        @case ('cascade') {
+          <span jhiTranslate="roles.confirm.cascadeTitle">Other roles will change too</span>
+        }
+        @case ('delete') {
+          <span jhiTranslate="roles.confirm.deleteTitle">Delete this role?</span>
+        }
+        @case ('hasChildren') {
+          <span jhiTranslate="roles.confirm.hasChildrenTitle">This role can't be deleted yet</span>
+        }
+      }
+    </h4>
+  </div>
+
+  <div class="modal-body text-break">
+    @switch (request.kind) {
+      @case ('administrator') {
+        <p class="mb-0">{{ 'roles.adminWarning' | translate }}</p>
+      }
+      @case ('cascade') {
+        <p>{{ 'roles.cascade' | translate: { roles: request.roles.join(', ') } }}</p>
+        <p class="mb-0">{{ 'roles.confirm.cascadeEffect' | translate }}</p>
+      }
+      @case ('delete') {
+        <p>
+          <strong class="fw-bold">{{ request.name }}</strong>
+        </p>
+        <p class="mb-0">
+          @if (request.users === 0) {
+            {{ 'roles.confirm.deleteUnused' | translate }}
+          } @else {
+            @if (request.users === 1) {
+              {{ 'roles.confirm.deleteUsedByOne' | translate }}
+            } @else {
+              {{ 'roles.deleteUsed' | translate: { count: request.users } }}
+            }
+            {{ 'roles.confirm.deleteEffect' | translate }}
+          }
+        </p>
+      }
+      @case ('hasChildren') {
+        <p>{{ 'roles.confirm.hasChildrenList' | translate: { name: request.name, roles: request.roles.join(', ') } }}</p>
+        <p class="mb-0">
+          {{ 'roles.hasChildren' | translate }}
+          {{ 'roles.confirm.hasChildrenHow' | translate }}
+        </p>
+      }
+    }
+  </div>
+
+  <div class="modal-footer">
+    @if (request.kind === 'hasChildren') {
+      <button type="button" class="btn btn-primary" data-cy="roleConfirmClose" (click)="cancel()">
+        <span jhiTranslate="roles.confirm.understood">OK, got it</span>
+      </button>
+    } @else {
+      <button type="button" class="btn btn-secondary" data-cy="roleConfirmCancel" (click)="cancel()">
+        <fa-icon icon="ban" />&nbsp;<span jhiTranslate="entity.action.cancel">Cancel</span>
+      </button>
+      <button type="button" class="btn btn-danger" data-cy="roleConfirmButton" (click)="confirm()">
+        @switch (request.kind) {
+          @case ('administrator') {
+            <span jhiTranslate="roles.confirm.administratorButton">Yes, make it an administrator</span>
+          }
+          @case ('cascade') {
+            <span jhiTranslate="roles.confirm.cascadeButton">Remove it from them too</span>
+          }
+          @case ('delete') {
+            <fa-icon icon="trash" />&nbsp;<span jhiTranslate="entity.action.delete">Delete</span>
+          }
+        }
+      </button>
+    }
+  </div>
+}

@@ -73,16 +73,11 @@
                 <span jhiTranslate="userManagement.home.title">User Management</span>
               </a>
             </li>
+            <!-- B9b: al posto della voce Authority generata da JHipster -->
             <li>
-              <a
-                class="dropdown-item"
-                routerLink="/authority"
-                routerLinkActive="active"
-                [routerLinkActiveOptions]="{ exact: true }"
-                (click)="collapseNavbar()"
-              >
-                <fa-icon icon="asterisk" [fixedWidth]="true" />
-                <span jhiTranslate="global.menu.entities.adminAuthority">Authority</span>
+              <a class="dropdown-item" routerLink="/admin/roles" routerLinkActive="active" (click)="collapseNavbar()" data-cy="rolesMenu">
+                <fa-icon icon="sitemap" [fixedWidth]="true" />
+                <span jhiTranslate="roles.title">Roles</span>
               </a>
             </li>
             <!-- jhipster-needle-add-element-to-admin-menu - JHipster will add entities to the admin menu here -->

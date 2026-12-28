@@ -1,0 +1,179 @@
+<div class="d-flex justify-content-center">
+  <div class="col-12 col-lg-8">
+    <h2 data-cy="RoleUpdateHeading">
+      @if (code()) {
+        <span jhiTranslate="roles.editTitle">Edit role</span>
+      } @else {
+        <span jhiTranslate="roles.create">New role</span>
+      }
+    </h2>
+
+    @if (isReady()) {
+      <form name="editForm" novalidate (ngSubmit)="save()" [formGroup]="editForm">
+        @if (role(); as current) {
+          @if (current.userCount > 0) {
+            <div class="alert alert-info" data-cy="roleInUse">
+              @if (current.userCount === 1) {
+                {{ 'roles.inUseByOne' | translate }}
+              } @else {
+                {{ 'roles.inUse' | translate: { count: current.userCount } }}
+              }
+            </div>
+          }
+          @if (current.unknownPermissions.length > 0) {
+            <div class="alert alert-warning text-break" data-cy="roleUnknownPermissions">
+              {{ 'roles.unknownPermissions' | translate }}
+              {{ 'roles.unknownPermissionsList' | translate: { permissions: current.unknownPermissions.join(', ') } }}
+            </div>
+          }
+        }
+
+        @let nameRef = editForm.controls.name;
+        <div class="mb-3">
+          <label class="form-label" for="field_name" jhiTranslate="roles.name">Name</label>
+          <input
+            type="text"
+            class="form-control"
+            id="field_name"
+            data-cy="name"
+            formControlName="name"
+            required
+            aria-describedby="name-help"
+            [attr.maxlength]="nameMaxLength"
+            [attr.aria-invalid]="nameRef.invalid && nameRef.touched"
+            #nameField
+          />
+          <div id="name-help">
+            @if (nameRef.invalid && (nameRef.dirty || nameRef.touched)) {
+              <small class="form-text text-danger" jhiTranslate="entity.validation.required">This field is required.</small>
+            }
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label" for="field_description" jhiTranslate="roles.description">Description (optional)</label>
+          <textarea
+            class="form-control"
+            id="field_description"
+            data-cy="description"
+            rows="2"
+            formControlName="description"
+            [attr.maxlength]="descriptionMaxLength"
+          ></textarea>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label" for="field_parent" jhiTranslate="roles.parent">Parent role</label>
+          <select class="form-select" id="field_parent" data-cy="parentCode" formControlName="parentCode" aria-describedby="parent-help">
+            @for (level of parents(); track level.role.code) {
+              <option [ngValue]="level.role.code">{{ indent(level.depth) }}{{ level.role.code | roleName: roles() }}</option>
+            }
+            <option [ngValue]="null">{{ 'roles.noParent' | translate }}</option>
+          </select>
+          <small class="form-text" id="parent-help" jhiTranslate="roles.parentHelp">
+            The role this one sits below: it can only have permissions that the parent role has too.
+          </small>
+        </div>
+
+        @if (parentCode() === null) {
+          <div class="alert alert-warning" role="status" data-cy="roleAdministratorNote" jhiTranslate="roles.administratorNote">
+            Without a parent this is an administrator role: it has all the permissions, including future ones, and can manage the other
+            administrators.
+          </div>
+        } @else {
+          <h3 class="h5" id="permissions-heading" jhiTranslate="roles.permissions">Permissions</h3>
+
+          @if (lost().length > 0) {
+            <div class="alert alert-warning text-break" role="status" data-cy="roleLostPermissions">
+              {{ 'roles.lostPermissions' | translate: { permissions: labels(lost()) } }}
+            </div>
+          }
+
+          @if (catalog().length === 0) {
+            <div class="alert alert-info" data-cy="roleNoCatalog" jhiTranslate="roles.emptyCatalog">
+              This app has no permissions to assign yet: they are added by whoever develops it. Until then, a role below another one doesn't
+              open anything.
+            </div>
+          } @else if (areas().length === 0) {
+            <div class="alert alert-info" data-cy="roleParentWithoutPermissions" jhiTranslate="roles.parentWithoutPermissions">
+              The parent role has no permissions, so this one can't have any either.
+            </div>
+          }
+
+          @for (area of areas(); track area.area; let index = $index) {
+            <fieldset class="border rounded bg-white px-3 pb-3 pt-1 mb-3" data-cy="permissionArea">
+              <legend class="float-none w-auto h6 fw-bold mb-0 px-1 text-break">{{ text(area.areaKey, area.area) }}</legend>
+              <div class="form-check border-bottom pb-2 mb-2">
+                <input
+                  type="checkbox"
+                  class="form-check-input"
+                  data-cy="selectArea"
+                  [id]="'area_' + index"
+                  [checked]="isAreaSelected(area)"
+                  [indeterminate]="isAreaPartlySelected(area)"
+                  (change)="toggleArea(area, areaBox.checked)"
+                  #areaBox
+                />
+                <label class="form-check-label" [for]="'area_' + index" jhiTranslate="roles.selectArea">Select the whole area</label>
+              </div>
+              @for (permission of area.permissions; track permission.code) {
+                @let description = text(permission.descriptionKey, '');
+                <div class="form-check">
+                  <input
+                    type="checkbox"
+                    class="form-check-input"
+                    data-cy="permission"
+                    [id]="'permission_' + permission.code"
+                    [attr.data-permission]="permission.code"
+                    [attr.aria-describedby]="description ? 'description_' + permission.code : null"
+                    [checked]="selected().has(permission.code)"
+                    (change)="toggle(permission.code, permissionBox.checked)"
+                    #permissionBox
+                  />
+                  <label class="form-check-label text-break" [for]="'permission_' + permission.code">
+                    {{ text(permission.labelKey, permission.code) }}
+                  </label>
+                  @if (description) {
+                    <div class="small text-body-secondary text-break" [id]="'description_' + permission.code">{{ description }}</div>
+                  }
+                </div>
+              }
+            </fieldset>
+          }
+        }
+
+        <ng-container [ngTemplateOutlet]="problemAlert" />
+
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-info" routerLink="/admin/roles" data-cy="roleCancelButton">
+            <fa-icon icon="arrow-left" />&nbsp;<span jhiTranslate="entity.action.back">Back</span>
+          </a>
+          <button type="submit" class="btn btn-primary" [disabled]="isSaving()" data-cy="roleSaveButton">
+            <fa-icon icon="save" />&nbsp;<span jhiTranslate="entity.action.save">Save</span>
+          </button>
+        </div>
+      </form>
+    } @else if (problem()) {
+      <ng-container [ngTemplateOutlet]="problemAlert" />
+      <a class="btn btn-info" routerLink="/admin/roles">
+        <fa-icon icon="arrow-left" />&nbsp;<span jhiTranslate="entity.action.back">Back</span>
+      </a>
+    }
+  </div>
+</div>
+
+<ng-template #problemAlert>
+  @if (problem(); as error) {
+    <div class="alert alert-danger text-break" role="alert" data-cy="roleProblem">
+      <p class="mb-0">{{ error.key | translate: error.params }}</p>
+      @if (canReload()) {
+        <p class="mt-2 mb-2" jhiTranslate="roles.reloadHelp">
+          Reload the data to see how it is now. The changes made on this page will be lost.
+        </p>
+        <button type="button" class="btn btn-outline-danger btn-sm" (click)="load()" data-cy="roleReloadButton">
+          <fa-icon icon="sync" />&nbsp;<span jhiTranslate="roles.reload">Reload the data</span>
+        </button>
+      }
+    </div>
+  }
+</ng-template>

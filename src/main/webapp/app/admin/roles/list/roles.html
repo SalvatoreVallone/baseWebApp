@@ -1,0 +1,156 @@
+<div>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h2 class="mb-0" id="page-heading" data-cy="RolesHeading" jhiTranslate="roles.title">Roles</h2>
+
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-info" (click)="refresh()" [disabled]="isLoading()" data-cy="rolesRefresh">
+        <fa-icon icon="sync" [animation]="isLoading() ? 'spin' : undefined" />
+        <span jhiTranslate="roles.refresh">Refresh list</span>
+      </button>
+
+      <a class="btn btn-primary" routerLink="/admin/roles/new" data-cy="roleCreateButton">
+        <fa-icon icon="plus" />
+        <span jhiTranslate="roles.create">New role</span>
+      </a>
+    </div>
+  </div>
+
+  <p jhiTranslate="roles.intro">
+    A role decides what a user can do. Each role sits below another one, and can only have permissions that the role above it has too.
+  </p>
+
+  <jhi-alert />
+
+  @if (problem(); as error) {
+    <div class="alert alert-danger text-break" role="alert" data-cy="rolesProblem">{{ error.key | translate: error.params }}</div>
+  }
+
+  @if (isLoaded()) {
+    @if (permissions().length === 0) {
+      <div class="alert alert-info" data-cy="rolesNoCatalog" jhiTranslate="roles.emptyCatalog">
+        This app has no permissions to assign yet: they are added by whoever develops it. Until then, a role below another one doesn't open
+        anything.
+      </div>
+    }
+
+    <section aria-labelledby="page-heading">
+      <ng-container [ngTemplateOutlet]="branch" [ngTemplateOutletContext]="{ $implicit: tree() }" />
+    </section>
+
+    @if (registeredUser(); as role) {
+      <h3 class="h5 mt-4" id="outside-heading" jhiTranslate="roles.outside">People who sign up on their own</h3>
+      <section aria-labelledby="outside-heading">
+        <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: role }" />
+      </section>
+    }
+  }
+</div>
+
+<ng-template #branch let-nodes>
+  <ul class="role-tree list-unstyled mb-0">
+    @for (node of nodes; track node.role.code) {
+      <li>
+        <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: node.role }" />
+        @if (node.children.length > 0) {
+          <ng-container [ngTemplateOutlet]="branch" [ngTemplateOutletContext]="{ $implicit: node.children }" />
+        }
+      </li>
+    }
+  </ul>
+</ng-template>
+
+<ng-template #row let-role>
+  @let name = role.code | roleName: roles();
+  <div class="role-row border rounded bg-white p-2 mb-2" data-cy="roleRow" [attr.data-role]="role.code">
+    <div class="role-text">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <strong class="fw-bold text-break" data-cy="roleName">{{ name }}</strong>
+        @if (role.administrator) {
+          <span class="badge bg-warning text-dark" jhiTranslate="roles.administratorBadge">Can do everything</span>
+        }
+        @if (role.system) {
+          <span class="text-body-secondary small">
+            <fa-icon icon="lock" />
+            <span jhiTranslate="roles.system">Built-in role: it can't be changed</span>
+          </span>
+        }
+      </div>
+
+      @if (role === registeredUser()) {
+        <div class="small" jhiTranslate="roles.registeredUserHelp">
+          The role of whoever signs up. It has no permissions: they would go to anyone who registers.
+        </div>
+      } @else if (role.description) {
+        <div class="small text-break">{{ role.description }}</div>
+      }
+
+      <div class="small text-body-secondary d-flex flex-wrap column-gap-3">
+        <span data-cy="roleUsers">
+          @if (role.userCount === 0) {
+            {{ 'roles.users.none' | translate }}
+          } @else if (role.userCount === 1) {
+            {{ 'roles.users.one' | translate }}
+          } @else {
+            {{ 'roles.users.many' | translate: { count: role.userCount } }}
+          }
+        </span>
+        @if (!role.administrator && role !== registeredUser()) {
+          @if (role.permissions.length === 0) {
+            <span jhiTranslate="roles.permissionCount.none">No permissions</span>
+          } @else {
+            <details>
+              <summary>
+                @if (role.permissions.length === 1) {
+                  {{ 'roles.permissionCount.one' | translate }}
+                } @else {
+                  {{ 'roles.permissionCount.many' | translate: { count: role.permissions.length } }}
+                }
+              </summary>
+              <ul class="mb-0">
+                @for (permission of role.permissions; track permission) {
+                  <li>{{ permissionLabel(permission) }}</li>
+                }
+              </ul>
+            </details>
+          }
+        }
+      </div>
+
+      @if (role.unknownPermissions.length > 0) {
+        <div class="small" data-cy="roleUnknown">
+          <span class="badge bg-warning text-dark text-wrap text-start" jhiTranslate="roles.unknownPermissions"
+            >Some permissions no longer exist and are ignored.</span
+          >
+        </div>
+      }
+    </div>
+
+    <div class="role-actions d-flex flex-wrap gap-1">
+      @if (role !== registeredUser()) {
+        <a
+          class="btn btn-outline-primary btn-sm"
+          routerLink="/admin/roles/new"
+          [queryParams]="{ parent: role.code }"
+          data-cy="roleAddBelowButton"
+        >
+          <fa-icon icon="plus" />
+          <span jhiTranslate="roles.addBelow">Add below</span><span class="visually-hidden">: {{ name }}</span>
+        </a>
+      }
+      @if (!role.system) {
+        <a class="btn btn-primary btn-sm" [routerLink]="['/admin/roles', role.code, 'edit']" data-cy="roleEditButton">
+          <fa-icon icon="pencil-alt" />
+          <span jhiTranslate="entity.action.edit">Edit</span><span class="visually-hidden">: {{ name }}</span>
+        </a>
+        <a class="btn btn-info btn-sm" routerLink="/admin/roles/new" [queryParams]="{ copy: role.code }" data-cy="roleDuplicateButton">
+          <fa-icon icon="copy" />
+          <span jhiTranslate="roles.duplicate">Duplicate</span><span class="visually-hidden">: {{ name }}</span>
+        </a>
+        <button type="button" class="btn btn-danger btn-sm" (click)="delete(role)" data-cy="roleDeleteButton">
+          <fa-icon icon="trash" />
+          <span jhiTranslate="entity.action.delete">Delete</span><span class="visually-hidden">: {{ name }}</span>
+        </button>
+      }
+    </div>
+  </div>
+</ng-template>
