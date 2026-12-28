@@ -17,6 +17,8 @@ La prossima versione è la `0.1.1`.
   predefinito, ora fallisce con `InferenceException` finché non si alza `read-timeout`.
 - Un campo null nella risposta del servizio, per esempio `"model_version": null`, non dà più
   `NullPointerException`: resta in `InferenceResponse.raw()` come null.
+- Le chiamate di `platform.ai.rest` usano solo HTTP/1.1: il client del JDK chiederebbe il passaggio a HTTP/2, e un
+  servizio FastAPI avviato con `uvicorn[standard]` riceverebbe la richiesta senza corpo.
 
 ### Modificato
 

@@ -94,7 +94,10 @@ Gli errori sono `application/problem+json`:
 - Errori di business custom: estendere `BadRequestAlertException` (o lanciare una sottoclasse di
   `AbstractThrowableProblem`) con `type`/`title`/`status` coerenti.
 - Non esporre stacktrace o dettagli interni in prod: dal `500` in su il `detail` è sempre generico (B11), sotto il `500` lo
-  diventa se il messaggio contiene nomi di classi. Il messaggio vero è nel log.
+  diventa se il messaggio contiene nomi di classi. Il messaggio vero è nel log: ogni risposta dal `500` in su scrive una
+  riga `ERROR` con l'eccezione, anche in prod (il `503` della security chain solo il messaggio, senza stack trace).
+- Un `5xx` con un testo voluto per il client: in prod il testo resta solo se l'eccezione è una `ErrorResponseException` il cui
+  corpo è un `ProblemDetailWithCause` con il `detail`. Il motivo di una `ResponseStatusException` non arriva al client.
 - **`401 Unauthorized`** della security chain (token assente, scaduto, o di un utente disattivato o
   cancellato): header `WWW-Authenticate` e corpo problem+json. **`503`** se ruoli e stato dell'utente non
   sono leggibili: errore temporaneo, il token non va cancellato (B9, [`sicurezza.md`](sicurezza.md) §4.2).
@@ -124,7 +127,7 @@ Convenzione JHipster (Spring Data `Pageable`):
 - Sort su un campo inesistente: **400** ovunque. Le risorse generate degli utenti (`/api/admin/users`,
   `/api/users`) confrontano i campi con un elenco ammesso e rispondono senza corpo; un `Pageable` passato così
   com'è a un repository, come nei CRUD generati, dà un problem+json con detail `Invalid sort property` (B11, prima
-  era un 500).
+  era un 500). Nel log resta una riga `WARN` senza la query; l'eccezione completa si vede con il livello `DEBUG`.
 
 ---
 

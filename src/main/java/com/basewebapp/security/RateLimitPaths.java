@@ -9,7 +9,7 @@ final class RateLimitPaths {
     private RateLimitPaths() {}
 
     /**
-     * Verifica che ogni percorso si possa usare: uno sbagliato, per esempio senza {@code /} iniziale, farebbe
+     * Verifica che ogni percorso si possa usare: uno sbagliato, per esempio senza {@code /} iniziale o con una graffa non chiusa, farebbe
      * fallire ogni richiesta {@code POST} dell'app.
      *
      * @param property nome della proprietà, da citare nell'errore
@@ -24,7 +24,8 @@ final class RateLimitPaths {
             try {
                 PathPatternRequestMatcher.withDefaults().matcher(path);
             } catch (IllegalArgumentException e) {
-                throw new IllegalStateException("Invalid path '" + path + "' in " + property + ": " + e.getMessage(), e);
+                // Senza la causa: per una graffa non chiusa Spring Boot mostrerebbe solo quella, che non cita la proprietà.
+                throw new IllegalStateException("Invalid path '" + path + "' in " + property + ": " + e.getMessage());
             }
         }
     }

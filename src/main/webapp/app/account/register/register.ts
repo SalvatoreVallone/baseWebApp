@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { AfterViewInit, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -12,6 +12,9 @@ import PasswordStrengthBar from '../password/password-strength-bar/password-stre
 
 import { RegisterService } from './register.service';
 
+/** B11: il backend risponde 429 quando un client supera il limite di richieste. */
+const TOO_MANY_REQUESTS: number = HttpStatusCode.TooManyRequests;
+
 @Component({
   selector: 'jhi-register',
   imports: [TranslateDirective, TranslatePipe, RouterLink, ReactiveFormsModule, PasswordStrengthBar],
@@ -24,6 +27,8 @@ export default class Register implements AfterViewInit {
   readonly error = signal(false);
   readonly errorEmailExists = signal(false);
   readonly errorUserExists = signal(false);
+  /** B11: il backend ha respinto la richiesta per il limite di richieste (429). */
+  readonly rateLimited = signal(false);
   readonly success = signal(false);
 
   registerForm = new FormGroup({
@@ -62,6 +67,7 @@ export default class Register implements AfterViewInit {
     this.error.set(false);
     this.errorEmailExists.set(false);
     this.errorUserExists.set(false);
+    this.rateLimited.set(false);
 
     const { password, confirmPassword } = this.registerForm.getRawValue();
     if (password === confirmPassword) {
@@ -79,6 +85,8 @@ export default class Register implements AfterViewInit {
       this.errorUserExists.set(true);
     } else if (response.status === 400 && response.error.type === EMAIL_ALREADY_USED_TYPE) {
       this.errorEmailExists.set(true);
+    } else if (response.status === TOO_MANY_REQUESTS) {
+      this.rateLimited.set(true);
     } else {
       this.error.set(true);
     }

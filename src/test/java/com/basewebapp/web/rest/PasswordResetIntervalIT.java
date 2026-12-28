@@ -126,6 +126,20 @@ class PasswordResetIntervalIT {
         assertThat(storedUser().getResetKey()).isNotEqualTo(firstKey);
     }
 
+    /** Un orologio che era avanti non deve bloccare l'account fino a quella data. */
+    @Test
+    void resetDateInTheFutureShouldBeIgnored() {
+        assertThat(requestReset("203.0.113.1")).isEqualTo(200);
+        User user = storedUser();
+        user.setResetDate(Instant.now().plus(Duration.ofDays(1)));
+        userRepository.saveAndFlush(user);
+
+        assertThat(requestReset("203.0.113.1")).isEqualTo(200);
+
+        verify(javaMailSender, times(2)).send(any(MimeMessage.class));
+        assertThat(storedUser().getResetDate()).isBeforeOrEqualTo(Instant.now());
+    }
+
     @Test
     void zeroShouldDisableTheInterval() {
         Duration interval = applicationProperties.getSecurity().getPasswordResetInterval();

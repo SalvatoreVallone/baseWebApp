@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import ch.qos.logback.core.read.ListAppender;
 import com.basewebapp.IntegrationTest;
 import com.basewebapp.repository.UserRepository;
@@ -113,14 +114,37 @@ class SecretsInLogsIT {
         // Un'email scritta da un'app consumer passa dall'aspetto, con il testo fra gli argomenti.
         mailService.sendEmail(EMAIL, "Subject", "https://example.com/?key=" + PASSWORD_PREFIX, false, false);
 
-        List<String> messages = appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+        // Le richieste respinte: i messaggi degli errori del client possono contenere i valori ricevuti.
+        String unknownKey = PASSWORD_PREFIX + "unknown-key";
+        send(
+            "/api/account/reset-password/finish",
+            "{\"key\":\"%s\",\"newPassword\":\"%s4\"}".formatted(unknownKey, PASSWORD_PREFIX),
+            null,
+            400
+        );
+        mockMvc.perform(get("/api/activate").param("key", unknownKey)).andExpect(status().isBadRequest());
+        String tooLong = PASSWORD_PREFIX + "x".repeat(100);
+        send("/api/register", "{\"login\":\"other\",\"email\":\"o@example.com\",\"password\":\"%s\"}".formatted(tooLong), null, 400);
+        send("/api/register", "{\"login\":\"other\",\"activated\":\"%s\"}".formatted(PASSWORD_PREFIX), null, 400);
+        // Un errore del server finisce nel log con l'eccezione.
+        when(javaMailSender.createMimeMessage()).thenThrow(new IllegalStateException("Mail session not available"));
+        send("/api/account/reset-password/init", EMAIL, null, 500);
+        String unsentResetKey = userRepository.findOneByLogin(LOGIN).orElseThrow().getResetKey();
+
+        List<String> messages = appender.list.stream().map(SecretsInLogsIT::textOf).toList();
         assertThat(messages)
             .as("l'aspetto è attivo")
             .anyMatch(message -> message.startsWith("Enter: completePasswordReset()"))
-            .anyMatch(message -> message.startsWith("Exit: authorize()"));
-        for (String secret : List.of(PASSWORD_PREFIX, activationKey, resetKey, token, lastToken)) {
+            .anyMatch(message -> message.startsWith("Exit: authorize()"))
+            .anyMatch(message -> message.startsWith("Request failed with status 500"));
+        for (String secret : List.of(PASSWORD_PREFIX, activationKey, resetKey, unsentResetKey, token, lastToken)) {
             assertThat(messages).noneMatch(message -> message.contains(secret));
         }
+    }
+
+    private static String textOf(ILoggingEvent event) {
+        String message = event.getFormattedMessage();
+        return event.getThrowableProxy() == null ? message : message + '\n' + ThrowableProxyUtil.asString(event.getThrowableProxy());
     }
 
     private String login(String passwordSuffix) throws Exception {

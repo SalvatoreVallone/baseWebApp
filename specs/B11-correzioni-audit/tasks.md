@@ -20,6 +20,7 @@ Legenda stato: `[ ]` da fare · `[~]` in corso · `[x]` fatto · `[!]` bloccato 
 | T13 | Starter: timeout nell'auto-configuration con `JdkClientHttpRequestFactory`, `raw` che ammette null; test con un server HTTP locale lento; README e CHANGELOG `0.1.1` | coder | AC20 | — | [x] | Fatto. Versione del pom invariata (`0.1.1-SNAPSHOT`): la cambia la PR di release. Nessuna release in questo task: vedi D2 |
 | T14 | Documenti: `guida-entita-jdl.md` §3 e `create-app.md` (Prettier anche su `src/main/webapp/app/entities/**/*.html`), `sicurezza.md` §4.1 (nuovo limite, consiglio sbagliato tolto), §4.2, §5.2, `convenzioni-api.md` §2 e §3, `deploy.md` §1, roadmap | coder | AC21 | T1–T10, T12, T13 | [x] | Fatto. |
 | T15 | Prova su un'app con tre entità, una relazione molti-a-molti e una `ManyToOne`: ordinamento, `prettier:check`, `verify` | coder | AC10, AC21 | T14 | [x] | Fatto. `verify`, `prettier:check`, `lint` e `npm test` verdi; ordinamento sbagliato → 400 sulle tre entità, `customer.nonEsiste` compreso. JDL della prova: `Invoice` con `customer(lastName)` e `Tag`, `filter` su `Customer`, DTO su tutte |
+| T16 | Correzioni della revisione: errori 5xx nel log, starter solo HTTP/1.1, nome dei ruoli, data di reset nel futuro, 429 nella registrazione, errore di avvio con la proprietà, errore di pagina sul rifiuto di una modifica, documenti | coder | AC4, AC8, AC10, AC11a, AC13, AC14, AC15, AC20 | T1–T15 | [x] | Fatto. L'errore di pagina c'era già prima di B11: tolto da utenti e ruoli; le pagine generate dalle entità lo hanno ancora (solo in console, l'avviso si vede) |
 
 T11 può procedere in parallelo agli altri. Un commit per task.
 
@@ -31,4 +32,4 @@ T11 può procedere in parallelo agli altri. Un commit per task.
 - [x] Comandi della skill `verifica` per le aree toccate, con esito riportato (starter e `consumer-check` compresi)
 - [x] Controllo i18n con `--rigoroso`, senza chiavi mancanti
 - [x] Checkstyle, `SecurityRulesTest` e ESLint senza violazioni (regole di B12)
-- [ ] Revisione del `revisore` senza punti bloccanti
+- [x] Revisione del `revisore` senza punti bloccanti (2026-12-28, punti emersi corretti in T16)

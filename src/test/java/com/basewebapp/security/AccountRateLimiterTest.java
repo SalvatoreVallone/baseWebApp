@@ -12,13 +12,15 @@ import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Import;
+import org.springframework.web.util.pattern.PatternParseException;
 
 /** Unit test dell'{@link AccountRateLimiter} e dei percorsi configurati (B11), con l'orologio fermo o spostato a mano. */
 class AccountRateLimiterTest {
@@ -87,17 +89,19 @@ class AccountRateLimiterTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "login-rate-limit", "account-rate-limit" })
-    void shouldNotStartWithAnInvalidPath(String limit) {
+    @CsvSource({ "login-rate-limit,api/other", "account-rate-limit,api/other", "login-rate-limit,/api/{a", "account-rate-limit,/api/{a" })
+    void shouldNotStartWithAnInvalidPath(String limit, String path) {
         String property = "application.security." + limit + ".paths";
 
         new ApplicationContextRunner()
             .withUserConfiguration(RateLimiters.class)
-            .withPropertyValues(property + "=/api/authenticate,api/other")
+            .withPropertyValues(property + "=/api/authenticate," + path)
             .run(context ->
                 assertThat(context)
                     .getFailure()
-                    .hasStackTraceContaining("Invalid path 'api/other' in " + property)
+                    .hasStackTraceContaining("Invalid path '" + path + "' in " + property)
+                    // Con questa causa Spring Boot mostra solo il motivo, senza la proprietà.
+                    .satisfies(failure -> assertThat(ExceptionUtils.indexOfType(failure, PatternParseException.class)).isNegative())
             );
     }
 

@@ -31,8 +31,8 @@ public class Authority implements Serializable, Persistable<String> {
 
     @NotNull
     @Size(max = 50)
-    // B11: il nome va nell'indirizzo dell'API: vuoto, con spazi o barre l'authority non si potrebbe più cancellare.
-    @Pattern(regexp = "^[A-Za-z0-9_.-]+$")
+    // B11: il nome va nell'indirizzo dell'API: vuoto, con spazi, barre o di soli punti l'authority non si potrebbe più cancellare.
+    @Pattern(regexp = "^[_.-]*[A-Za-z0-9][A-Za-z0-9_.-]*$")
     @Id
     @Column(name = "name", length = 50, nullable = false)
     private String name;

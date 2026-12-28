@@ -134,14 +134,17 @@ public class UserService {
     }
 
     /**
-     * Tells if the last reset key, not used yet, is more recent than the minimum interval between two emails.
+     * Tells if the last reset key, not used yet, is more recent than the minimum interval between two emails. A date in the
+     * future, left by a clock that was ahead, is ignored: otherwise the user would wait until then.
      *
      * @param user the user who asks for the reset, locked by the caller.
      * @return true if another email must not be sent yet.
      */
     private boolean hasRecentResetKey(User user) {
         Duration interval = applicationProperties.getSecurity().getPasswordResetInterval();
-        return user.getResetKey() != null && user.getResetDate() != null && user.getResetDate().plus(interval).isAfter(Instant.now());
+        Instant now = Instant.now();
+        Instant resetDate = user.getResetDate();
+        return user.getResetKey() != null && resetDate != null && !resetDate.isAfter(now) && resetDate.plus(interval).isAfter(now);
     }
 
     /**

@@ -25,8 +25,11 @@ export class UserManagementDeleteDialog {
   }
 
   confirmDelete(login: string): void {
-    this.userManagementService.delete(login).subscribe(() => {
-      this.activeModal.close(ITEM_DELETED_EVENT);
+    this.userManagementService.delete(login).subscribe({
+      next: () => this.activeModal.close(ITEM_DELETED_EVENT),
+      error() {
+        // B11: l'avviso lo mostra jhi-alert-error; senza questo ramo RxJS rilancia l'errore nella pagina.
+      },
     });
   }
 }
