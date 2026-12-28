@@ -93,7 +93,8 @@ Gli errori sono `application/problem+json`:
 
 - Errori di business custom: estendere `BadRequestAlertException` (o lanciare una sottoclasse di
   `AbstractThrowableProblem`) con `type`/`title`/`status` coerenti.
-- Non esporre stacktrace o dettagli interni in prod (default JHipster già conservativo).
+- Non esporre stacktrace o dettagli interni in prod: dal `500` in su il `detail` è sempre generico (B11), sotto il `500` lo
+  diventa se il messaggio contiene nomi di classi. Il messaggio vero è nel log.
 - **`401 Unauthorized`** della security chain (token assente, scaduto, o di un utente disattivato o
   cancellato): header `WWW-Authenticate` e corpo problem+json. **`503`** se ruoli e stato dell'utente non
   sono leggibili: errore temporaneo, il token non va cancellato (B9, [`sicurezza.md`](sicurezza.md) §4.2).
@@ -102,9 +103,10 @@ Gli errori sono `application/problem+json`:
   l'ultimo amministratore attivo (B9). Con `message` `error.dataIntegrity`: il database rifiuta la
   modifica (record ancora riferito da altri, valore duplicato, colonna obbligatoria vuota). Il testo è
   generico e il `detail` non cita tabelle o vincoli in nessun profilo: se serve un messaggio preciso, il
-  servizio controlla prima e lancia un errore proprio.
-- **`429 Too Many Requests`**: restituito dal rate limit sui tentativi di autenticazione
-  (type `.../problem/too-many-requests`) con header **`Retry-After`** in secondi. I client — web e
+  servizio controlla prima e lancia un errore proprio. Con `message` `error.concurrencyFailure`: un altro
+  utente ha modificato gli stessi dati, anche quando il conflitto è solo la causa dell'errore ricevuto (B11).
+- **`429 Too Many Requests`**: restituito dal rate limit sui tentativi di autenticazione e da quello su registrazione, reset e
+  cambio password (B11), con type `.../problem/too-many-requests`, `message` `error.http.429` e header **`Retry-After`** in secondi. I client — web e
   nativi — devono trattarlo come errore temporaneo: messaggio dedicato e **nessun** ritentativo
   prima di `Retry-After`. Vedi [`sicurezza.md`](sicurezza.md) §4.1.
 
@@ -119,10 +121,10 @@ Convenzione JHipster (Spring Data `Pageable`):
   `first`/`prev`/`next`/`last`), generati da `PaginationUtil`.
 - `X-Total-Count` e `Link` sono tra gli `exposed-headers` CORS (vedi §4), quindi leggibili dai
   client browser/mobile cross-origin.
-- Sort su un campo inesistente (verificato in B6, JHipster 9.5): le risorse generate degli utenti
-  (`/api/admin/users`, `/api/users`) confrontano i campi con un elenco ammesso e rispondono **400**
-  (senza corpo); un `Pageable` passato così com'è a un repository Spring Data produce invece **500**
-  (`PropertyReferenceException`), con detail `Invalid sort property` nel profilo `prod`.
+- Sort su un campo inesistente: **400** ovunque. Le risorse generate degli utenti (`/api/admin/users`,
+  `/api/users`) confrontano i campi con un elenco ammesso e rispondono senza corpo; un `Pageable` passato così
+  com'è a un repository, come nei CRUD generati, dà un problem+json con detail `Invalid sort property` (B11, prima
+  era un 500).
 
 ---
 

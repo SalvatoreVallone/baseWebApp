@@ -67,7 +67,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B5 — Archetype/create-app | `create-app` crea un consumer rinominato da un ref della base, `update-from-base` lo aggiorna con un merge a 3 vie; starter AI/ML `0.1.0` dipendenza della base; job dello starter in `starter-ci.yml` | ✅ | `claude/B7-autorizzazioni-crud` | #43 (mergiata) |
 | B8 — Modifiche allo schema delle entità | `incrementalChangelog` nella base e nei consumer, procedura per i cambi di schema (`guida-entita-jdl.md` §3), controllo append-only dei changelog nel job *Backend*, IT di coerenza schema/entità e `hbm2ddl validate` nei test | ✅ | `claude/B8-modifiche-schema-entita` | #46 (mergiata) |
 | B9 — Ruoli e permessi configurabili | spec scritta e approvata nel consumer ristoWebApp; tre PR: **B9a** ruoli e stato dell'account letti a ogni richiesta, protezione dell'ultimo admin; **B9b** catalogo dei permessi e albero dei ruoli gestito dall'admin; **B9c** gestione utenti delegata | 🔜 B9a ✅, B9b e B9c da fare | `claude/B9a-ruoli-effetto-immediato` | #48 (B9a, mergiata) |
-| B11 — Correzioni dall'audit della base | problemi verificati dall'audit del 2026-12-20 (§2.1 punto 13): email che non partono con `langKey` nullo, authority cancellabili o con nome vuoto, 500 su input admin, `langKey` non validato, `toLowerCase` senza `Locale`, rate limit di register/reset, limite password 50 caratteri contro 72 byte | ⬜ | — | — |
+| B11 — Correzioni dall'audit della base | spec `specs/B11-correzioni-audit/`: lingua, ruoli e input degli utenti, limite di richieste su registrazione, reset e cambio password, password fino a 72 byte, segreti nei log, errori 500 evitabili, cache degli utenti, controllo append-only, starter `0.1.1` da pubblicare (§2.1 punto 13) | 🔜 implementata, da rivedere | `claude/B11-correzioni-audit` | — |
 | B10 — Utenti predefiniti in produzione | `admin`/`admin` e `user`/`user` caricati da `data/user.csv` in ogni contesto, prod compreso; oggi solo la procedura manuale di `deploy.md` | ⬜ | — | — |
 | B12 — Regole del codice e verifica di sicurezza | Javadoc completi, niente nomi di classe qualificati nel codice, controllo SQL injection, XSS e CSRF di ogni metodo; regole nell'agente `coder` e nella skill `stile-codice` (chiesto dall'utente il 2026-12-23); due PR: **B12a** strumenti, nomi qualificati, sicurezza, agenti; **B12b** i soli Javadoc e il loro controllo (§2.1 punto 15) | 🔜 B12a implementata e rivista, PR da aprire; B12b implementata e rivista, PR da aprire dopo B12a | `claude/B12-regole-codice-sicurezza`, `claude/B12b-javadoc` | — |
 
@@ -157,26 +157,14 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    problema di sicurezza già presente (un account disattivato o declassato restava valido fino alla
    scadenza del token: 24 ore, 30 giorni con *Ricordami*): fatta, #48. B9b e B9c erano previste dopo
    il go-live di San Pietro (D2): l'utente ha deciso il 2026-12-23 di completarle subito nella base.
-13. **B11 — Correzioni dall'audit della base** (da specificare con l'analista; deciso dall'utente il
-   2026-12-22). Problemi verificati con un IT dall'audit in sola lettura del 2026-12-20:
-   - `langKey` nullo (form admin con lingua vuota, `POST /api/register` e `POST /api/account` senza
-     `langKey`) → `MailService` va in NPE su `Locale.forLanguageTag`: in prod `@Async` nasconde
-     l'errore e attivazione e reset non partono; nei test è un 500. Default `Constants.DEFAULT_LANGUAGE`;
-   - `DELETE /api/authorities/ROLE_USER`, se nessuno ha il ruolo, riesce e fa registrare utenti senza
-     ruoli: serve il divieto per `ROLE_ADMIN`/`ROLE_USER`. Il 500 su un'authority assegnata è già
-     risolto (409, `error.dataIntegrity`);
-   - nome di authority non validato: `""` si crea e non si può più cancellare (`@Pattern` su entità
-     e form);
-   - `PUT /api/admin/users` senza `authorities` o senza `id` → 500; `POST /api/admin/users` con
-     `"authorities":[null]` → 500 (trovato in B12);
-   - `langKey` non limitato alle lingue supportate (`zz` salvato, il frontend cerca `i18n/zz.json`);
-   - ordinamento per una proprietà inesistente nei CRUD generati (`?sort=nonEsiste`) → 500 (trovato in
-     B12, S5).
-   Da lettura del codice: limite password 50 caratteri nei form e nei messaggi contro 72 byte UTF-8
-   nel backend; `toLowerCase()` senza `Locale` in `UserService` e `UserResource`; mascheramento
-   degli errori in prod mai testato; rate limit solo su `/api/authenticate` (register e reset
-   permettono di inondare di mail un indirizzo, con SMTP); due casi limite di
-   `controlla-append-only` (changelog fuori dalle cartelle protette, cambio dei soli permessi).
+13. **B11 — Correzioni dall'audit della base** (spec `specs/B11-correzioni-audit/`, approvata dall'utente il
+   2026-12-28 con D1 = C e D2 = A). Corregge i problemi verificati dall'audit in sola lettura del 2026-12-20 e
+   quelli trovati in B12: email che non partivano senza lingua, ruoli di base cancellabili, 500 su input admin e
+   su un ordinamento sbagliato, password di 50 caratteri nei form contro 72 byte nel backend, nessun limite su
+   registrazione, reset e cambio password, segreti nei log di `dev`, dati vecchi dalle cache degli utenti,
+   corsa nella pulizia notturna, casi limite del controllo append-only, timeout dello starter ignorati.
+   **Dopo il merge** l'utente pubblica lo starter `0.1.1` (README dello starter), poi una PR porta
+   `ai-ml-integration-starter.version` a `0.1.1` nel `pom.xml`.
 14. **B10 — Utenti predefiniti in produzione** (dopo B11, deciso dall'utente il 2026-12-22):
    `data/user.csv` è caricato senza contesto, quindi `admin`/`admin` e `user`/`user` esistono anche
    in prod; oggi li ferma solo la procedura di `deploy.md` con `smoke-test.sh --default-accounts`.
@@ -390,6 +378,7 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-28 | B11 | `claude/B11-correzioni-audit` | implementata, da rivedere | Spec `specs/B11-correzioni-audit/` approvata con D1 = C (10 richieste ogni 10 minuti per indirizzo, più una email di reset ogni 2 minuti per account) e D2 = A (release `0.1.1` dello starter dopo il merge). Ogni correzione ha un test che senza di essa fallisce. Il branch parte da B12b. |
 | 2026-12-27 | B12b | `claude/B12b-javadoc` | implementata e rivista, PR da aprire | Javadoc completi su tutti i metodi di produzione, starter e `consumer-check` compresi (183 violazioni → 0), con le condizioni reali delle eccezioni; controllo Javadoc attivo in `checkstyle-java.xml`, quindi in `verify` e nel passo *Regole Java* della CI. Solo commenti: le classi compilate con `-g:none` sono identiche a prima, nessuna release dello starter. Il branch parte da B12a. |
 | 2026-12-27 | B12a | `claude/B12-regole-codice-sicurezza` | implementata e rivista | Spec `specs/B12-regole-codice-sicurezza/` approvata con D1–D4 = A. Checkstyle `regole-java` per i nomi di classe qualificati (23 → 0, restano le omonimie); script `tools/regole-java/completa-generato.mjs` per il codice generato, con test, nel job *Backend* e in `verifica-consumer.sh`. Sicurezza: `jhiTranslate` sanifica l'HTML ed ESLint vieta quello non sanificato; reset e cambio password validati; nessuna ricerca con email nulla; `SecurityRulesTest` con prove negative (`SecurityRulesSelfTest`); un token nel cookie o nell'indirizzo non autentica; `/api/v1/admin/**` solo admin di default. Comprende il fix dell'email in registrazione (#49) e quelli emersi da ristoWebApp. I Javadoc sono in B12b. |
 | 2026-12-20 | B8 (fix `jhi_user.email`) | `claude/B8-modifiche-schema-entita` | in review | Fix piccolo del `coder` (D5 b): `jhi_user.email` da `varchar(191)` (changelog iniziale di JHipster) a `varchar(254)` come `length`/`@Size` di `User`, con `20261220231023_updated_entity_User_email.xml` (`modifyDataType`, author `baseWebApp`) incluso prima della needle incrementale di `master.xml` (`guida-entita-jdl.md` §3.3); l'indice `ux_user_email` resta. Tolto lo scostamento da `SchemaEntitaCoerenzaIT`; nuovo `AccountResourceIT.testRegisterValidWithLongestEmail` (email di 254 caratteri, senza `@Transactional`): 500 senza il changelog, 201 con. Provato anche su un DB PostgreSQL creato dal jar di `main`, poi avviato col jar del fix. **Ritocchi collegati, approvati dall'utente:** form admin di gestione utenti con email massima 254 (era 191, validatore e messaggio) e test del limite nella spec del form service; messaggio `global.messages.validate.email.maxlength` (en/it) e testo di fallback in registrazione, impostazioni e reset da "50" a "254" caratteri; email obbligatoria solo in registrazione (`@NotNull` sul getter di `ManagedUserVM`, usato solo da `POST /api/register`): senza email da 201 a 400 (account mai attivabile), con un caso in `AccountResourceIT.testRegisterInvalidUsers`. Nella gestione utenti admin e in `/api/account` l'email resta facoltativa (deciso dall'utente il 2026-12-22). |

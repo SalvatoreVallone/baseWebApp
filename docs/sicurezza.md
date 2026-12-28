@@ -209,7 +209,34 @@ necessità. Implementato **senza nuove dipendenze** (nessun bucket4j/Redis): il 
 | `max-attempts` | `5` | `LOGIN_RATE_LIMIT_MAX_ATTEMPTS` | Tentativi falliti consentiti per client nella finestra |
 | `window` | `5m` | `LOGIN_RATE_LIMIT_WINDOW` | Ampiezza della finestra di conteggio |
 | `max-tracked-clients` | `10000` | `LOGIN_RATE_LIMIT_MAX_TRACKED_CLIENTS` | Tetto ai client tracciati in memoria |
-| `paths` | `/api/authenticate` | — | Percorsi POST protetti (es. aggiungere `/api/account/reset-password/init`) |
+| `paths` | `/api/authenticate` | — | Percorsi POST di login protetti (es. il login di un altro client). Registrazione, reset e cambio password hanno il loro limite, qui sotto: non vanno aggiunti qui |
+
+**Registrazione, reset e cambio password (B11).** Un secondo limite, con un conteggio separato da quello del login. Conta
+**ogni** richiesta, anche riuscita: una registrazione o un reset riusciti mandano un'email, e il conteggio dei soli falliti
+non le fermerebbe. Stessa finestra a lunghezza fissa, stesso `429` con `Retry-After`, stessa metrica; `message` del corpo
+è `error.http.429` per tutti e due i limiti. Configurazione in `application.security.account-rate-limit.*`:
+
+| Proprietà | Default | Env (prod) | Significato |
+|-----------|---------|------------|-------------|
+| `enabled` | `true` | `ACCOUNT_RATE_LIMIT_ENABLED` | Attiva/disattiva il limite |
+| `max-requests` | `10` | `ACCOUNT_RATE_LIMIT_MAX_REQUESTS` | Richieste consentite per client nella finestra, in totale fra i percorsi |
+| `window` | `10m` | `ACCOUNT_RATE_LIMIT_WINDOW` | Ampiezza della finestra di conteggio |
+| `max-tracked-clients` | `10000` | `ACCOUNT_RATE_LIMIT_MAX_TRACKED_CLIENTS` | Tetto ai client tracciati in memoria |
+| `paths` | `/api/register`, `/api/account/reset-password/init`, `/api/account/reset-password/finish`, `/api/account/change-password` | — | Percorsi POST protetti: un elenco proprio **sostituisce** il default |
+
+- Un percorso scritto in tutti e due gli elenchi segue solo il limite di registrazione e reset, anche quando quel limite è
+  spento. Il confronto è fra testi uguali: un percorso con caratteri jolly fra quelli del login (es. `/api/**`) non è
+  escluso, e vale con entrambi i limiti.
+- Un percorso non valido in uno dei due elenchi, per esempio senza `/` iniziale, **ferma l'avvio** con un errore che lo
+  nomina: prima faceva fallire ogni `POST` dell'app.
+
+**Una email di reset ogni 2 minuti per account (B11).** Il limite per indirizzo non ferma chi ne usa molti. Una nuova
+richiesta di reset entro `application.security.password-reset-interval` (default `2m`, env `PASSWORD_RESET_INTERVAL`, `0`
+per non averne) dalla precedente non manda un'altra email e non cambia la chiave: il link già ricevuto resta valido. La
+risposta è `200` come sempre, quindi non rivela se l'account esiste; la pagina dice di aspettare due minuti. Con un reset
+completato si può chiederne subito un altro. Contano come richiesta anche la creazione dell'utente da parte dell'admin, che
+manda la sua email, e un'email che il server di posta ha rifiutato. Il testo della pagina cita i due minuti: chi cambia
+l'intervallo cambia anche `reset.request.messages.success`.
 
 **Limiti noti (accettati, da rivalutare al deploy — step B4)**
 
@@ -268,7 +295,8 @@ database. Codice del consumer che modifica utenti o ruoli senza `UserService` de
 
 **Scritture concorrenti.** Una modifica dell'utente (password, profilo, reset) non annulla una
 disattivazione fatta nello stesso momento: `User` ha `@DynamicUpdate` e scrive solo le colonne cambiate.
-La modifica dell'admin e l'attivazione leggono l'utente dal database con un lock. Il link di
+La modifica dell'admin, l'attivazione, la richiesta di reset e la pulizia notturna delle registrazioni mai confermate leggono
+l'utente dal database con un lock: chi si attiva durante la pulizia non viene cancellato (B11). Il link di
 registrazione perde valore quando l'account viene attivato, anche se lo attiva l'admin: non può più
 riattivare un account disattivato.
 
@@ -279,22 +307,24 @@ registrandosi con il suo login o la sua email. Resta sostituibile solo un accoun
 attivato a mano e poi disattivato **prima** dell'aggiornamento allo step B9: ha ancora la chiave di
 attivazione e non si distingue da una registrazione in attesa.
 
-**Login e cache degli utenti.** Il login legge password, stato e ruoli dal database, non da
-`usersByLogin` e `usersByEmail`: una voce vecchia non fa passare credenziali superate. Queste cache si
-svuotano anche a fine transazione, ma durano un'ora e non riconoscono una lettura a cavallo del commit:
-in quel caso raro `GET /api/account` e il dettaglio di un utente possono mostrare dati vecchi. Nessun
-controllo di accesso le usa.
+**Nessuna cache dei dati dell'utente (B11).** Login, `GET /api/account` e dettaglio di un utente leggono dal database. Le
+cache `usersByLogin` e `usersByEmail` di JHipster sono state tolte: duravano un'ora e una modifica fatta fuori dall'app, o a
+cavallo di una lettura, si vedeva in ritardo. Resta solo `userAccess`, qui sopra, per ruoli e stato.
 
 **Ultimo admin.** `UserService` rifiuta con **`409`** (`error.lastAdmin`) di eliminare, disattivare o
 privare di `ROLE_ADMIN` l'unico admin **attivo**. Il controllo prende un lock sulla riga di
 `ROLE_ADMIN` in `jhi_authority` fino al commit, così due admin che si tolgono a vicenda non passano
-entrambi. Anche `DELETE /api/authorities/ROLE_ADMIN` risponde `409`. Codice del
+entrambi. Anche `DELETE /api/authorities/ROLE_ADMIN` risponde `409`; per `ROLE_USER`, che ogni registrazione assegna, la
+risposta è `400` (`error.builtinauthority`, B11). Codice del
 consumer che scrive direttamente con `UserRepository` aggira il controllo.
 
 **Rigenerazione di JHipster.** Sono modificati a mano, e vanno ricontrollati, `SecurityConfiguration`,
 `SecurityJwtConfiguration`, `CacheConfiguration`, `User` (`@DynamicUpdate`), `UserService`,
 `DomainUserDetailsService`, `AuthorityResource`, `ExceptionTranslator`, `alert-error.ts` e
-`application.yml` (tolta `spring.security.oauth2.resourceserver.jwt.authorities-claim-name`).
+`application.yml` (tolta `spring.security.oauth2.resourceserver.jwt.authorities-claim-name`). Da B11 anche `UserRepository`
+(senza cache), `UserResource`, `AccountResource`, `AdminUserDTO`, `Authority` (`@Pattern` sul nome), `MailService`,
+`LoggingAspect`, `SecurityMetersService`, `application-prod.yml` e, nel frontend, i form di registrazione, nuova password,
+cambio password e authority.
 `UserAccessIT` e `UserAccessTokenIT` falliscono se i ruoli tornano a venire dal token.
 
 **Nei test.** Un token costruito a mano deve avere un `userId` di un utente presente nel database. Nei
@@ -505,6 +535,19 @@ autenticazione). Motivazioni pronte:
 (`config/application-prod.yml`), quindi le `LOG.debug` coinvolte non vengono stampate; in **dev** il
 livello è `DEBUG` e lì venivano stampate davvero — motivo per cui le due key sono state rimosse dal
 messaggio invece di essere lasciate con un dismiss.
+
+**Segreti nei log (B11).** Le due key restavano nei log di `dev` per altre strade: `User.toString()` con la chiave di
+attivazione, il testo delle email scritto da `MailService`, e `LoggingAspect`, che in `dev` scrive argomenti e risultato di
+ogni metodo di repository, servizi e controller. Ora:
+
+- `User.toString()` non ha la chiave di attivazione e `MailService` non scrive il testo delle email;
+- `LoggingAspect` scrive `***` al posto di un argomento il cui nome contiene `password`, `key`, `token`, `secret` o
+  `content` (il testo di un'email), e di un testo restituito da un metodo con un nome così (`createToken`). Di una
+  `ResponseEntity` scrive stato e corpo, non gli header: al login contengono il token.
+
+Il riconoscimento è **per nome**: un segreto in un argomento chiamato `value`, o dentro un oggetto il cui `toString()` lo
+stampa, finisce ancora nel log di `dev`. Nel `toString()` di entità e DTO i segreti non si mettono. Lo verifica
+`SecretsInLogsIT`, con l'aspetto acceso, su registrazione, attivazione, login, cambio e reset della password.
 
 ## 6. Raccomandazioni aperte (non ancora implementate)
 

@@ -182,6 +182,14 @@ nel manifest e cancella i file temporanei.
   import e i Javadoc mancanti si scrivono, nella stessa PR. Se `SecurityRulesTest` fallisce si corregge il
   codice, non la regola. Da qui in poi lo script si esegue dopo ogni `jhipster jdl` (`guida-entita-jdl.md`
   §3).
+- **Pagine generate (B11).** Dopo ogni `jhipster jdl` si formattano anche quelle:
+  `npx prettier --write 'src/main/webapp/app/entities/**/*.html'` (`guida-entita-jdl.md` §3).
+- **Primo aggiornamento con le correzioni di B11.** Codice del consumer che usa le cache `usersByLogin` e
+  `usersByEmail`, le loro costanti in `UserRepository` o `findOneWithAuthoritiesByEmailIgnoreCase` non compila più: si
+  legge dal database. Un ruolo già salvato con spazi, barre o lettere accentate resta valido, ma non se ne creano altri. Se
+  `login-rate-limit.paths` contiene registrazione o reset, quelle voci si tolgono: hanno un limite proprio
+  (`sicurezza.md` §4.1). I test che chiamano molte volte quei percorsi usano `account-rate-limit.enabled: false`, già nel
+  `application.yml` dei test. Con il primo aggiornamento il controllo append-only copre tutta `config/liquibase/`.
 - **`/api/v1/admin/**` riservato agli admin (B12).** Una facciata del consumer sotto quel percorso che
   serviva a utenti non admin riceve `403` finché un `ApiAuthorizationCustomizer` non apre la sua area
   (`convenzioni-api.md` §7).

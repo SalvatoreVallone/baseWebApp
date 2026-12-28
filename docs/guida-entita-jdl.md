@@ -76,7 +76,13 @@ jhipster jdl entities.jdl --force --skip-install --no-insight
 
 # dopo OGNI generazione: completa il codice Java generato, poi lo formatta (B12)
 node tools/regole-java/completa-generato.mjs | xargs -r npx prettier --write
+
+# e formatta le pagine generate (B11)
+npx prettier --write 'src/main/webapp/app/entities/**/*.html'
 ```
+
+> **Pagine HTML (B11).** Con una relazione molti-a-molti JHipster genera pagine che non rispettano il Prettier del
+> progetto: senza il secondo comando la CI fallisce su `npm run prettier:check`.
 
 > **`completa-generato.mjs` (B12).** Porta il codice generato alle regole del progetto: importa le classi
 > che JHipster scrive col nome qualificato, scrive i Javadoc dei metodi che genera sempre uguali, mette su
@@ -96,6 +102,9 @@ pagine Angular e i test. Le annotazioni del JDL (`@EntityAuthority`, §2) finisc
 > checksum cambia e in `prod` l'app non parte. Ogni modifica allo schema è un changelog **nuovo**.
 > Lo controllano lo script `tools/liquibase/controlla-append-only.mjs` (job *Backend* della CI, §5)
 > e, per lo schema che ne risulta, `SchemaEntitaCoerenzaIT`.
+>
+> Lo script protegge tutto ciò che sta sotto `config/liquibase/`, in qualunque sottocartella; ignora un cambio dei
+> soli permessi del file (B11). Un changelog incluso da un'altra cartella non è controllato: vanno tenuti lì.
 >
 > Vale anche per i CSV di `config/liquibase/data/` (`authority.csv`, `user.csv`,
 > `user_authority.csv`): li carica con `loadData` il changelog iniziale, quindi entrano nel suo

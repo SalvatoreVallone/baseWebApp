@@ -66,6 +66,11 @@ di `application-prod.yml`; quelle del solo compose servono a `compose.yml` e a C
 | `LOGIN_RATE_LIMIT_MAX_ATTEMPTS` | Fac. (\*) | Fac. | `5` | No | Lo smoke test va lanciato con lo stesso valore (`--max-attempts`) |
 | `LOGIN_RATE_LIMIT_WINDOW` | Fac. (\*) | Fac. | `5m` | No | |
 | `LOGIN_RATE_LIMIT_MAX_TRACKED_CLIENTS` | Fac. (\*) | Fac. | `10000` | No | |
+| `ACCOUNT_RATE_LIMIT_ENABLED` | Fac. (\*) | Fac. | `true` | No | Limite su registrazione, reset e cambio password, `sicurezza.md` §4.1 |
+| `ACCOUNT_RATE_LIMIT_MAX_REQUESTS` | Fac. (\*) | Fac. | `10` | No | Conta anche le richieste riuscite. Molti utenti dietro lo stesso indirizzo (una scuola, un ufficio) lo condividono: se si registrano insieme, alzarlo |
+| `ACCOUNT_RATE_LIMIT_WINDOW` | Fac. (\*) | Fac. | `10m` | No | |
+| `ACCOUNT_RATE_LIMIT_MAX_TRACKED_CLIENTS` | Fac. (\*) | Fac. | `10000` | No | |
+| `PASSWORD_RESET_INTERVAL` | Fac. (\*) | Fac. | `2m` | No | Attesa minima fra due email di reset allo stesso account; `0` per non averne |
 | `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | — (Caddy è su rete privata, già fidata) | Fac., da decidere in B4a | default di Tomcat: loopback, link-local, reti private | No | Proxy fidati: elenco CIDR separato da virgole (es. `203.0.113.0/24`) oppure espressione regolare; **sostituisce** il default |
 | `SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES` | — | Fac., da decidere in B4a | vuota | No | Proxy intermedi fidati quando compaiono in `X-Forwarded-For`: **espressione regolare**, non CIDR (es. `203\.0\.113\.\d+`) (§3.7) |
 | `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE` | Fac. (\*) | Fac. | `health,info,prometheus,metrics,jhimetrics` (`application-prod.yml`) | No | Endpoint dell'actuator esposti (sotto ADMIN, salvo health e info). **Sostituisce** la lista: va ripetuta per intero, altrimenti spariscono health (healthcheck del compose) e prometheus. Es. per la pagina Logs: `health,info,prometheus,metrics,jhimetrics,loggers`. Rischi e endpoint da non esporre mai (`env`, `configprops`): `sicurezza.md` §4 |
