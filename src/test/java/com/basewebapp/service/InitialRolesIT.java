@@ -245,7 +245,7 @@ class InitialRolesIT {
 
     @Test
     void invalidNameShouldStopTheStartupWithoutChanges() {
-        assertThatThrownBy(() -> start(STAFF, InitialRole.of("bad", "A\nB"))).isInstanceOf(ConstraintViolationException.class);
+        assertThatThrownBy(() -> start(STAFF, InitialRole.of("bad", "A\u0007B"))).isInstanceOf(ConstraintViolationException.class);
 
         assertThat(customRoles()).isEmpty();
         assertThat(appInitialRoleRepository.count()).isZero();
