@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { FaIconLibrary } from '@fortawesome/angular-fontawesome';
+import { faBan, faTrash } from '@fortawesome/free-solid-svg-icons';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal';
+import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { config, of, throwError } from 'rxjs';
 
 import { UserManagementService } from '../service/user-management.service';
@@ -17,12 +20,27 @@ describe('UserManagement Management Delete Component', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [NgbActiveModal],
+      providers: [NgbActiveModal, provideTranslateService()],
     });
     fixture = TestBed.createComponent(UserManagementDeleteDialog);
     comp = fixture.componentInstance;
     service = TestBed.inject(UserManagementService);
     mockActiveModal = TestBed.inject(NgbActiveModal);
+  });
+
+  it('should ask the confirmation with the login of the user', () => {
+    // GIVEN
+    TestBed.inject(FaIconLibrary).addIcons(faBan, faTrash);
+    const translateService = TestBed.inject(TranslateService);
+    translateService.setTranslation('en', { userManagement: { delete: { question: 'Delete user {{ login }}?' } } });
+    translateService.use('en');
+
+    // WHEN
+    comp.userManagement = { id: 1, login: 'maria' };
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.nativeElement.querySelector('#jhi-delete-userManagement-heading').textContent).toBe('Delete user maria?');
   });
 
   describe('confirmDelete', () => {
