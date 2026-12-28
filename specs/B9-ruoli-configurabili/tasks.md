@@ -28,14 +28,24 @@ PR per parte.
 
 | Id | Task | Proprietario | AC | Dipende da | Stato | Nota |
 |----|------|--------------|----|------------|-------|------|
-| T5 | `PermissionContributor`, catalogo e validazione all'avvio | coder | AC7, AC8 | T1 | [ ] | |
-| T6 | Tabelle `app_role` (con padre) e `app_role_permission`, ruoli di sistema, ruoli iniziali creati una volta sola | coder | AC7, AC9 | T5 | [ ] | Changeset append-only (B8) |
-| T7 | `RoleService` con albero (permessi entro quelli del padre, spostamento, cicli, cascata, ruoli in radice) e API `/api/v1/permissions`, `/api/v1/roles`; chiusura delle scritture su `/api/authorities`; audit | coder | AC5–AC7, AC10, AC15 | T6 | [ ] | D3, D5 |
-| T8 | Permessi, e `ROLE_ADMIN` per i ruoli in radice, nelle authority della richiesta e in `/api/account` | coder | AC5, AC6, AC6b | T5, T6 | [ ] | |
-| T9 | Test di matrice di B7 esteso ai permessi | coder | AC11 | T8 | [ ] | |
+| T5 | `PermissionContributor`, catalogo e validazione all'avvio | coder | AC7, AC8 | T1 | [x] | `PermissionCatalog`: codici `area.azione` in minuscolo, avvio fermato se duplicati o malformati. La base non ne dichiara |
+| T6 | Tabelle `app_role` (con padre) e `app_role_permission`, ruoli di sistema, ruoli iniziali creati una volta sola | coder | AC7, AC9 | T5 | [x] | Changelog `20261228114051_…`. In più la tabella `app_initial_role`, che ricorda i ruoli già creati (AC9), e `async-start` a `false`. `InitialRoles`, bean `InitialRole` sempre sotto un padre |
+| T7 | `RoleService` con albero (permessi entro quelli del padre, spostamento, cicli, cascata, ruoli in radice) e API `/api/v1/permissions`, `/api/v1/roles`; chiusura delle scritture su `/api/authorities`; audit | coder | AC5–AC7, AC10, AC15 | T6 | [x] | `RoleService` con lo stesso lock dell'ultimo admin; errori in `convenzioni-api.md` §2; scritture su `/api/authorities` tolte (`405`); `PUT /api/admin/users` rifiuta i ruoli inesistenti (`422`). `RoleResourceIT` |
+| T8 | Permessi, e `ROLE_ADMIN` per i ruoli in radice, nelle authority della richiesta e in `/api/account` | coder | AC5, AC6, AC6b | T5, T6 | [x] | Una sola query per utente, cache svuotata per tutti a ogni modifica dei ruoli; `DefaultAccountsGuard` conta i ruoli in radice |
+| T9 | Test di matrice di B7 esteso ai permessi | coder | AC11 | T8 | [x] | `AccessRule.withPermission`; gli endpoint admin si provano anche con tutti i permessi del catalogo |
 | T10 | Frontend: `hasPermission`, direttiva, guard, pagina *Ruoli* ad albero, nomi dei ruoli nella gestione utenti | coder | AC6a–AC6c, AC12 | T7, T8 | [ ] | |
 | T11 | Chiavi i18n (it, en) | etichette | AC15 | T10 | [ ] | |
 | T12 | Prova di aggiornamento di un consumer senza contributor; guida per dichiarare permessi e ruoli iniziali | coder | AC13 | T5–T10 | [ ] | |
+
+**Per T10–T12.** Restano da adattare le pagine generate delle authority, che chiamano ancora `POST` e `DELETE
+/api/authorities` (`405`), e la gestione utenti: un'authority creata a mano prima di B9b non è in `GET /api/v1/roles`, solo in
+`GET /api/authorities`, e va mantenuta nel `PUT`. Le chiavi degli errori sono in `docs/convenzioni-api.md` §2; quelle dei permessi
+le dà `GET /api/v1/permissions` (`permission.<area>.<azione>.label` e `.description`, `permissionArea.<area>`).
+
+**Test esistenti cambiati**: `AuthorityResourceIT` (creazione ed eliminazione ora `405`), `UserAccessIT` (idem per
+`ROLE_ADMIN`), costruttori e mock di `UserAccessServiceTest`, `UserAccessTokenIT`, `TestUserAccessService` e
+`DefaultAccountsGuardTest`; `ExceptionTranslatorIT` prova la violazione vera della chiave esterna da un controller di test,
+perché `DELETE /api/authorities` non c'è più; `SchemaEntitaCoerenzaIT` controlla anche le tabelle delle `@ElementCollection`.
 
 ## B9c — Gestione utenti delegata
 

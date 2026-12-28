@@ -108,6 +108,24 @@ Gli errori sono `application/problem+json`:
   generico e il `detail` non cita tabelle o vincoli in nessun profilo: se serve un messaggio preciso, il
   servizio controlla prima e lancia un errore proprio. Con `message` `error.concurrencyFailure`: un altro
   utente ha modificato gli stessi dati, anche quando il conflitto è solo la causa dell'errore ricevuto (B11).
+- **Ruoli** (type `.../problem/role-rejected`, B9b): i dati per il messaggio sono in `params`.
+
+  | Stato | `message` | `params` | Quando |
+  |-------|-----------|----------|--------|
+  | 404 | `error.roleNotFound` | — | `PUT` o `DELETE` di un ruolo che non esiste |
+  | 409 | `error.roleSystem` | — | modifica di `ROLE_ADMIN` o `ROLE_USER` |
+  | 409 | `error.roleNameExists` | — | nome già usato |
+  | 409 | `error.roleCascadeNotConfirmed` | `roles`: nomi | altri ruoli perderebbero dei permessi: ripetere con `confirmCascade` |
+  | 409 | `error.roleHasChildren` | `roles`: nomi | eliminazione di un ruolo che ne ha altri sotto |
+  | 409 | `error.roleAssigned` | `count` | eliminazione di un ruolo assegnato: ripetere con `?removeFromUsers=true` |
+  | 422 | `error.roleAdministratorNotConfirmed` | — | ruolo senza padre: ripetere con `confirmAdministrator` |
+  | 422 | `error.roleParentNotFound` | — | il padre non esiste o è `ROLE_USER` |
+  | 422 | `error.roleCycle` | — | il padre è il ruolo stesso o uno che gli sta sotto |
+  | 422 | `error.rolePermissionUnknown` | `permissions`: codici | permesso che non è nel catalogo |
+  | 422 | `error.rolePermissionNotInParent` | `permissions`: codici | permesso che il padre non ha |
+  | 422 | `error.roleNotFound` | — | `POST` o `PUT /api/admin/users` con un ruolo che non esiste |
+
+  In più `error.lastAdmin` e, con una `version` vecchia o assente, `error.concurrencyFailure` (entrambi `409`).
 - **`429 Too Many Requests`**: restituito dal rate limit sui tentativi di autenticazione e da quello su registrazione, reset e
   cambio password (B11), con type `.../problem/too-many-requests`, `message` `error.http.429` e header **`Retry-After`** in secondi. I client — web e
   nativi — devono trattarlo come errore temporaneo: messaggio dedicato e **nessun** ritentativo
@@ -232,6 +250,7 @@ Sintesi verificata sulla base (2026-10-04); la review sistematica e l'hardening 
   1. risorse statiche ed endpoint pubblici di framework (`/api/authenticate`, `/api/register`,
      `/api/activate`, reset password) → `permitAll`;
   2. `/api/admin/**` → `ROLE_ADMIN`; `/api/account/**` → autenticato; `GET /api/users` → `ROLE_ADMIN`;
+     `/api/v1/roles/**` e `/api/v1/permissions/**` → `ROLE_ADMIN` (B9b);
      `/v3/api-docs/**` → `ROLE_ADMIN`; `/management/health`, `/management/health/**`,
      `/management/info` → `permitAll`; `/management/**` → `ROLE_ADMIN`;
   3. regole dei bean `ApiAuthorizationCustomizer` del consumer, in ordine `@Order`;
@@ -263,6 +282,10 @@ Sintesi verificata sulla base (2026-10-04); la review sistematica e l'hardening 
   area (es. `/api/v1/admin/orders/**` a un altro ruolo). Un customizer troppo largo, come `/api/v1/**`,
   aprirebbe anche questa: il test della matrice fallisce.
 
+  **Permessi (B9b).** Un'area si apre a chi ha un permesso con `hasAuthority("invoices.read")` nel customizer, dopo averlo
+  dichiarato in un `PermissionContributor`. Vale per le facciate `/api/v1`, area `/api/v1/admin/**` compresa;
+  i CRUD generati restano degli amministratori, che hanno sempre tutti i permessi. Regole in [`sicurezza.md`](sicurezza.md) §4.3.
+
   **Entità generate.** Ogni entità del JDL porta `@EntityAuthority(ROLE_ADMIN)`, quindi il suo
   controller ha anche un `@PreAuthorize` admin: per aprirne le letture servono il customizer **e**
   `@EntityReadAuthority(<ruolo>)` nel JDL ([`guida-entita-jdl.md`](guida-entita-jdl.md) §2 e §4).
@@ -271,6 +294,8 @@ Sintesi verificata sulla base (2026-10-04); la review sistematica e l'hardening 
   tutti gli endpoint registrati sotto `/api/**` e li chiama come anonimo, `ROLE_USER` e `ROLE_ADMIN`:
   l'esito atteso viene dalle stesse regole, più le eccezioni che la sottoclasse dichiara in
   `exceptions()`. Nella base la sottoclasse è `ApiAuthorizationMatrixIT`; il consumer ne scrive una
-  con le sole aperture dei suoi customizer. La transazione con rollback è nella classe astratta: le
+  con le sole aperture dei suoi customizer. Un'apertura per permesso si dichiara con
+  `AccessRule.withPermission(HttpMethod.GET, "/api/v1/invoices/**", "invoices.read")`: la matrice prova un utente che ha solo
+  quel permesso e uno che ha tutti gli altri. La transazione con rollback è nella classe astratta: le
   chiamate come admin sono vere, `DELETE` compresi, e non devono lasciare modifiche nel database. Un endpoint aperto e non dichiarato fa fallire il test con
   metodo e percorso.

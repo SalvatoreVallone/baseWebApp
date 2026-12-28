@@ -109,6 +109,7 @@ login del percorso (solo admin, comportamento di JHipster).
 | Dipendenze | Profilo Maven `security` (OWASP dependency-check) + script `npm audit` + workflow CI | `pom.xml`, `package.json`, `.github/workflows/security.yml` |
 | Brute-force login *(B2b)* | Rate limit dei tentativi di autenticazione falliti per client: oltre soglia `429` con `Retry-After` | `security/LoginRateLimiter.java`, `web/filter/LoginRateLimitFilter.java` (§4.1) |
 | Effetto immediato dei ruoli *(B9)* | Ruoli e stato dell'account dal database a ogni richiesta con token; `409` se si toglie l'ultimo admin attivo | `security/access/`, `service/UserService.java` (§4.2) |
+| Ruoli e permessi configurabili *(B9b)* | Catalogo dei permessi definito dal codice, albero dei ruoli gestito dall'amministratore, audit di ogni modifica | `security/access/`, `service/RoleService.java`, `web/rest/api/RoleResource.java` (§4.3) |
 
 **Endpoint dell'actuator e pagine di amministrazione (B4d).** Il menu *Amministrazione* mostra
 Metrics, Configuration, Logs e API solo se il deploy espone i loro endpoint: il frontend legge, solo
@@ -272,7 +273,7 @@ o cancellato restavano validi fino alla scadenza (24 ore, 30 giorni con *Ricorda
 **Come funziona**
 
 - `UserAccessAuthoritiesConverter`, usato dal convertitore del JWT, prende dal token solo `userId` e
-  login e chiede il resto a `UserAccessService`. Matcher, `@PreAuthorize` e codice generato non
+  login e chiede il resto a `UserAccessService`, che da B9b aggiunge i permessi (§4.3). Matcher, `@PreAuthorize` e codice generato non
   cambiano: vedono le authority lette dal database.
 - Utente inesistente, disattivato, con un altro login, o token senza `userId` → **`401`**
   `application/problem+json` con `WWW-Authenticate`, sempre con lo stesso messaggio. Il confronto
@@ -291,7 +292,7 @@ per utente attivo. `UserService` la svuota a ogni modifica, **dopo la fine della
 lettura iniziata prima dello svuotamento non viene conservata. I 60 secondi sono il ritardo massimo
 solo per ciò che non passa da `UserService`: un'altra istanza dell'app, una modifica scritta a mano nel
 database. Codice del consumer che modifica utenti o ruoli senza `UserService` deve chiamare
-`UserAccessService.evictAfterTransaction(userId)`.
+`UserAccessService.evictAfterTransaction(userId)`, o `evictAllAfterTransaction()` per un ruolo.
 
 **Scritture concorrenti.** Una modifica dell'utente (password, profilo, reset) non annulla una
 disattivazione fatta nello stesso momento: `User` ha `@DynamicUpdate` e scrive solo le colonne cambiate.
@@ -312,11 +313,10 @@ cache `usersByLogin` e `usersByEmail` di JHipster sono state tolte: duravano un'
 cavallo di una lettura, si vedeva in ritardo. Resta solo `userAccess`, qui sopra, per ruoli e stato.
 
 **Ultimo admin.** `UserService` rifiuta con **`409`** (`error.lastAdmin`) di eliminare, disattivare o
-privare di `ROLE_ADMIN` l'unico admin **attivo**. Il controllo prende un lock sulla riga di
+declassare l'unico admin **attivo**; da B9b è admin chi ha un qualsiasi ruolo in radice, e il controllo vale anche per
+`RoleService` quando sposta o elimina uno di quei ruoli. Il controllo prende un lock sulla riga di
 `ROLE_ADMIN` in `jhi_authority` fino al commit, così due admin che si tolgono a vicenda non passano
-entrambi. Anche `DELETE /api/authorities/ROLE_ADMIN` risponde `409`; per `ROLE_USER`, che ogni registrazione assegna, la
-risposta è `400` (`error.builtinauthority`, B11). Codice del
-consumer che scrive direttamente con `UserRepository` aggira il controllo.
+entrambi. Codice del consumer che scrive direttamente con `UserRepository` o `AppRoleRepository` aggira il controllo.
 
 **Account predefiniti (B10).** Il changelog iniziale crea `admin`/`admin` e `user`/`user` in ogni ambiente. In `prod`
 `DefaultAccountsGuard` li controlla a ogni avvio, dopo Liquibase e prima di aprire la porta: l'admin riceve
@@ -337,6 +337,47 @@ cambio password e authority. Da B10 anche `src/main/docker/app.yml` e `src/main/
 **Nei test.** Un token costruito a mano deve avere un `userId` di un utente presente nel database. Nei
 contesti a fette, senza database, gli utenti sono quelli di `TestUserAccessService`.
 `@WithMockUser` non passa dal token e non cambia.
+
+### 4.3 Permessi e ruoli configurabili (B9b)
+
+I **permessi** li definisce il codice, i **ruoli** l'amministratore. Un permesso è anche un'authority di Spring Security.
+
+**Permessi.** Si dichiarano con bean `PermissionContributor`; il codice è `area.azione`, solo minuscole, cifre e trattini:
+non può imitare un ruolo (`ROLE_…`). Codice duplicato o malformato: l'app non parte. La base non ne dichiara. Si usano con
+`hasAuthority('invoices.read')` in un `ApiAuthorizationCustomizer` o in `@PreAuthorize`; ogni apertura si dichiara nel test
+della matrice con `AccessRule.withPermission` ([`convenzioni-api.md`](convenzioni-api.md) §7).
+
+**Albero dei ruoli** (`app_role`, `app_role_permission`). Regole in `RoleService`:
+
+- un ruolo **senza padre è amministratore**: ha tutti i permessi e riceve anche `ROLE_ADMIN`, quindi apre `/api/admin/**` e i
+  CRUD generati. Crearlo, o spostare un ruolo in radice, richiede `confirmAdministrator`;
+- un figlio ha solo permessi che ha anche il padre. Toglierne uno a un ruolo lo toglie ai discendenti, con `confirmCascade`;
+- `ROLE_USER` non ha un padre ma sta **fuori dall'albero**: non è amministratore, non ha permessi e non può avere figli. La
+  regola è in `AppRole.isAdministrator()` e in `AppRoleRepository.IS_ADMINISTRATOR`: una query nuova usa quella, mai solo
+  `parentCode is null`;
+- `ROLE_ADMIN` e `ROLE_USER` non si modificano; i codici degli altri (`ROLE_C_<n>`) sono generati e mai riusati.
+
+**Concorrenza.** Ogni modifica dell'albero e ogni assegnazione di ruoli prende lo stesso lock dell'ultimo admin (§4.2), e
+legge solo dopo: due spostamenti insieme non fanno un ciclo. Il lock dei ruoli si prende sempre **prima** di quelli degli
+utenti. Dopo il commit si svuota tutta la cache `userAccess`: la modifica vale dalla richiesta successiva.
+
+**Assegnazione.** `POST` e `PUT /api/admin/users` rifiutano con `422` un ruolo che non esiste (prima lo ignoravano). Le
+scritture su `/api/authorities` sono chiuse (`405`). Un'authority creata a mano prima di B9b resta valida per chi la ha;
+se ha il nome di un permesso del catalogo si ignora, con un avviso all'avvio.
+
+**Permessi tolti dal codice.** Restano nel database ma non danno accesso: avviso all'avvio e `unknownPermissions` in
+`GET /api/v1/roles`. Si perdono quando si salva il ruolo o uno che gli sta sopra.
+
+**Ruoli iniziali.** Bean `InitialRole`, sempre sotto un altro ruolo. `app_initial_role` ricorda quelli già creati: uno
+eliminato non ricompare. Servono le tabelle già all'avvio, quindi `application.liquibase.async-start` è `false` anche in `dev`.
+
+**Audit.** `AccessAudit` scrive dopo il commit una riga `INFO` per ogni ruolo creato, modificato (anche dalla cascata) o
+eliminato e per ogni cambio dei ruoli di un utente fatto da un admin: autore, ruolo, padre, permessi o ruoli aggiunti e
+tolti. Non registra il `ROLE_USER` dato in registrazione. Chi alza il livello di `com.basewebapp` sopra `INFO` lo spegne.
+
+**Rigenerazione di JHipster.** Le entità `AppRole` e `AppInitialRole` sono scritte a mano, fuori dal JDL. In più rispetto a
+§4.2 è modificato `ApplicationProperties` (`asyncStart`); `AuthorityResource` rigenerato riaprirebbe le scritture:
+`AuthorityResourceIT.writesShouldBeClosed` fallisce.
 
 ## 5. Scansione delle dipendenze e dell'immagine
 
@@ -650,6 +691,8 @@ Da verificare a **ogni** step (vedi [`sviluppo-autonomo.md`](sviluppo-autonomo.m
 - [ ] Ogni entità del JDL ha `@EntityAuthority(ROLE_ADMIN)` (`JdlEntityAuthorityTest` verde, B7).
 - [ ] Nessuna decisione presa sul claim `auth` del token; chi modifica utenti o ruoli fuori da
       `UserService` svuota la cache `userAccess` e non toglie l'ultimo admin (§4.2, B9).
+- [ ] Ogni permesso nuovo è richiesto da una regola e dichiarato nella matrice con `AccessRule.withPermission`; un ruolo è
+      amministratore solo secondo `AppRole.isAdministrator()` (§4.3, B9b).
 - [ ] Nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente: `npm run lint` verde senza
       `eslint-disable` nuovi non motivati (§3.2).
 - [ ] Nessun segreto committato (chiavi, password, token).
