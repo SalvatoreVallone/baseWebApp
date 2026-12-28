@@ -253,7 +253,8 @@ Sintesi verificata sulla base (2026-10-04); la review sistematica e l'hardening 
      `/api/v1/roles/**` e `/api/v1/permissions/**` → `ROLE_ADMIN` (B9b);
      `/v3/api-docs/**` → `ROLE_ADMIN`; `/management/health`, `/management/health/**`,
      `/management/info` → `permitAll`; `/management/**` → `ROLE_ADMIN`;
-  3. regole dei bean `ApiAuthorizationCustomizer` del consumer, in ordine `@Order`;
+  3. regole dei bean `ApiAuthorizationCustomizer` del consumer, in ordine `@Order` (esempio con i permessi:
+     [`guida-permessi-ruoli.md`](guida-permessi-ruoli.md) §2);
   4. `GET /api/v1/version` → `permitAll`; `/api/v1/admin/**` → `ROLE_ADMIN` (B12);
      `/api/v1/**` → autenticato;
   5. `/api/**` → `ROLE_ADMIN` (i CRUD generati, §1.2).

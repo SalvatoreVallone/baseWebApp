@@ -3,10 +3,12 @@
 #
 #   verifica-consumer.sh <cartella del consumer>
 #
-#   FASI="ac8 ac9 ac11 ac10"   fasi da eseguire, in quest'ordine (default: tutte). AC10 per ultima:
-#                              importa le entità di esempio e modifica il consumer.
+#   FASI="ac8 permessi ac9 ac11 ac10"   fasi da eseguire, in quest'ordine (default: tutte). AC10 per ultima:
+#                                       importa le entità di esempio e modifica il consumer.
 #
 # - AC8  backend: checkstyle (nohttp e regole Java) e verify completo con Docker, test chiave presenti e verdi.
+# - permessi  i test dei ruoli restano verdi in un'app con permessi e ruoli iniziali propri (B9b); la
+#        configurazione di prova si cancella alla fine.
 # - AC9  frontend: npm ci, lint, prettier, test, build di produzione, controllo i18n --rigoroso.
 # - AC11 immagine Jib (-Pprod) e compose di produzione (Caddy + app + Postgres), smoke-test.sh e
 #        titolo della pagina, come il job pr-scenarios di image.yml.
@@ -24,7 +26,7 @@ if [ $# -ne 1 ] || [ ! -f "$1/.basewebapp.json" ]; then
 fi
 consumer="$(cd "$1" && pwd)"
 cd "$consumer"
-fasi="${FASI:-ac8 ac9 ac11 ac10}"
+fasi="${FASI:-ac8 permessi ac9 ac11 ac10}"
 
 base_name="$(jq -r .baseName .basewebapp.json)"
 package_name="$(jq -r .packageName .basewebapp.json)"
@@ -75,6 +77,45 @@ ac8() {
     ./mvnw "${mvn_args[@]}" verify
     riepilogo_test
     for t in TechnicalStructureTest SecurityRulesTest ApiAuthorizationMatrixIT ApiAuthorizationMatrixSelfTestIT JdlEntityAuthorityTest AiMlStarterIT; do
+        test_verde "$t"
+    done
+}
+
+permessi() {
+    passo "Permessi e ruoli iniziali propri"
+    local config
+    config="src/main/java/$(tr . / <<< "$package_name")/config/ProvaPermessiConfiguration.java"
+    cat > "$config" << EOF
+package $package_name.config;
+
+import $package_name.security.access.InitialRole;
+import $package_name.security.access.PermissionContributor;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+class ProvaPermessiConfiguration {
+
+    @Bean
+    PermissionContributor provaPermissions() {
+        return registry -> registry.area("test").permission("read").permission("write");
+    }
+
+    @Bean
+    InitialRole provaStaff() {
+        return InitialRole.of("staff", "Staff", "test.read", "test.write");
+    }
+
+    @Bean
+    InitialRole provaCook() {
+        return InitialRole.of("cook", "Cook", "test.read").withParent("staff");
+    }
+}
+EOF
+    ./mvnw "${mvn_args[@]}" -DskipUTs -Dcheckstyle.skip test-compile failsafe:integration-test failsafe:verify \
+        -Dit.test=RoleResourceIT,InitialRolesIT,UserAccessIT,ApiAuthorizationMatrixIT
+    rm "$config"
+    for t in RoleResourceIT InitialRolesIT UserAccessIT ApiAuthorizationMatrixIT; do
         test_verde "$t"
     done
 }
@@ -183,7 +224,7 @@ ac10() {
 
 for fase in $fasi; do
     case "$fase" in
-        ac8 | ac9 | ac10 | ac11) "$fase" ;;
+        ac8 | permessi | ac9 | ac10 | ac11) "$fase" ;;
         *) errore "fase sconosciuta: $fase" ;;
     esac
 done

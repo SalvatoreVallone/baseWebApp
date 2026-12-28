@@ -177,6 +177,10 @@ nel manifest e cancella i file temporanei.
   `config/liquibase/` restano identici; se uno risulta modificato non va committato (`git restore`),
   e in ogni caso il controllo append-only della CI lo fermerebbe. Mai `--recreate-initial-changelog`
   (`guida-entita-jdl.md` §3.1).
+- **Primo aggiornamento con permessi e ruoli (B9b).** Senza un `PermissionContributor` non cambia nulla per gli utenti: la voce
+  *Authority* del menu diventa *Ruoli*. Un'authority creata a mano resta valida e si conserva nella gestione utenti. I form propri
+  che scrivono su `/api/authorities` ricevono `405`. `application.liquibase.async-start: true`, se impostato, va tolto
+  (`sicurezza.md` §4.3). Per usare i permessi: `guida-permessi-ruoli.md`.
 - **Primo aggiornamento con le regole del codice (B12), consumer con entità già generate.** Dopo il
   merge si esegue `node tools/regole-java/completa-generato.mjs | xargs -r npx prettier --write`, poi
   `./mvnw checkstyle:check@regole-java`: nel codice proprio i nomi qualificati rimasti si sostituiscono con
@@ -259,4 +263,4 @@ fallita*: per esempio lo script del ref nuovo si aspetta un file che il commit v
 | Workflow `create-app.yml` | `tools/create-app/verifica-consumer.sh`: verify completo con IT, frontend, immagine Jib con compose e smoke test, prima entità con `@EntityAuthority(ROLE_ADMIN)` completata da `completa-generato.mjs` (B12) | A mano, ogni lunedì, sulle PR che toccano `tools/create-app/**` |
 
 In locale, con Docker: `bash tools/create-app/verifica-consumer.sh <cartella>` (fasi scelte con
-`FASI="ac8 ac9 ac11 ac10"`).
+`FASI="ac8 permessi ac9 ac11 ac10"`).

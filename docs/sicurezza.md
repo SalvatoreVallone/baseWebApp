@@ -355,6 +355,8 @@ della matrice con `AccessRule.withPermission` ([`convenzioni-api.md`](convenzion
 - `ROLE_USER` non ha un padre ma sta **fuori dall'albero**: non è amministratore, non ha permessi e non può avere figli. La
   regola è in `AppRole.isAdministrator()` e in `AppRoleRepository.IS_ADMINISTRATOR`: una query nuova usa quella, mai solo
   `parentCode is null`;
+- il nome ha almeno una lettera o una cifra e nessun carattere invisibile; spazi doppi o unificatori e accenti separati si
+  uniformano prima del confronto (`AppRole.normalizeText`), così due ruoli diversi non sembrano uguali;
 - `ROLE_ADMIN` e `ROLE_USER` non si modificano; i codici degli altri (`ROLE_C_<n>`) sono generati e mai riusati.
 
 **Concorrenza.** Ogni modifica dell'albero e ogni assegnazione di ruoli prende lo stesso lock dell'ultimo admin (§4.2), e
@@ -369,15 +371,26 @@ se ha il nome di un permesso del catalogo si ignora, con un avviso all'avvio.
 `GET /api/v1/roles`. Si perdono quando si salva il ruolo o uno che gli sta sopra.
 
 **Ruoli iniziali.** Bean `InitialRole`, sempre sotto un altro ruolo. `app_initial_role` ricorda quelli già creati: uno
-eliminato non ricompare. Servono le tabelle già all'avvio, quindi `application.liquibase.async-start` è `false` anche in `dev`.
+eliminato non ricompare. Servono le tabelle già all'avvio, quindi `application.liquibase.async-start` è `false` anche in `dev`
+e **non va messo a `true`**: con Liquibase in background l'avvio può bloccarsi. La proprietà resta, perché toglierla
+impedirebbe l'avvio a chi la imposta (`ApplicationProperties` rifiuta i nomi sconosciuti).
 
 **Audit.** `AccessAudit` scrive dopo il commit una riga `INFO` per ogni ruolo creato, modificato (anche dalla cascata) o
-eliminato e per ogni cambio dei ruoli di un utente fatto da un admin: autore, ruolo, padre, permessi o ruoli aggiunti e
-tolti. Non registra il `ROLE_USER` dato in registrazione. Chi alza il livello di `com.basewebapp` sopra `INFO` lo spegne.
+eliminato e per ogni cambio dei ruoli di un utente fatto da un admin: autore, ruolo, padre, se è amministratore
+(`administrator=true|false`), permessi o ruoli aggiunti e tolti. Non registra il `ROLE_USER` dato in registrazione. Chi alza il livello di `com.basewebapp` sopra `INFO` lo spegne.
+
+**Frontend.** `permissions` di `GET /api/account` serve solo a mostrare o nascondere: `AccountService.hasPermission()`,
+`*jhiHasPermission` e `data.permissions` sulle rotte. A decidere è sempre il server. Se una richiesta riceve `403`,
+`access-changed.interceptor.ts` rilegge l'account e il menu si aggiorna; un permesso **aggiunto** si vede ricaricando la pagina. I
+nomi dei ruoli sono testo scritto da una persona: `{{ }}` nelle pagine, `escapeHtmlParams` negli avvisi. Come si dichiarano permessi e
+ruoli iniziali: [`guida-permessi-ruoli.md`](guida-permessi-ruoli.md).
 
 **Rigenerazione di JHipster.** Le entità `AppRole` e `AppInitialRole` sono scritte a mano, fuori dal JDL. In più rispetto a
 §4.2 è modificato `ApplicationProperties` (`asyncStart`); `AuthorityResource` rigenerato riaprirebbe le scritture:
-`AuthorityResourceIT.writesShouldBeClosed` fallisce.
+`AuthorityResourceIT.writesShouldBeClosed` fallisce. Nel frontend `jhipster jdl` ricrea la cartella
+`entities/admin/authority/` e la sua rotta in `entity.routes.ts`, che la pagina *Ruoli* sostituisce: si cancellano di nuovo
+(`app.routes.spec.ts` fallisce finché la rotta c'è). Sono modificati anche `navbar`, `account.service.ts`, `account.model.ts`,
+`user-route-access.service.ts`, `app.config.ts`, `alert-error.ts` e le pagine di `user-management`.
 
 ## 5. Scansione delle dipendenze e dell'immagine
 
