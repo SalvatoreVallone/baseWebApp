@@ -94,7 +94,12 @@ export class UserManagement {
   }
 
   setActive(userManagement: IUserManagement, isActivated: boolean): void {
-    this.userManagementService.update({ ...userManagement, activated: isActivated }).subscribe(() => this.load());
+    this.userManagementService.update({ ...userManagement, activated: isActivated }).subscribe({
+      next: () => this.load(),
+      error() {
+        // B11: l'avviso lo mostra jhi-alert-error; senza questo ramo RxJS rilancia l'errore nella pagina.
+      },
+    });
   }
 
   load(): void {

@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap/modal';
-import { of } from 'rxjs';
+import { config, of, throwError } from 'rxjs';
 
 import { AuthorityService } from '../service/authority.service';
 
@@ -36,6 +37,28 @@ describe('Authority Management Delete Component', () => {
       // THEN
       expect(service.delete).toHaveBeenCalledWith('ABC');
       expect(mockActiveModal.close).toHaveBeenCalledWith('deleted');
+    });
+
+    it('should stay open without an unhandled error when the server refuses', () => {
+      // GIVEN
+      vi.useFakeTimers();
+      const onUnhandledError = vi.fn();
+      config.onUnhandledError = onUnhandledError;
+      vi.spyOn(service, 'delete').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+      vi.spyOn(mockActiveModal, 'close');
+
+      try {
+        // WHEN
+        comp.confirmDelete('ABC');
+        vi.runAllTimers();
+      } finally {
+        config.onUnhandledError = null;
+        vi.useRealTimers();
+      }
+
+      // THEN
+      expect(onUnhandledError).not.toHaveBeenCalled();
+      expect(mockActiveModal.close).not.toHaveBeenCalled();
     });
   });
 
