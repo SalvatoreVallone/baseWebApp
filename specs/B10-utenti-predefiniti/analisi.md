@@ -27,7 +27,7 @@ classe eseguita all'avvio (R1). *Letto* = solo dal codice.
 | P7 | Un altro admin attivo, nessuna variabile | Parte; `admin` e `user` disattivati |
 | P8 | `admin` rinominato, con password ancora `admin` | Riconosciuto dall'id 1 e trattato come P2 e P3 |
 | P9 | Due istanze insieme con password diverse, schema già presente, 3 volte | Entrambe partono; una sola scrive e la sua password vale per tutte |
-| P10 | Due istanze insieme su un database **vuoto** | A volte una esce: Liquibase non crea due volte `databasechangelog`. L'errore arriva prima del nuovo controllo, quindi non dipende da B10. Non si è ripetuto in 3 prove senza prototipo |
+| P10 | Due istanze insieme su un database **vuoto** | A volte una esce: Liquibase non crea due volte `databasechangelog`. L'errore arriva prima del nuovo controllo, quindi non dipende da B10. Con più ripetizioni succede anche senza B10: 2 volte su 15, contro 3 su 15 con B10 |
 | P11 | Recupero: `RESET` al posto dell'hash, con l'app accesa | Nessuno entra (401); al riavvio con la variabile vale la nuova password |
 | P12 | Password con `$` | `ab$cd` arriva intera se passata direttamente. `${…}` viene sostituito da Spring; nel file `.env` Compose sostituisce anche `$cd` |
 | P13 | Profilo `dev` | `admin`/`admin` e `user`/`user` → 200, come oggi |
