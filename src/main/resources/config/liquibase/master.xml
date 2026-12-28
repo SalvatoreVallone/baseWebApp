@@ -15,5 +15,6 @@
     <!-- jhipster-needle-liquibase-add-changelog - JHipster will add liquibase changelogs here -->
     <!-- jhipster-needle-liquibase-add-constraints-changelog - JHipster will add liquibase constraints changelogs here -->
     <include file="config/liquibase/changelog/20261220231023_updated_entity_User_email.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261228114051_updated_entity_AppRole_ruoli_e_permessi.xml" relativeToChangelogFile="false"/>
     <!-- jhipster-needle-liquibase-add-incremental-changelog - JHipster will add incremental liquibase changelogs here -->
 </databaseChangeLog>

@@ -32,7 +32,8 @@ public class ApplicationProperties {
 
     public static class Liquibase {
 
-        private Boolean asyncStart = true;
+        // B9b: prima che l'app sia pronta, anche in dev: i ruoli iniziali si creano all'avvio e servono le tabelle.
+        private Boolean asyncStart = false;
 
         public Boolean getAsyncStart() {
             return asyncStart;

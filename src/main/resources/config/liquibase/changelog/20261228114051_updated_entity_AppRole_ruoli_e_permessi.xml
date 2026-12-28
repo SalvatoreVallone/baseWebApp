@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        B9b: ruoli configurabili. AppRole e AppInitialRole sono scritte a mano, non stanno nel JDL.
+        Un solo changeset, quindi una sola transazione: le tabelle non esistono mai senza i ruoli di sistema.
+    -->
+    <changeSet id="20261228114051-1" author="baseWebApp">
+        <createSequence sequenceName="app_role_code_sequence" startValue="1" incrementBy="1"/>
+
+        <createTable tableName="app_role">
+            <column name="code" type="varchar(50)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="varchar(500)"/>
+            <!-- Vuoto: ruolo in radice, cioè amministratore. Fa eccezione ROLE_USER, che è fuori dall'albero. -->
+            <column name="parent_code" type="varchar(50)"/>
+            <column name="system" type="boolean">
+                <constraints nullable="false"/>
+            </column>
+            <column name="version" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseColumnNames="code"
+                                 baseTableName="app_role"
+                                 constraintName="fk_app_role_code"
+                                 referencedColumnNames="name"
+                                 referencedTableName="jhi_authority"/>
+        <addForeignKeyConstraint baseColumnNames="parent_code"
+                                 baseTableName="app_role"
+                                 constraintName="fk_app_role_parent_code"
+                                 referencedColumnNames="code"
+                                 referencedTableName="app_role"/>
+        <createIndex tableName="app_role" indexName="ux_app_role_name" unique="true">
+            <column name="lower(name)" computed="true"/>
+        </createIndex>
+
+        <createTable tableName="app_role_permission">
+            <column name="role_code" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="permission" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey columnNames="role_code, permission" tableName="app_role_permission"/>
+        <addForeignKeyConstraint baseColumnNames="role_code"
+                                 baseTableName="app_role_permission"
+                                 constraintName="fk_app_role_permission_role_code"
+                                 referencedColumnNames="code"
+                                 referencedTableName="app_role"/>
+
+        <!-- Ricorda i ruoli iniziali già creati: role_code non ha una chiave esterna perché il ruolo si può eliminare. -->
+        <createTable tableName="app_initial_role">
+            <column name="role_key" type="varchar(50)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="role_code" type="varchar(50)"/>
+            <column name="created_date" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!--
+            Prima di B11 ROLE_USER si poteva cancellare. Si ripristina qui: senza, chi si registra non avrebbe ruoli, e
+            da B9b le authority non si creano più a mano.
+        -->
+        <sql>
+            insert into jhi_authority (name) values ('ROLE_ADMIN'), ('ROLE_USER') on conflict do nothing
+        </sql>
+        <sql>
+            insert into app_role (code, name, system, version)
+            values ('ROLE_ADMIN', 'Administrator', true, 0), ('ROLE_USER', 'User', true, 0)
+        </sql>
+    </changeSet>
+</databaseChangeLog>

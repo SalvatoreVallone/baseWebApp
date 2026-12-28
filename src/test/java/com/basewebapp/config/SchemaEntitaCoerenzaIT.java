@@ -3,12 +3,14 @@ package com.basewebapp.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.basewebapp.IntegrationTest;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.Table;
 import java.lang.reflect.Field;
+import java.lang.reflect.ParameterizedType;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -76,8 +78,11 @@ class SchemaEntitaCoerenzaIT {
                     continue;
                 }
                 colonne++;
+                // I valori di una @ElementCollection stanno in una tabella propria (B9b).
+                CollectionTable collezione = campo.getAnnotation(CollectionTable.class);
+                String tabellaCampo = collezione == null ? tabella : nomeFisico(collezione.name());
                 String nomeColonna = nomeFisico(colonna.name().isEmpty() ? campo.getName() : colonna.name());
-                scostamenti.addAll(confronta(tabella, nomeColonna, campo, colonna));
+                scostamenti.addAll(confronta(tabellaCampo, nomeColonna, campo, colonna));
             }
         }
 
@@ -109,7 +114,7 @@ class SchemaEntitaCoerenzaIT {
         }
         Map<String, Object> riga = righe.get(0);
         List<String> scostamenti = new ArrayList<>();
-        if (campo.getType() == String.class && "character varying".equals(riga.get("data_type"))) {
+        if (contieneStringhe(campo) && "character varying".equals(riga.get("data_type"))) {
             Number lunghezza = (Number) riga.get("character_maximum_length");
             if (lunghezza == null || lunghezza.intValue() != colonna.length()) {
                 scostamenti.add(nome + ": varchar(" + lunghezza + ") nel DB, length = " + colonna.length() + " nell'entità");
@@ -119,6 +124,14 @@ class SchemaEntitaCoerenzaIT {
             scostamenti.add(nome + ": NULL ammesso nel DB, nullable = false nell'entità");
         }
         return scostamenti;
+    }
+
+    /** Vero per una {@code String} e per una collezione di stringhe. */
+    private static boolean contieneStringhe(Field campo) {
+        return (
+            campo.getType() == String.class ||
+            (campo.getGenericType() instanceof ParameterizedType tipo && tipo.getActualTypeArguments()[0] == String.class)
+        );
     }
 
     /** Campi della classe e delle superclassi mappate ({@code @Entity} o {@code @MappedSuperclass}). */
