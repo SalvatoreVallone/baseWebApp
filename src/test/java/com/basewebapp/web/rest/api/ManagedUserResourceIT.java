@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.doAnswer;
@@ -385,7 +386,9 @@ class ManagedUserResourceIT {
         String token = login(ADMIN);
         createUser(PREFIX + "admin-2", AuthoritiesConstants.ADMIN);
 
-        list(token, "size=100").andExpect(jsonPath("$[*].login", hasItems(BOSS, MARKETER, CUSTOMER, PREFIX + "admin-2")));
+        list(token, "size=100")
+            .andExpect(jsonPath("$[*].login", hasItems(BOSS, MARKETER, CUSTOMER, PREFIX + "admin-2")))
+            .andExpect(jsonPath("$[*].login", not(hasItem(ADMIN))));
         call(HttpMethod.GET, MANAGED_USERS + "/" + ADMIN, token).andExpect(status().isNotFound());
         call(HttpMethod.GET, ASSIGNABLE, token).andExpect(
             jsonPath("$[*].code", hasItems("ROLE_ADMIN", "ROLE_USER", bossRole.code(), marketingRole.code()))
