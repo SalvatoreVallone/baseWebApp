@@ -68,7 +68,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
 | B8 — Modifiche allo schema delle entità | `incrementalChangelog` nella base e nei consumer, procedura per i cambi di schema (`guida-entita-jdl.md` §3), controllo append-only dei changelog nel job *Backend*, IT di coerenza schema/entità e `hbm2ddl validate` nei test | ✅ | `claude/B8-modifiche-schema-entita` | #46 (mergiata) |
 | B9 — Ruoli e permessi configurabili | spec scritta e approvata nel consumer ristoWebApp; tre PR: **B9a** ruoli e stato dell'account letti a ogni richiesta, protezione dell'ultimo admin; **B9b** catalogo dei permessi e albero dei ruoli gestito dall'admin; **B9c** gestione utenti delegata | 🔜 B9a ✅, B9b e B9c da fare | `claude/B9a-ruoli-effetto-immediato` | #48 (B9a, mergiata) |
 | B11 — Correzioni dall'audit della base | spec `specs/B11-correzioni-audit/`: lingua, ruoli e input degli utenti, limite di richieste su registrazione, reset e cambio password, password fino a 72 byte, segreti nei log, errori 500 evitabili, cache degli utenti, controllo append-only, starter `0.1.1` da pubblicare (§2.1 punto 13) | 🔜 implementata, da rivedere | `claude/B11-correzioni-audit` | — |
-| B10 — Utenti predefiniti in produzione | `admin`/`admin` e `user`/`user` caricati da `data/user.csv` in ogni contesto, prod compreso; oggi solo la procedura manuale di `deploy.md` | ⬜ | — | — |
+| B10 — Utenti predefiniti in produzione | in `prod` l'app non accetta richieste finché `admin` o `user` hanno la password predefinita: prima password da `INITIAL_ADMIN_PASSWORD`, `user` disattivato; sviluppo e test invariati | 🔜 implementata, da rivedere | `claude/B10-utenti-predefiniti` | — |
 | B12 — Regole del codice e verifica di sicurezza | Javadoc completi, niente nomi di classe qualificati nel codice, controllo SQL injection, XSS e CSRF di ogni metodo; regole nell'agente `coder` e nella skill `stile-codice` (chiesto dall'utente il 2026-12-23); due PR: **B12a** strumenti, nomi qualificati, sicurezza, agenti; **B12b** i soli Javadoc e il loro controllo (§2.1 punto 15) | 🔜 B12a implementata e rivista, PR da aprire; B12b implementata e rivista, PR da aprire dopo B12a | `claude/B12-regole-codice-sicurezza`, `claude/B12b-javadoc` | — |
 
 ### 2.1 Prossimi passi, in ordine
@@ -165,11 +165,11 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    corsa nella pulizia notturna, casi limite del controllo append-only, timeout dello starter ignorati.
    **Dopo il merge** l'utente pubblica lo starter `0.1.1` (README dello starter), poi una PR porta
    `ai-ml-integration-starter.version` a `0.1.1` nel `pom.xml`.
-14. **B10 — Utenti predefiniti in produzione** (dopo B11, deciso dall'utente il 2026-12-22):
-   `data/user.csv` è caricato senza contesto, quindi `admin`/`admin` e `user`/`user` esistono anche
-   in prod; oggi li ferma solo la procedura di `deploy.md` con `smoke-test.sh --default-accounts`.
-   ristoWebApp li erediterà al primo deploy. Opzioni: changelog nuovo `context="prod"` che li
-   disattiva, oppure blocco dell'avvio in prod con password predefinite.
+14. **B10 — Utenti predefiniti in produzione** (spec `specs/B10-utenti-predefiniti/`, approvata dall'utente il
+   2026-12-28 con D1, D2 e D3 = A). `data/user.csv` crea `admin`/`admin` e `user`/`user` anche in prod. Ora un
+   controllo all'avvio, solo in `prod`, dà ad `admin` la password di `INITIAL_ADMIN_PASSWORD` e disattiva `user`; se la
+   variabile manca quando serve, l'app non parte (`deploy.md` §1.5). ristoWebApp riceve tutto con l'aggiornamento
+   dalla base, insieme a B9a, e imposta la variabile al primo deploy di ognuno dei suoi ambienti.
 15. **B12 — Regole del codice e verifica di sicurezza** (spec `specs/B12-regole-codice-sicurezza/`,
    approvata dall'utente il 2026-12-27 con D1–D4 = A). Va prima di B11; l'ordine deciso è B12, B11, B10,
    B9b, B9c. Due PR:
@@ -378,6 +378,7 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
+| 2026-12-28 | B10 | `claude/B10-utenti-predefiniti` | implementata, da rivedere | Spec `specs/B10-utenti-predefiniti/` approvata con D1, D2, D3 = A. `DefaultAccountsGuard` (solo `prod`, dopo Liquibase e prima di aprire la porta), variabile `INITIAL_ADMIN_PASSWORD` anche da file, recupero con `RESET`; `image.yml` e `verifica-consumer.sh` verificano l'avvio rifiutato e i login predefiniti. Esiti delle prove nella nota di T5. Il branch parte da B11. |
 | 2026-12-28 | B11 | `claude/B11-correzioni-audit` | implementata, da rivedere | Spec `specs/B11-correzioni-audit/` approvata con D1 = C (10 richieste ogni 10 minuti per indirizzo, più una email di reset ogni 2 minuti per account) e D2 = A (release `0.1.1` dello starter dopo il merge). Ogni correzione ha un test che senza di essa fallisce. Il branch parte da B12b. |
 | 2026-12-27 | B12b | `claude/B12b-javadoc` | implementata e rivista, PR da aprire | Javadoc completi su tutti i metodi di produzione, starter e `consumer-check` compresi (183 violazioni → 0), con le condizioni reali delle eccezioni; controllo Javadoc attivo in `checkstyle-java.xml`, quindi in `verify` e nel passo *Regole Java* della CI. Solo commenti: le classi compilate con `-g:none` sono identiche a prima, nessuna release dello starter. Il branch parte da B12a. |
 | 2026-12-27 | B12a | `claude/B12-regole-codice-sicurezza` | implementata e rivista | Spec `specs/B12-regole-codice-sicurezza/` approvata con D1–D4 = A. Checkstyle `regole-java` per i nomi di classe qualificati (23 → 0, restano le omonimie); script `tools/regole-java/completa-generato.mjs` per il codice generato, con test, nel job *Backend* e in `verifica-consumer.sh`. Sicurezza: `jhiTranslate` sanifica l'HTML ed ESLint vieta quello non sanificato; reset e cambio password validati; nessuna ricerca con email nulla; `SecurityRulesTest` con prove negative (`SecurityRulesSelfTest`); un token nel cookie o nell'indirizzo non autentica; `/api/v1/admin/**` solo admin di default. Comprende il fix dell'email in registrazione (#49) e quelli emersi da ristoWebApp. I Javadoc sono in B12b. |

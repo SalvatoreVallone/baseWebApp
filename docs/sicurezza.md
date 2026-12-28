@@ -318,13 +318,20 @@ entrambi. Anche `DELETE /api/authorities/ROLE_ADMIN` risponde `409`; per `ROLE_U
 risposta è `400` (`error.builtinauthority`, B11). Codice del
 consumer che scrive direttamente con `UserRepository` aggira il controllo.
 
+**Account predefiniti (B10).** Il changelog iniziale crea `admin`/`admin` e `user`/`user` in ogni ambiente. In `prod`
+`DefaultAccountsGuard` li controlla a ogni avvio, dopo Liquibase e prima di aprire la porta: l'admin riceve
+`INITIAL_ADMIN_PASSWORD`, ogni altro account con una password predefinita viene disattivato con una password casuale. Se
+la variabile serve e manca, l'app non parte. Prende lo stesso lock dell'ultimo admin. Procedure in
+[`deploy.md`](deploy.md) §1.5.
+
 **Rigenerazione di JHipster.** Sono modificati a mano, e vanno ricontrollati, `SecurityConfiguration`,
 `SecurityJwtConfiguration`, `CacheConfiguration`, `User` (`@DynamicUpdate`), `UserService`,
 `DomainUserDetailsService`, `AuthorityResource`, `ExceptionTranslator`, `alert-error.ts` e
 `application.yml` (tolta `spring.security.oauth2.resourceserver.jwt.authorities-claim-name`). Da B11 anche `UserRepository`
 (senza cache), `UserResource`, `AccountResource`, `AdminUserDTO`, `Authority` (`@Pattern` sul nome), `MailService`,
 `LoggingAspect`, `SecurityMetersService`, `application-prod.yml` e, nel frontend, i form di registrazione, nuova password,
-cambio password e authority.
+cambio password e authority. Da B10 anche `src/main/docker/app.yml` e `src/main/docker/jib/entrypoint.sh`
+(`INITIAL_ADMIN_PASSWORD`); la stessa variabile è in `application-prod.yml`.
 `UserAccessIT` e `UserAccessTokenIT` falliscono se i ruoli tornano a venire dal token.
 
 **Nei test.** Un token costruito a mano deve avere un `userId` di un utente presente nel database. Nei
@@ -642,6 +649,8 @@ Da verificare a **ogni** step (vedi [`sviluppo-autonomo.md`](sviluppo-autonomo.m
 - [ ] Nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente: `npm run lint` verde senza
       `eslint-disable` nuovi non motivati (§3.2).
 - [ ] Nessun segreto committato (chiavi, password, token).
+- [ ] Nessun account con una password nota attivo in produzione: un account nuovo caricato da un changelog non è coperto da
+      `DefaultAccountsGuard`, che controlla solo `admin` e `user` (§4.2, B10).
 - [ ] `npm audit` di produzione senza High/Critical (gate bloccante in CI) e Trivy sull'immagine della
       PR senza CRITICAL/HIGH con fix (gate bloccante in CI); `npm audit` completo e dependency-check
       (informativi) senza High/Critical **nuove** rispetto a quelle accettate in §6.

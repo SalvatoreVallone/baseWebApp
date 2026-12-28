@@ -59,6 +59,7 @@ di `application-prod.yml`; quelle del solo compose servono a `compose.yml` e a C
 | `SPRING_DATASOURCE_PASSWORD` | Obbl. (da `POSTGRES_PASSWORD`) | Obbl. (Secret Manager) | — | **Sì** | L'entrypoint accetta anche `SPRING_DATASOURCE_PASSWORD_FILE` |
 | `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE` | Fac. | Fac. (consigliata `5`) | `10` (Hikari) | No | Da ridurre sui DB gestiti con poche connessioni |
 | `JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET` | Obbl. | Obbl. (Secret Manager) | nessuno: senza valore l'app **non parte** | **Sì** | `openssl rand -base64 64 \| tr -d '\n'`. Se cambia, i token emessi decadono |
+| `INITIAL_ADMIN_PASSWORD` | Obbl. al primo avvio (`.env`), poi si toglie | Obbl. al primo avvio (Secret Manager), poi si toglie | vuota | **Sì** | Prima password di `admin`, da 12 caratteri a 72 byte: `openssl rand -hex 16`. Se serve e manca, l'app **non parte** (§1.5). L'entrypoint accetta anche `INITIAL_ADMIN_PASSWORD_FILE` |
 | `JHIPSTER_MAIL_BASE_URL` | Fac. (il compose usa `https://${SITE_ADDRESS}`) | Fac. (URL `run.app`) | segnaposto | No | Nessun SMTP in prod (§1.7) |
 | `CORS_ALLOWED_ORIGINS` | Fac. | Fac. | vuota = CORS disattivato | No | Origini separate da virgole |
 | `CORS_ALLOWED_ORIGIN_PATTERNS` | Fac. | Fac. | vuota | No | |
@@ -125,17 +126,62 @@ default di `application-prod.yml` e l'avvio fallisce.
   `server.forward-headers-strategy: native` (già in `application-prod.yml`) e un proxy fidato che
   imposti `X-Forwarded-Proto`. Lo smoke test lo controlla.
 
-### 1.5 Account di default (D6)
+### 1.5 Account di default e prima password (D6, B10)
 
-Il changelog iniziale di Liquibase crea **sempre** `admin`/`admin` e `user`/`user`. Su
-un'istanza pubblica sono credenziali note: il primo avvio va fatto **non esposto**.
+Il changelog iniziale di Liquibase crea **sempre** `admin`/`admin` e `user`/`user`, che in sviluppo servono. In
+produzione (`prod`) un controllo a ogni avvio, **prima di aprire la porta**, non li lascia mai attivi:
 
-1. Avviare l'istanza senza accesso dall'esterno (server: §2.6; cloud: §3.6).
-2. Login come `admin`/`admin` e cambio password (pagina *Account → Password*), con una password
-   generata e conservata in un password manager.
-3. *Amministrazione → Gestione utenti*: disattivare `user`.
-4. Solo dopo, aprire l'accesso pubblico.
-5. Verifica: `smoke-test.sh <url> --default-accounts` (entrambi i login devono fallire).
+| Situazione | Cosa fa l'app |
+|------------|---------------|
+| `admin` ha ancora la password predefinita, `INITIAL_ADMIN_PASSWORD` c'è | `admin` riceve quella password e resta attivo |
+| Come sopra, ma la variabile manca e non ci sono altri admin attivi | **Non parte**: `The administrator still has the default password: set INITIAL_ADMIN_PASSWORD…` |
+| Come sopra, ma un altro admin attivo ha una password propria | Parte; `admin` viene disattivato |
+| `user` ha ancora la password predefinita | Password casuale e account disattivato: si può eliminare da *Gestione utenti* |
+| Le password sono già state cambiate | Nulla: la variabile viene ignorata, anche se non è valida |
+
+Il controllo riconosce i due account anche se sono stati rinominati. Se l'app non parte non cambia nulla nel
+database: basta impostare la variabile e riavviare.
+
+**Primo avvio**
+
+1. Generare la password con `openssl rand -hex 16` e metterla in `INITIAL_ADMIN_PASSWORD` (server: §2.4; cloud:
+   §3.4). Meglio non inventarla: il carattere `$` e le sequenze `${…}` vengono sostituiti da Compose e da Spring.
+2. Avviare **una sola istanza**: due insieme su un database vuoto possono scontrarsi mentre Liquibase crea le
+   sue tabelle, e una delle due esce.
+3. Accedere come `admin` con quella password e cambiarla (pagina *Account → Password*), con una generata e
+   conservata in un password manager. Chi amministra il server può leggere la variabile.
+4. Togliere la variabile (server: svuotare la riga di `.env` e ripetere `docker compose up -d`; cloud: §3.6).
+5. Verifica: `smoke-test.sh <url> --default-accounts` (entrambi i login predefiniti devono fallire).
+
+Aprire l'accesso pubblico solo dopo il passo 4 resta possibile (§2.6, §3.6), ma non è più necessario.
+
+**Aggiornare un'app già installata.** Se `admin` ha ancora la password predefinita, impostare la variabile **prima**
+di passare alla versione con questo controllo: senza, la nuova versione non parte e il sito resta fermo finché
+non la si imposta o non si torna al tag precedente (§1.3). Se la password è già stata cambiata non serve nulla.
+
+**App già raggiungibile da internet con `admin`/`admin`.** Cambiare la password non basta: chi era entrato ha un
+token che vale fino a 30 giorni. Oltre alla variabile:
+
+- cambiare `JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET`: tutte le sessioni si chiudono e tutti rifanno il login;
+- cercare amministratori sconosciuti in *Amministrazione → Gestione utenti*.
+
+**Recupero della password di un amministratore** (in produzione non c'è un server di posta, §1.7). L'account deve
+essere attivo e avere `ROLE_ADMIN`.
+
+1. Sul server, dalla cartella del compose; sul cloud la stessa query si esegue dalla console del database:
+
+   ```bash
+   docker compose exec postgresql psql -U baseWebApp -d baseWebApp \
+     -c "update jhi_user set password_hash = 'RESET' where login = '<login>'"
+   ```
+
+   Deve rispondere `UPDATE 1`. Da qui nessuno entra con quell'account; le altre persone continuano a usare l'app.
+2. Impostare un nuovo `INITIAL_ADMIN_PASSWORD` e riavviare (server: `docker compose up -d`). Senza la variabile l'app
+   non parte: `An administrator is waiting for a new password: set INITIAL_ADMIN_PASSWORD…`.
+3. Accedere, cambiare la password e togliere la variabile, come nei passi 3 e 4 del primo avvio.
+
+**Se l'app non parte** il compose la riavvia di continuo (`restart: unless-stopped`) e `docker compose up -d` resta in
+attesa o segnala `app` come non healthy. Il motivo si legge con `docker compose logs app`.
 
 ### 1.6 Smoke test
 
@@ -167,7 +213,7 @@ finestra del rate limit (default 5 minuti). Rilanciarlo prima fallisce con un me
 Lo stesso test da **un'altra rete** nello stesso momento deve passare: dimostra che la chiave del
 limite è l'IP del client e non quello del proxy. La seconda rete può essere il runner di GitHub:
 workflow `smoke` (`.github/workflows/smoke.yml`), avvio manuale dalla tab Actions con l'URL
-`https://…` e le opzioni `insecure` e `default-accounts`. Non usa segreti.
+`https://…` e le opzioni `insecure` e `default-accounts` (attiva di default). Non usa segreti.
 
 `--insecure` serve con la CA interna di Caddy (CI) o con la CA di staging di Let's Encrypt.
 
@@ -244,7 +290,7 @@ firewall della VM (le immagini Oracle hanno regole `iptables`/`firewalld` restri
 | 443/tcp | tutti | sito |
 | 8080, 5432 | **nessuno** | il compose non le pubblica; restano chiuse anche nel firewall |
 
-Durante il primo avvio (§2.6) 80 e 443 restano chiuse anche nella security list.
+Chi sceglie il primo avvio non esposto (§2.6, facoltativo) tiene chiuse 80 e 443 anche nella security list.
 
 **Attenzione:** le porte pubblicate da Docker scavalcano `ufw` e `firewalld` (Docker inserisce le
 sue regole `iptables` prima di quelle del firewall del sistema). Per le porte del compose, cioè 80
@@ -267,14 +313,16 @@ client, che deve essere l'IP pubblico di chi ha fatto i tentativi e non un indir
 ```bash
 cd src/main/docker/prod
 cp .env.example .env && chmod 600 .env
-# sostituire i segnaposto (APP_IMAGE, SITE_ADDRESS, ACME_EMAIL) e generare i due segreti, vuoti
+# sostituire i segnaposto (APP_IMAGE, SITE_ADDRESS, ACME_EMAIL) e generare i tre segreti, vuoti
 # nel modello, con i comandi indicati nei commenti di .env.example:
 #   openssl rand -hex 32                      (POSTGRES_PASSWORD)
 #   openssl rand -base64 64 | tr -d '\n'      (JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET)
+#   openssl rand -hex 16                      (INITIAL_ADMIN_PASSWORD, solo per il primo avvio: §1.5)
 ```
 
 - `.env` resta solo sulla VM, è escluso da git (`.gitignore`) e non va copiato altrove.
-  `compose.yml` si rifiuta di partire se manca un valore obbligatorio, e nomina la variabile.
+  `compose.yml` si rifiuta di partire se manca un valore obbligatorio, e nomina la variabile. Fa eccezione
+  `INITIAL_ADMIN_PASSWORD`, che dopo il primo avvio si toglie: se manca quando serve, a non partire è l'app.
 - Il sottodominio va puntato all'IP pubblico della VM con un record **A** (vedi l'avvertenza
   IPv6 in §2.3).
 - **CA di staging** (`ACME_CA` di default in `.env.example`) per tutte le prove: il certificato
@@ -299,18 +347,22 @@ docker compose ps        # app e postgresql "healthy"
   compose. Postgres ha password obbligatoria e volume persistente `postgresql-data`.
 - Healthcheck dell'app su `/management/health`; Caddy parte quando l'app è healthy.
 
-### 2.6 Primo avvio non esposto (D6)
+### 2.6 Primo avvio
+
+Con `INITIAL_ADMIN_PASSWORD` in `.env` (§2.4) si avvia come in §2.5 e si segue §1.5: le credenziali predefinite non
+sono mai raggiungibili. Poi `smoke-test.sh https://<sottodominio> --default-accounts` (con `--insecure` se si usa ancora
+la CA di staging).
+
+**Facoltativo, primo avvio non esposto** (D6), per cambiare la password iniziale prima di aprire il sito:
 
 1. Con 80 e 443 ancora chiuse nella security list, avviare il compose (§2.5). Caddy non riesce
    ancora a ottenere il certificato e riprova da solo: è atteso.
 2. Sulla VM, indirizzo del container `app` sulla rete interna:
    `docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' basewebapp-prod-app-1`.
 3. Dalla propria macchina, tunnel SSH verso quell'indirizzo:
-   `ssh -L 8080:<ip-container-app>:8080 <utente>@<ip-vm>`, poi `http://localhost:8080` ed
-   esecuzione della procedura di §1.5. Il traffico è cifrato dal tunnel SSH; l'app non è esposta.
+   `ssh -L 8080:<ip-container-app>:8080 <utente>@<ip-vm>`, poi `http://localhost:8080` e passi 3 e 4 di §1.5.
+   Il traffico è cifrato dal tunnel SSH; l'app non è esposta.
 4. Aprire 80 e 443 nella security list; Caddy ottiene il certificato al tentativo successivo.
-5. `smoke-test.sh https://<sottodominio> --default-accounts` (con `--insecure` se si usa ancora la
-   CA di staging).
 
 ### 2.7 Backup e ripristino
 
@@ -396,15 +448,16 @@ vuoto, `pg_restore` come sopra su `baseWebApp`, poi `docker compose start app`.
 
 ### 3.4 Segreti e origine dell'immagine
 
-- **Secret Manager** per JWT e password del DB, esposti al servizio come variabili d'ambiente:
+- **Secret Manager** per JWT, password del DB e prima password di `admin` (§1.5), esposti al servizio come variabili d'ambiente:
 
   ```bash
   openssl rand -base64 64 | tr -d '\n' | gcloud secrets create basewebapp-jwt --data-file=-
   read -rs -p 'Password di Neon: ' DB_PASSWORD && echo
   printf '%s' "$DB_PASSWORD" | gcloud secrets create basewebapp-db-password --data-file=- && unset DB_PASSWORD
+  openssl rand -hex 16 | tr -d '\n' | gcloud secrets create basewebapp-initial-admin --data-file=-
   gcloud secrets add-iam-policy-binding basewebapp-jwt \
     --member='serviceAccount:<service-account-del-servizio>' --role='roles/secretmanager.secretAccessor'
-  # idem per basewebapp-db-password
+  # idem per basewebapp-db-password e basewebapp-initial-admin
   ```
 
   *Scartato*: variabili in chiaro nella configurazione del servizio, visibili a chiunque possa
@@ -437,10 +490,11 @@ gcloud run deploy basewebapp \
   --max-instances=1 --min-instances=0 \
   --startup-probe=httpGet.path=/management/health/liveness,httpGet.port=8080,periodSeconds=5,failureThreshold=24,timeoutSeconds=3 \
   --set-env-vars=SPRING_PROFILES_ACTIVE=prod,SPRING_DATASOURCE_URL='<url-jdbc-di-3.3>',SPRING_DATASOURCE_USERNAME=<utente>,SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5,JAVA_OPTS='-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError' \
-  --set-secrets=JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET=basewebapp-jwt:latest,SPRING_DATASOURCE_PASSWORD=basewebapp-db-password:latest \
+  --set-secrets=JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET=basewebapp-jwt:latest,SPRING_DATASOURCE_PASSWORD=basewebapp-db-password:latest,INITIAL_ADMIN_PASSWORD=basewebapp-initial-admin:latest \
   --no-allow-unauthenticated
 ```
 
+- `INITIAL_ADMIN_PASSWORD` serve solo al primo deploy: nei successivi si omette (§3.6).
 - `--max-instances=1`: tiene coerenti rate limit in memoria, cache Ehcache locale e lock di
   Liquibase, e limita la spesa. `--min-instances=0`: scale-to-zero.
 - `--memory=1Gi`: motivata dalle misure di §1.8.
@@ -454,17 +508,25 @@ gcloud run deploy basewebapp \
   `gcloud run services update basewebapp --region=<REGION> --update-env-vars=JHIPSTER_MAIL_BASE_URL=https://<servizio>.run.app`,
   che non tocca le altre variabili. Da lì in poi i rilasci seguono §1.3.
 
-### 3.6 Primo avvio non pubblico (D6)
+### 3.6 Primo avvio (D6)
 
 1. Primo deploy con `--no-allow-unauthenticated`: il servizio risponde solo a richieste
-   autenticate con IAM.
+   autenticate con IAM. Con `INITIAL_ADMIN_PASSWORD` non è più indispensabile, ma non costa nulla.
 2. Proxy locale autenticato: `gcloud run services proxy basewebapp --region=<REGION> --port=8080`,
-   poi `http://localhost:8080` ed esecuzione della procedura di §1.5.
-3. Solo dopo, accesso pubblico, concedendo il ruolo di invoker a tutti:
+   poi `http://localhost:8080` e passo 3 di §1.5. La password iniziale si legge con
+   `gcloud secrets versions access latest --secret=basewebapp-initial-admin`.
+3. Togliere la password iniziale, prima dal servizio e poi da Secret Manager:
+
+   ```bash
+   gcloud run services update basewebapp --region=<REGION> --remove-secrets=INITIAL_ADMIN_PASSWORD
+   gcloud secrets delete basewebapp-initial-admin
+   ```
+
+4. Accesso pubblico, concedendo il ruolo di invoker a tutti:
    `gcloud run services add-iam-policy-binding basewebapp --region=<REGION> --member=allUsers
    --role=roles/run.invoker` (oppure un nuovo deploy con `--allow-unauthenticated`). Un vincolo
    dell'organizzazione sulla condivisione per dominio può impedirlo: da verificare in B4a.
-4. `smoke-test.sh https://<servizio>.run.app --no-http-redirect --default-accounts`.
+5. `smoke-test.sh https://<servizio>.run.app --no-http-redirect --default-accounts`.
 
 ### 3.7 Limiti del target cloud
 

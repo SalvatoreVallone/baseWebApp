@@ -169,6 +169,9 @@ Then navigate to [http://localhost:8080](http://localhost:8080) in your browser.
 
 Refer to [Using JHipster in production][] for more details.
 
+> Il jar di produzione non parte con `admin`/`admin`: al primo avvio serve `INITIAL_ADMIN_PASSWORD`
+> ([`docs/deploy.md`](docs/deploy.md) §1.5).
+>
 > **In questa base** il rilascio non usa il jar né il war: si distribuisce l'immagine Docker
 > pubblicata su GHCR, con il compose di produzione in `src/main/docker/prod/` o su Cloud Run.
 > Vedi [`docs/deploy.md`](docs/deploy.md).
@@ -284,8 +287,11 @@ npm run java:docker:arm64
 Then run:
 
 ```bash
-docker compose -f src/main/docker/app.yml up -d
+INITIAL_ADMIN_PASSWORD='<almeno 12 caratteri>' docker compose -f src/main/docker/app.yml up -d
 ```
+
+> `app.yml` usa il profilo `prod`, che non parte con `admin`/`admin`: `INITIAL_ADMIN_PASSWORD` è la prima password di `admin`.
+> Compose la chiede per ogni comando su questo file, anche `down`: conviene esportarla nella shell.
 
 > `app.yml` è pensato per lo sviluppo (profilo `secret-samples`, Postgres senza password): **non**
 > usarlo in produzione. Il compose di produzione è in `src/main/docker/prod/` ([`docs/deploy.md`](docs/deploy.md)).

@@ -131,7 +131,8 @@ dell'utente (`sviluppo-autonomo.md` §3.2).
       `Backend (unit + integration)` e `Frontend (prettier, lint, test, build)`.
 - [ ] Pacchetto GHCR: dopo la prima pubblicazione è **pubblico** (`deploy.md` §1); renderlo privato,
       se serve, dalle impostazioni del pacchetto.
-- [ ] Environment e segreti di deploy (`deploy.md`), mai nel repository.
+- [ ] Environment e segreti di deploy (`deploy.md`), mai nel repository. Al primo avvio in produzione serve anche
+      `INITIAL_ADMIN_PASSWORD`, in ogni ambiente con un proprio database (`deploy.md` §1.5).
 - [ ] Verifica locale: `npm ci`, poi `./mvnw -ntp -Dskip.installnodenpm -Dskip.npm verify` (con Docker).
 - [ ] Licenza del consumer: `LICENSE` non è copiata; il README riporta l'attribuzione alla base.
 - [ ] `.claude/`: compilare la sezione *Consumer* di `skills/leggi-docs/indice.md` e, se servono, le
@@ -190,6 +191,10 @@ nel manifest e cancella i file temporanei.
   `login-rate-limit.paths` contiene registrazione o reset, quelle voci si tolgono: hanno un limite proprio
   (`sicurezza.md` §4.1). I test che chiamano molte volte quei percorsi usano `account-rate-limit.enabled: false`, già nel
   `application.yml` dei test. Con il primo aggiornamento il controllo append-only copre tutta `config/liquibase/`.
+- **Primo aggiornamento con il controllo degli account predefiniti (B10).** Se l'app è già in produzione e `admin` ha
+  ancora la password predefinita, `INITIAL_ADMIN_PASSWORD` va impostata **prima** di installare la nuova versione, che
+  altrimenti non parte (`deploy.md` §1.5). Anche `src/main/docker/app.yml` la richiede. Sviluppo e test restano con
+  `admin`/`admin`. Il controllo usa codice di B9a: un consumer più vecchio riceve tutto nello stesso aggiornamento.
 - **`/api/v1/admin/**` riservato agli admin (B12).** Una facciata del consumer sotto quel percorso che
   serviva a utenti non admin riceve `403` finché un `ApiAuthorizationCustomizer` non apre la sua area
   (`convenzioni-api.md` §7).
