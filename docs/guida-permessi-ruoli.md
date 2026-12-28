@@ -359,6 +359,9 @@ Che cosa aspettarsi:
 - Gli utenti creati dal responsabile **non** hanno `ROLE_USER`: una regola `hasAuthority(AuthoritiesConstants.USER)` non li fa entrare. Si
   usa un permesso.
 - Email, nome, riattivazione ed eliminazione restano all'amministratore.
+- Si creano al massimo **10 utenti in 10 minuti per indirizzo di rete**. Il conteggio è in comune con registrazione, reset e cambio
+  password: se il responsabile e i clienti escono dallo stesso indirizzo (stesso NAT, per esempio il Wi-Fi del locale), molte
+  creazioni di seguito bloccano per qualche minuto anche le registrazioni dei clienti, e viceversa.
 
 Con un ruolo iniziale: `InitialRole.of("manager", "Responsabile", BasePermissions.USERS_MANAGE, "invoices.read")`. Regole complete e motivi:
 [`sicurezza.md`](sicurezza.md) §4.4.
@@ -386,6 +389,7 @@ la pagina o alla prima richiesta rifiutata: a quel punto le voci che non può pi
 | `ApiAuthorizationMatrixIT`: altri errori                                          | l'endpoint non è in `exceptions()`, o il permesso scritto lì non è dichiarato                               |
 | Il responsabile non vede un utente che dovrebbe gestire | l'utente ha anche `ROLE_USER` o un ruolo che non sta sotto il responsabile (§4) |
 | Il responsabile vede _Utenti_, ma la pagina dice che non ci sono ruoli | sotto il suo ruolo non ce ne sono: si spostano o si creano lì (§4) |
+| La creazione di un utente, o una registrazione, risponde `429` | superato il limite per indirizzo (§4): si aspetta il tempo indicato in `Retry-After`, o si alza `ACCOUNT_RATE_LIMIT_MAX_REQUESTS` (default `10`; finestra `ACCOUNT_RATE_LIMIT_WINDOW`, `10m`) |
 | Una rotta con `permissions` manda un non amministratore ad accesso negato         | la rotta sta sotto il ramo delle entità, che richiede `ROLE_ADMIN` (§2.5)                                   |
 | L'app resta bloccata o si ferma all'avvio leggendo `app_role` | `application.liquibase.async-start` è `true`: va tolto |
 | La pagina mostra `invoices.read` al posto di un nome                              | manca la chiave `permission.invoices.read.label`                                                            |

@@ -229,8 +229,9 @@ public class UserService {
     }
 
     /**
-     * Creates a user on behalf of an administrator: already activated, with a random password and a reset key to choose the
-     * real one. Sending the email with the link is up to the caller, who also checks that login and email are free.
+     * Creates a user on behalf of an administrator or of someone who manages users (B9c): already activated, with a random
+     * password and a reset key to choose the real one. Sending the email with the link is up to the caller, who also checks
+     * that login and email are free and that the authorities can be given.
      *
      * @param userDTO the data of the user; without a language of the application the default one is used.
      * @return the saved user, with its reset key.

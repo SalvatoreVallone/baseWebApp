@@ -684,6 +684,9 @@ Tre alert, nessuna modifica al codice. Si chiudono a mano, con queste motivazion
 
 - **Rate limit distribuito**: quello di B2b (§4.1) è in-memory e per-istanza. Prima di scalare a
   più istanze, replicarlo sul reverse proxy o adottare uno store condiviso.
+- **Limite separato per la creazione delegata** *(possibile miglioramento, B9c)*: oggi `POST /api/v1/managed-users` si conta per
+  indirizzo insieme a registrazione, reset e cambio password (§4.1), quindi un responsabile che crea molti utenti può bloccare
+  le registrazioni di chi è dietro lo stesso NAT, e viceversa. Chi crea è autenticato: si potrebbe contare a parte, per utente.
 - **Vulnerabilità accettate nelle dipendenze del generatore** (verificato il 2026-12-06 con
   `generator-jhipster` 9.4.0 e ricontrollato il 2026-12-19 con la 9.5.0 installata, B6: stesse 5
   High/Critical, `simple-git` 3.36.0 e `tar` 7.5.22 invariati; `npm audit` completo 34 prima e dopo). Sono le 5 High/Critical

@@ -90,7 +90,8 @@ public class SecurityConfiguration {
             // Hardening B2b: rate limit sui tentativi di autenticazione (brute-force /
             // credential stuffing). Vedi docs/sicurezza.md.
             .addFilterAfter(new LoginRateLimitFilter(loginRateLimiter, securityMetersService), BasicAuthenticationFilter.class)
-            // Hardening B11: registrazione, reset e cambio password, con un conteggio separato dal login.
+            // Hardening B11: registrazione, reset, cambio password e creazione delegata degli utenti (B9c), con un
+            // conteggio separato dal login.
             .addFilterAfter(new AccountRateLimitFilter(accountRateLimiter, securityMetersService), BasicAuthenticationFilter.class)
             .headers(headers ->
                 headers

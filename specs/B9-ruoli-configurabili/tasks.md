@@ -59,6 +59,10 @@ perché `DELETE /api/authorities` non c'è più; `SchemaEntitaCoerenzaIT` contro
 gestisce; con `ROLE_USER` insieme ad altri, un'authority vecchia o nessun ruolo l'utente resta agli amministratori; login o email già usati
 si possono scoprire e la creazione è nel limite di richieste di B11. Motivi in `sicurezza.md` §4.4.
 
+**Dopo la revisione.** Una pagina oltre il limite di JPA dà `400` su tutte le liste (`PaginationConfiguration`); senza ruoli assegnabili
+*Nuovo utente* lo spiega invece di mostrare il modulo; elenco e paginazione stanno in 360 px. Il limite di richieste resta in comune con
+le registrazioni: un conteggio per utente è in `sicurezza.md` §6.
+
 **Test esistenti cambiati**: `roles.spec.ts` e `role-update.spec.ts` (il catalogo non è più vuoto), `AbstractApiAuthorizationMatrixIT`
 (regola di framework in più), `AccountRateLimitIT` (percorso in più).
 

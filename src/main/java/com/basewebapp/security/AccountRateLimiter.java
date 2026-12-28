@@ -9,8 +9,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
- * Rate limit di registrazione, reset e cambio della password, per client (B11): frena l'invio di email a
- * raffica e i tentativi sulla password attuale.
+ * Rate limit di registrazione, reset e cambio della password (B11) e della creazione delegata degli utenti (B9c),
+ * per client: frena l'invio di email a raffica, i tentativi sulla password attuale e la ricerca di login ed email
+ * già usati.
  *
  * <p>Conta <em>ogni</em> richiesta, anche riuscita: il reset risponde sempre {@code 200} e un conteggio dei
  * soli fallimenti non scatterebbe mai. Il conteggio è separato da quello di {@link LoginRateLimiter}: chi
