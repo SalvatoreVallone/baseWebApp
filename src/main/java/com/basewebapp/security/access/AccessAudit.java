@@ -120,6 +120,16 @@ public class AccessAudit {
     }
 
     /**
+     * Registra un utente disattivato con la gestione delegata (B9c).
+     *
+     * @param login login dell'utente
+     */
+    public void userDeactivated(String login) {
+        String actor = actor();
+        afterCommit(() -> LOG.info("User deactivated: actor={} user={}", actor, login));
+    }
+
+    /**
      * Chi sta facendo la modifica.
      *
      * @return il login dell'utente corrente, {@code system} se non è una richiesta di un utente

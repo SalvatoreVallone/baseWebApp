@@ -13,7 +13,7 @@ import { AccountService } from 'app/core/auth';
 import { AlertService } from 'app/core/util';
 import { RoleConfirmation } from '../confirm/role-confirm-dialog';
 import { IRole } from '../role.model';
-import { aRole, sampleCatalog, sampleRoles } from '../role.test-samples';
+import { aPermission, aRole, sampleCatalog, sampleRoles } from '../role.test-samples';
 import { RoleService } from '../role.service';
 
 import RoleUpdate from './role-update';
@@ -371,6 +371,16 @@ describe('Role editor (B9b)', () => {
 
     expect(shown('roleNoCatalog')).not.toBeNull();
     expect(shown('roleParentWithoutPermissions')).toBeNull();
+  });
+
+  // B9c: il permesso della base si può scegliere anche in un'app che non ne ha di suoi.
+  it('should offer the permission of the base when the app has none', () => {
+    service.permissions.mockReturnValue(of([aPermission('users.manage')]));
+    service.query.mockReturnValue(of([aRole({ code: 'ROLE_ADMIN', administrator: true, permissions: ['users.manage'] })]));
+    render();
+
+    expect(shown('roleNoCatalog')).not.toBeNull();
+    expect(page.querySelector('[data-permission="users.manage"]')).not.toBeNull();
   });
 
   it('should explain a parent without permissions', () => {

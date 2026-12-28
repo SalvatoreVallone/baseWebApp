@@ -12,7 +12,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { AccountService } from 'app/core/auth';
 import { AlertService } from 'app/core/util';
 import { RoleConfirmation } from '../confirm/role-confirm-dialog';
-import { aRole, sampleCatalog, sampleRoles } from '../role.test-samples';
+import { aPermission, aRole, sampleCatalog, sampleRoles } from '../role.test-samples';
 import { RoleService } from '../role.service';
 
 import Roles from './roles';
@@ -96,8 +96,8 @@ describe('Roles page (B9b)', () => {
     expect(page.querySelector('img, b')).toBeNull();
   });
 
-  it('should explain an empty catalog', () => {
-    service.permissions.mockReturnValue(of([]));
+  it.each([[[]], [[aPermission('users.manage')]]])('should explain a catalog without permissions of the app (%#)', catalog => {
+    service.permissions.mockReturnValue(of(catalog));
 
     expect(has(render(), 'rolesNoCatalog')).toBe(true);
   });

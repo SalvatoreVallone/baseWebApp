@@ -8,7 +8,8 @@ import tech.jhipster.web.rest.errors.ProblemDetailWithCause.ProblemDetailWithCau
 
 /**
  * Modifica dei ruoli rifiutata (B9b): {@code 422} se i dati inviati non rispettano le regole dell'albero, {@code 409} se
- * il rifiuto dipende da ciò che esiste già, {@code 404} se il ruolo non c'è. I dati del messaggio sono in {@code params}.
+ * il rifiuto dipende da ciò che esiste già, {@code 404} se il ruolo non c'è,
+ * {@code 403} se chi modifica non può assegnarlo (B9c). I dati del messaggio sono in {@code params}.
  */
 @SuppressWarnings("java:S110") // Inheritance tree of classes should not be too deep
 public class RoleRejectedException extends ErrorResponseException {
@@ -39,11 +40,12 @@ public class RoleRejectedException extends ErrorResponseException {
      * Lo stato della risposta.
      *
      * @param reason il motivo del rifiuto
-     * @return {@code 404}, {@code 409} o {@code 422}
+     * @return {@code 403}, {@code 404}, {@code 409} o {@code 422}
      */
     private static HttpStatus status(RoleException.Reason reason) {
         return switch (reason) {
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case NOT_BELOW, NOT_TOGETHER -> HttpStatus.FORBIDDEN;
             case SYSTEM, NAME_EXISTS, CASCADE_NOT_CONFIRMED, HAS_CHILDREN, ASSIGNED -> HttpStatus.CONFLICT;
             case
                 NOT_ASSIGNABLE,
@@ -64,6 +66,8 @@ public class RoleRejectedException extends ErrorResponseException {
     private static String messageKey(RoleException.Reason reason) {
         return switch (reason) {
             case NOT_FOUND, NOT_ASSIGNABLE -> ErrorConstants.ERR_ROLE_NOT_FOUND;
+            case NOT_BELOW -> ErrorConstants.ERR_ROLE_NOT_ASSIGNABLE;
+            case NOT_TOGETHER -> ErrorConstants.ERR_ROLES_NOT_TOGETHER;
             case SYSTEM -> ErrorConstants.ERR_ROLE_SYSTEM;
             case NAME_EXISTS -> ErrorConstants.ERR_ROLE_NAME_EXISTS;
             case PARENT_NOT_FOUND -> ErrorConstants.ERR_ROLE_PARENT_NOT_FOUND;

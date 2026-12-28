@@ -309,6 +309,20 @@ class UserResourceIT {
             .andExpect(status().isBadRequest());
     }
 
+    /** B9c: JPA non accetta una pagina così lontana e prima la risposta era un 500. */
+    @Test
+    @Transactional
+    void getAllUsersWithPageOutOfRange() throws Exception {
+        restUserMockMvc
+            .perform(get("/api/admin/users?page=2147483647&size=2000").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value("Page out of range"));
+        restUserMockMvc
+            .perform(get("/api/admin/users?page=1073741&size=2000").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$").isEmpty());
+    }
+
     @Test
     @Transactional
     void getUser() throws Exception {

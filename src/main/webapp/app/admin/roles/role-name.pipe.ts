@@ -2,7 +2,7 @@ import { Pipe, PipeTransform, inject } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import { ADMINISTRATOR_ROLE, IRole, REGISTERED_USER_ROLE } from './role.model';
+import { ADMINISTRATOR_ROLE, REGISTERED_USER_ROLE, RoleSummary } from './role.model';
 
 /**
  * Il nome di un ruolo da mostrare (B9b): tradotto per quelli di sistema, scelto dall'amministratore per gli altri. Un ruolo
@@ -16,7 +16,7 @@ import { ADMINISTRATOR_ROLE, IRole, REGISTERED_USER_ROLE } from './role.model';
 export class RoleNamePipe implements PipeTransform {
   private readonly translateService = inject(TranslateService);
 
-  transform(code: string, roles: IRole[]): string {
+  transform(code: string, roles: Pick<RoleSummary, 'code' | 'name'>[]): string {
     if (code === ADMINISTRATOR_ROLE) {
       return this.translateService.instant('roles.administrator') as string;
     }

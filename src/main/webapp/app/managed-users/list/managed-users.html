@@ -1,0 +1,141 @@
+<div>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="mb-0" id="page-heading" tabindex="-1" #heading data-cy="managedUsersHeading" jhiTranslate="userManagement.home.title">
+      Users
+    </h2>
+
+    <div class="d-flex flex-wrap gap-2">
+      <button
+        type="button"
+        class="btn btn-info"
+        data-cy="managedUsersRefresh"
+        (click)="load()"
+        [class.disabled]="isLoading()"
+        [attr.aria-disabled]="isLoading()"
+      >
+        <fa-icon icon="sync" [animation]="isLoading() ? 'spin' : undefined" />
+        <span jhiTranslate="userManagement.home.refreshListLabel">Refresh list</span>
+      </button>
+      @if (isLoaded() && roles()?.length !== 0) {
+        <a class="btn btn-primary" routerLink="/managed-users/new" data-cy="managedUserCreate">
+          <fa-icon icon="plus" />
+          <span jhiTranslate="userManagement.home.createLabel">Create a new user</span>
+        </a>
+      }
+    </div>
+  </div>
+
+  <p jhiTranslate="managedUsers.intro">
+    This page lists the users whose roles are below yours. Here you can add new ones, deactivate them and choose their roles.
+  </p>
+
+  <jhi-alert />
+
+  @if (problem(); as error) {
+    <div class="alert alert-danger text-break" role="alert" data-cy="managedUsersProblem">{{ error.key | translate: error.params }}</div>
+  }
+
+  @if (roles()?.length === 0) {
+    <div class="alert alert-info" data-cy="managedUsersNoRoles" jhiTranslate="managedUsers.noRoles">
+      There are no roles below yours, so there are no users to manage. Roles are created by an administrator.
+    </div>
+  } @else if (isLoaded() && totalItems() === 0) {
+    <div class="alert alert-info" data-cy="managedUsersEmpty" jhiTranslate="managedUsers.empty">
+      There are no users below your role yet.
+    </div>
+  }
+
+  @if (users().length > 0) {
+    <div class="table-responsive">
+      <table class="table table-striped" aria-describedby="page-heading">
+        <thead>
+          <tr jhiSort [(sortState)]="sortState" (sortChange)="navigate(page(), $event)">
+            <th scope="col" jhiSortBy="login">
+              <div class="d-flex">
+                <span jhiTranslate="userManagement.login">Login</span>
+                <fa-icon class="p-1" icon="sort" />
+              </div>
+            </th>
+            <th scope="col" class="d-none d-lg-table-cell" jhiSortBy="email">
+              <div class="d-flex">
+                <span jhiTranslate="userManagement.email">Email</span>
+                <fa-icon class="p-1" icon="sort" />
+              </div>
+            </th>
+            <th scope="col" class="d-none d-md-table-cell align-top"><span jhiTranslate="roles.title">Roles</span></th>
+            <th scope="col" class="d-none d-lg-table-cell" jhiSortBy="createdDate">
+              <div class="d-flex">
+                <span jhiTranslate="userManagement.createdDate">Created date</span>
+                <fa-icon class="p-1" icon="sort" />
+              </div>
+            </th>
+            <th scope="col"><span class="visually-hidden" jhiTranslate="managedUsers.actions">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody class="align-middle">
+          @for (user of users(); track user.login) {
+            <tr data-cy="managedUserRow" [attr.data-login]="user.login">
+              <td class="text-break">
+                <span class="fw-bold">{{ user.login }}</span>
+                @if (!user.activated) {
+                  <span class="badge bg-danger ms-1" data-cy="managedUserDeactivated" jhiTranslate="userManagement.deactivated"
+                    >Deactivated</span
+                  >
+                }
+                @if (fullName(user); as name) {
+                  <div class="small">{{ name }}</div>
+                }
+                <div class="small text-body-secondary d-lg-none">{{ user.email }}</div>
+                <jhi-role-badges class="d-md-none" [codes]="user.roles" [roles]="roles() ?? []" />
+              </td>
+              <td class="d-none d-lg-table-cell text-break">{{ user.email }}</td>
+              <td class="d-none d-md-table-cell"><jhi-role-badges [codes]="user.roles" [roles]="roles() ?? []" /></td>
+              <td class="d-none d-lg-table-cell">{{ user.createdDate | formatMediumDate }}</td>
+              <td>
+                <div class="d-flex flex-column flex-md-row justify-content-end gap-1">
+                  <a
+                    class="btn btn-primary btn-sm text-nowrap"
+                    routerLink="/managed-users/roles"
+                    [queryParams]="{ login: user.login }"
+                    data-cy="managedUserRolesButton"
+                  >
+                    <fa-icon icon="pencil-alt" />
+                    <span jhiTranslate="roles.title">Roles</span>
+                  </a>
+                  @if (user.activated) {
+                    <button
+                      type="button"
+                      class="btn btn-danger btn-sm text-nowrap"
+                      (click)="deactivate(user)"
+                      data-cy="managedUserDeactivateButton"
+                    >
+                      <fa-icon icon="ban" />
+                      <span jhiTranslate="managedUsers.deactivate.button">Deactivate</span>
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (totalItems() > 0) {
+    <div class="d-flex justify-content-center">
+      <jhi-item-count [params]="{ page: page(), totalItems: totalItems(), itemsPerPage }" />
+    </div>
+    <div class="d-flex justify-content-center">
+      <ngb-pagination
+        [collectionSize]="totalItems()"
+        [page]="page()"
+        [pageSize]="itemsPerPage"
+        [maxSize]="5"
+        [rotate]="true"
+        [boundaryLinks]="true"
+        (pageChange)="navigate($event, sortState())"
+      />
+    </div>
+  }
+</div>

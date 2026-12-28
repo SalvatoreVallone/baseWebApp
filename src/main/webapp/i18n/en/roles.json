@@ -34,7 +34,7 @@
     "administratorNote": "Without a parent this is an administrator role: it has all the permissions, including future ones, and can manage the other administrators.",
     "permissions": "Permissions",
     "selectArea": "Select the whole area",
-    "emptyCatalog": "This app has no permissions to assign yet: they are added by whoever develops it. Until then, a role below another one doesn't open anything.",
+    "emptyCatalog": "For now the only permission is managing users: the others are added by whoever develops the app.",
     "parentWithoutPermissions": "The parent role has no permissions, so this one can't have any either.",
     "lostPermissions": "The chosen parent role doesn't have these permissions. When you save, this role loses them: {{ permissions }}.",
     "unknownPermissions": "Some permissions no longer exist and are ignored.",

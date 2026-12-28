@@ -18,7 +18,7 @@ import { confirmRoleChange } from '../confirm/role-confirm-dialog';
 import { RoleNamePipe } from '../role-name.pipe';
 import { RoleProblem, toRoleProblem } from '../role-problem';
 import { buildRoleTree, flattenRoleTree, possibleParents } from '../role-tree';
-import { ADMINISTRATOR_ROLE, IPermission, IRole, IRoleChange } from '../role.model';
+import { ADMINISTRATOR_ROLE, IPermission, IRole, IRoleChange, MANAGE_USERS_PERMISSION } from '../role.model';
 import { RoleService } from '../role.service';
 
 /** Un'area del catalogo con i permessi che il ruolo può avere. */
@@ -64,6 +64,8 @@ export default class RoleUpdate implements OnInit {
 
   readonly roles = signal<IRole[]>([]);
   readonly catalog = signal<IPermission[]>([]);
+  /** L'app non dichiara permessi suoi: il catalogo ha solo quello della base. */
+  readonly hasOnlyBasePermissions = computed(() => this.catalog().every(({ code }) => code === MANAGE_USERS_PERMISSION));
   /** Il ruolo in modifica, `null` per uno nuovo. */
   readonly role = signal<IRole | null>(null);
   readonly isReady = signal(false);

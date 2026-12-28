@@ -124,10 +124,12 @@ Gli errori sono `application/problem+json`:
   | 422 | `error.rolePermissionUnknown` | `permissions`: codici | permesso che non è nel catalogo |
   | 422 | `error.rolePermissionNotInParent` | `permissions`: codici | permesso che il padre non ha |
   | 422 | `error.roleNotFound` | — | `POST` o `PUT /api/admin/users` con un ruolo che non esiste |
+  | 403 | `error.roleNotAssignable` | — | `/api/v1/managed-users`: un ruolo non sta sotto i propri, o non esiste |
+  | 403 | `error.rolesNotTogether` | — | `/api/v1/managed-users`: i ruoli stanno sotto ruoli propri diversi |
 
   In più `error.lastAdmin` e, con una `version` vecchia o assente, `error.concurrencyFailure` (entrambi `409`).
-- **`429 Too Many Requests`**: restituito dal rate limit sui tentativi di autenticazione e da quello su registrazione, reset e
-  cambio password (B11), con type `.../problem/too-many-requests`, `message` `error.http.429` e header **`Retry-After`** in secondi. I client — web e
+- **`429 Too Many Requests`**: restituito dal rate limit sui tentativi di autenticazione e da quello su registrazione, reset,
+  cambio password (B11) e creazione delegata degli utenti (`POST /api/v1/managed-users`, B9c), con type `.../problem/too-many-requests`, `message` `error.http.429` e header **`Retry-After`** in secondi. I client — web e
   nativi — devono trattarlo come errore temporaneo: messaggio dedicato e **nessun** ritentativo
   prima di `Retry-After`. Vedi [`sicurezza.md`](sicurezza.md) §4.1.
 
@@ -146,6 +148,9 @@ Convenzione JHipster (Spring Data `Pageable`):
   `/api/users`) confrontano i campi con un elenco ammesso e rispondono senza corpo; un `Pageable` passato così
   com'è a un repository, come nei CRUD generati, dà un problem+json con detail `Invalid sort property` (B11, prima
   era un 500). Nel log resta una riga `WARN` senza la query; l'eccezione completa si vede con il livello `DEBUG`.
+- Pagina troppo lontana (`page` × `size` oltre 2147483647, il massimo di JPA): **400** su tutte le liste con un `Pageable`,
+  con detail `Page out of range` (B9c, `PaginationConfiguration`; prima era un 500). Una pagina solo oltre l'ultima resta
+  `200`, vuota.
 
 ---
 
@@ -251,6 +256,7 @@ Sintesi verificata sulla base (2026-10-04); la review sistematica e l'hardening 
      `/api/activate`, reset password) → `permitAll`;
   2. `/api/admin/**` → `ROLE_ADMIN`; `/api/account/**` → autenticato; `GET /api/users` → `ROLE_ADMIN`;
      `/api/v1/roles/**` e `/api/v1/permissions/**` → `ROLE_ADMIN` (B9b);
+     `/api/v1/managed-users/**` → permesso `users.manage` (B9c, [`sicurezza.md`](sicurezza.md) §4.4);
      `/v3/api-docs/**` → `ROLE_ADMIN`; `/management/health`, `/management/health/**`,
      `/management/info` → `permitAll`; `/management/**` → `ROLE_ADMIN`;
   3. regole dei bean `ApiAuthorizationCustomizer` del consumer, in ordine `@Order` (esempio con i permessi:

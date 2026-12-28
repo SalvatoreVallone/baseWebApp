@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 
 import { RoleNamePipe } from './role-name.pipe';
-import { IRole } from './role.model';
+import { RoleSummary } from './role.model';
 
 /** I ruoli di un utente con i loro nomi (B9b). */
 @Component({
@@ -17,5 +17,5 @@ import { IRole } from './role.model';
 })
 export class RoleBadges {
   readonly codes = input.required<string[]>();
-  readonly roles = input.required<IRole[]>();
+  readonly roles = input.required<Pick<RoleSummary, 'code' | 'name'>[]>();
 }

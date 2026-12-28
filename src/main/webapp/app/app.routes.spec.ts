@@ -6,6 +6,8 @@ import { TestBed } from '@angular/core/testing';
 import { Route, Router, Routes, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
+import { FaIconLibrary } from '@fortawesome/angular-fontawesome';
+import { fas } from '@fortawesome/free-solid-svg-icons';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
@@ -110,5 +112,26 @@ describe('App routes (B7)', () => {
 
   it.each(['/admin/roles', '/admin/roles/new', '/admin/roles/ROLE_C_1/edit'])('should reserve %s to admins', async url => {
     expect(await navigateAs(user, url)).toBe('/accessdenied');
+  });
+
+  // B9c: la rotta sta prima del ramo delle entità, che la chiuderebbe a chi non è amministratore.
+  describe('managed users', () => {
+    const manager: Account = { ...user, permissions: ['users.manage'] };
+
+    it('should be open to whoever has the permission', async () => {
+      TestBed.inject(FaIconLibrary).addIconPacks(fas);
+      expect(await navigateAs(manager, '/managed-users/new')).toBe('/managed-users/new');
+    });
+
+    it.each(['/managed-users', '/managed-users/new', '/managed-users/roles?login=ann'])(
+      'should close %s without the permission',
+      async url => {
+        expect(await navigateAs(user, url)).toBe('/accessdenied');
+      },
+    );
+
+    it.each(['/customer', '/admin/roles'])('should not open %s, for administrators', async url => {
+      expect(await navigateAs(manager, url)).toBe('/accessdenied');
+    });
   });
 });

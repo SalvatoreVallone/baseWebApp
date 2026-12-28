@@ -127,6 +127,30 @@ describe('Navbar Component', () => {
     });
   });
 
+  describe('managed users (B9c)', () => {
+    function isManagedUsersShown(authorities: string[], permissions: string[]): boolean {
+      vi.spyOn(profileService, 'getProfileInfo').mockReturnValue(of(new ProfileInfo()));
+      TestBed.inject(FaIconLibrary).addIconPacks(fas);
+      accountService.authenticate({ ...account, authorities, permissions });
+
+      fixture.detectChanges();
+
+      return fixture.nativeElement.querySelector('[data-cy="managedUsersMenu"]') !== null;
+    }
+
+    it('should be shown to whoever manages users without being an administrator', () => {
+      expect(isManagedUsersShown(['ROLE_C_1'], ['users.manage'])).toBe(true);
+    });
+
+    it('should be hidden without the permission', () => {
+      expect(isManagedUsersShown(['ROLE_C_1'], ['invoices.read'])).toBe(false);
+    });
+
+    it('should be hidden from administrators, who have their own page', () => {
+      expect(isManagedUsersShown([Authority.ADMIN], ['users.manage'])).toBe(false);
+    });
+  });
+
   describe('admin menu (B4d)', () => {
     const PROD_ENDPOINTS = ['self', 'health', 'info', 'prometheus', 'metrics', 'jhimetrics'];
     const DEV_ENDPOINTS = [...PROD_ENDPOINTS, 'configprops', 'env', 'loggers', 'threaddump', 'jhiopenapigroups'];

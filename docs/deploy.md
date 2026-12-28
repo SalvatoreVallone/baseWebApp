@@ -67,7 +67,7 @@ di `application-prod.yml`; quelle del solo compose servono a `compose.yml` e a C
 | `LOGIN_RATE_LIMIT_MAX_ATTEMPTS` | Fac. (\*) | Fac. | `5` | No | Lo smoke test va lanciato con lo stesso valore (`--max-attempts`) |
 | `LOGIN_RATE_LIMIT_WINDOW` | Fac. (\*) | Fac. | `5m` | No | |
 | `LOGIN_RATE_LIMIT_MAX_TRACKED_CLIENTS` | Fac. (\*) | Fac. | `10000` | No | |
-| `ACCOUNT_RATE_LIMIT_ENABLED` | Fac. (\*) | Fac. | `true` | No | Limite su registrazione, reset e cambio password, `sicurezza.md` §4.1 |
+| `ACCOUNT_RATE_LIMIT_ENABLED` | Fac. (\*) | Fac. | `true` | No | Limite su registrazione, reset, cambio password e creazione delegata degli utenti, `sicurezza.md` §4.1 |
 | `ACCOUNT_RATE_LIMIT_MAX_REQUESTS` | Fac. (\*) | Fac. | `10` | No | Conta anche le richieste riuscite. Molti utenti dietro lo stesso indirizzo (una scuola, un ufficio) lo condividono: se si registrano insieme, alzarlo |
 | `ACCOUNT_RATE_LIMIT_WINDOW` | Fac. (\*) | Fac. | `10m` | No | |
 | `ACCOUNT_RATE_LIMIT_MAX_TRACKED_CLIENTS` | Fac. (\*) | Fac. | `10000` | No | |

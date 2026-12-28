@@ -5,7 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { Observable, finalize, forkJoin } from 'rxjs';
 
-import { RoleNamePipe } from 'app/admin/roles/role-name.pipe';
+import { RoleCheckboxes, RoleChoice } from 'app/admin/roles/role-checkboxes';
 import { buildRoleTree, flattenRoleTree } from 'app/admin/roles/role-tree';
 import { IRole, REGISTERED_USER_ROLE } from 'app/admin/roles/role.model';
 import { RoleService } from 'app/admin/roles/role.service';
@@ -17,17 +17,10 @@ import { IUserManagement, NewUserManagement } from '../user-management.model';
 
 import { UserManagementFormGroup, UserManagementFormService } from './user-management-form.service';
 
-/** B9b: un ruolo da assegnare; senza `role` è un'authority creata a mano prima di B9b, che ha solo il codice. */
-interface RoleChoice {
-  code: string;
-  role?: IRole;
-  depth: number;
-}
-
 @Component({
   selector: 'jhi-user-management-update',
   templateUrl: './user-management-update.html',
-  imports: [TranslateDirective, FindLanguageFromKeyPipe, FontAwesomeModule, AlertError, ReactiveFormsModule, RoleNamePipe],
+  imports: [TranslateDirective, FindLanguageFromKeyPipe, FontAwesomeModule, AlertError, ReactiveFormsModule, RoleCheckboxes],
 })
 export class UserManagementUpdate implements OnInit {
   readonly isSaving = signal(false);

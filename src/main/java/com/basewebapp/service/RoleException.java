@@ -14,6 +14,10 @@ public class RoleException extends RuntimeException {
         NOT_FOUND,
         /** Si vuole assegnare a un utente un ruolo che non esiste. */
         NOT_ASSIGNABLE,
+        /** Chi ha {@code users.manage} vuole assegnare un ruolo che non sta sotto uno dei propri (B9c). */
+        NOT_BELOW,
+        /** I ruoli scelti stanno sotto ruoli diversi di chi gestisce, che poi non gestirebbe più l'utente (B9c). */
+        NOT_TOGETHER,
         /** {@code ROLE_ADMIN} e {@code ROLE_USER} non si modificano né si eliminano. */
         SYSTEM,
         /** Un altro ruolo ha lo stesso nome, senza distinzione fra maiuscole e minuscole. */

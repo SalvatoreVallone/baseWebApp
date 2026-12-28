@@ -25,6 +25,17 @@
             </span>
           </a>
         </li>
+        <!-- B9c: chi gestisce gli utenti senza essere amministratore; un amministratore ha la voce in Amministrazione -->
+        @if (managesUsers()) {
+          <li class="nav-item" routerLinkActive="active">
+            <a class="nav-link" routerLink="/managed-users" (click)="collapseNavbar()" data-cy="managedUsersMenu">
+              <span>
+                <fa-icon icon="users" />
+                <span jhiTranslate="userManagement.home.title">Users</span>
+              </span>
+            </a>
+          </li>
+        }
         <!-- B7: menu Entities solo per gli admin, come le rotte delle entità generate -->
         <li
           *jhiHasAnyAuthority="'ROLE_ADMIN'"

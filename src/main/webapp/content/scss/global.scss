@@ -201,6 +201,13 @@ ui bootstrap tweaks
   cursor: pointer;
 }
 
+/* B9c: su uno schermo stretto i numeri di pagina vanno a capo invece di uscire dalla pagina */
+.pagination {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 0.25rem;
+}
+
 .thread-dump-modal-lock {
   max-width: 450px;
   overflow: hidden;

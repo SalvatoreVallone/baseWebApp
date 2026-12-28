@@ -96,12 +96,12 @@
             </div>
           }
 
-          @if (catalog().length === 0) {
+          @if (hasOnlyBasePermissions()) {
             <div class="alert alert-info" data-cy="roleNoCatalog" jhiTranslate="roles.emptyCatalog">
-              This app has no permissions to assign yet: they are added by whoever develops it. Until then, a role below another one doesn't
-              open anything.
+              For now the only permission is managing users: the others are added by whoever develops the app.
             </div>
-          } @else if (areas().length === 0) {
+          }
+          @if (catalog().length > 0 && areas().length === 0) {
             <div class="alert alert-info" data-cy="roleParentWithoutPermissions" jhiTranslate="roles.parentWithoutPermissions">
               The parent role has no permissions, so this one can't have any either.
             </div>

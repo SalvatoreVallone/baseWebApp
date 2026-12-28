@@ -7,7 +7,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 /**
  * Matrice degli accessi della base (B7): tutti gli endpoint registrati sotto {@code /api/**} con il
  * contesto completo, compresi i controller di framework e quelli di test ({@code TestEntityResource}
- * admin-only, {@code TestPublicApi} autenticato). La base non apre nulla: nessuna eccezione.
+ * admin-only, {@code TestPublicApi} autenticato). Le regole della base sono nella classe astratta: qui nessuna eccezione.
  */
 @AutoConfigureMockMvc
 @IntegrationTest

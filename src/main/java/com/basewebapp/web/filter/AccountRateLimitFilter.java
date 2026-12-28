@@ -11,7 +11,8 @@ import java.time.Duration;
 import java.util.Optional;
 
 /**
- * Applica l'{@link AccountRateLimiter} a registrazione, reset e cambio della password (B11).
+ * Applica l'{@link AccountRateLimiter} a registrazione, reset e cambio della password (B11) e alla creazione
+ * delegata degli utenti (B9c).
  *
  * <p>Ogni {@code POST} ai percorsi di {@code application.security.account-rate-limit.paths} conta, qualunque sia
  * l'esito. Oltre la soglia risponde {@code 429} come {@link LoginRateLimitFilter}, senza invocare il resto della
