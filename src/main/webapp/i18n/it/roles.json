@@ -41,6 +41,11 @@
     "unknownPermissionsList": "Questi permessi non esistono più nell'app e oggi non fanno niente: {{ permissions }}.",
     "unknownPermissionsHelp": "Se salvi, vengono tolti da questo ruolo e da quelli sotto. Se un giorno l'app li avrà di nuovo, dovrai sceglierli di nuovo.",
     "nameInvalid": "Usa almeno una lettera o un numero.",
+    "invalidCharacters": {
+      "name": "Il nome contiene caratteri non ammessi, per esempio alcune emoji o caratteri invisibili. Vanno tolti; se non si vedono, basta riscrivere il testo.",
+      "description": "La descrizione contiene caratteri non ammessi, per esempio alcune emoji o caratteri invisibili. Vanno tolti; se non si vedono, basta riscrivere il testo.",
+      "both": "Il nome e la descrizione contengono caratteri non ammessi, per esempio alcune emoji o caratteri invisibili. Vanno tolti; se non si vedono, basta riscrivere i testi."
+    },
     "inUse": "{{ count }} utenti hanno questo ruolo: le modifiche valgono subito per tutti loro.",
     "inUseByOne": "Un utente ha questo ruolo: le modifiche valgono subito per lui.",
     "reload": "Ricarica i dati",
