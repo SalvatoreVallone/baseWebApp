@@ -39,7 +39,8 @@ In produzione non c'è un server di posta (`deploy.md` §1.7): un link di reset 
 
 - **R1 Controllo all'avvio.** Solo con il profilo `prod`, dopo Liquibase e **prima** che il server web apra la porta
   (`SmartInitializingSingleton`; un `ApplicationRunner` girerebbe a porta già aperta). Si ripete a ogni avvio, quindi copre anche
-  il ripristino di un vecchio backup.
+  il ripristino di un vecchio backup. *Dalla revisione:* con `SPRING_PROFILES_ACTIVE` vuota l'immagine partiva in `dev`, senza
+  il controllo: l'entrypoint usa `prod`. Se non resta nessun admin attivo l'app parte e scrive un WARN con il rimando alla guida.
 - **R2 Password predefinita.** L'account ha id 1 o 2, oppure login `admin` o `user`, e la sua password è `admin` o `user`,
   verificata con `PasswordEncoder`. Nessun hash copiato nel codice.
 - **R3 Amministratore attivo con password predefinita.**
@@ -49,7 +50,7 @@ In produzione non c'è un server di posta (`deploy.md` §1.7): un link di reset 
   - Senza variabile e senza altri admin: **l'app non parte** e il messaggio dice quale variabile impostare (D1, D2).
 - **R4 Ogni altro account con password predefinita**, anche già disattivato: password casuale mai mostrata e account
   disattivato. Riattivarlo non riapre `user`/`user` (D3).
-- **R5 Valore della variabile.** Da 12 caratteri a 72 byte. Se serve e non è valido, l'app non parte. Se non serve viene
+- **R5 Valore della variabile.** Da 12 caratteri a 72 byte, senza caratteri di controllo; da file si toglie il fine riga finale, LF o CRLF. Se serve e non è valido, l'app non parte. Se non serve viene
   ignorato: la variabile si può togliere dopo il primo avvio.
 - **R6 Recupero.** Se un admin attivo ha `RESET` al posto dell'hash, riceve `INITIAL_ADMIN_PASSWORD`; senza variabile l'app non
   parte. `RESET` non è un hash valido, quindi nel frattempo nessuno entra e l'app può restare accesa.
@@ -125,9 +126,10 @@ Nessuna chiave nuova: per R12 il link usa `login.title` ("Accedi", "Sign in"), g
 
 | Caso | Testo |
 |------|-------|
-| Variabile mancante | `The administrator still has the default password: set INITIAL_ADMIN_PASSWORD and start again. See docs/deploy.md` |
-| Recupero senza variabile | `An administrator is waiting for a new password: set INITIAL_ADMIN_PASSWORD and start again. See docs/deploy.md` |
-| Valore non valido | `INITIAL_ADMIN_PASSWORD must have at least 12 characters and at most 72 bytes` |
+| Variabile mancante | `The administrator still has the default password: set INITIAL_ADMIN_PASSWORD, check that it reaches the application and start again. See docs/deploy.md` |
+| Recupero senza variabile | `An administrator is waiting for a new password: set INITIAL_ADMIN_PASSWORD, check that it reaches the application and start again. See docs/deploy.md` |
+| Valore non valido | `INITIAL_ADMIN_PASSWORD must have at least 12 characters, at most 72 bytes and no control characters such as line endings` |
+| Nessun admin attivo (WARN) | `There is no active administrator: nobody can manage the users. See docs/deploy.md` |
 
 ## Rischi e decisioni
 

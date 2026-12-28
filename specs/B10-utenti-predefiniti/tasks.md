@@ -49,4 +49,4 @@ Immagine Jib `-Pprod` e compose di produzione; il vecchio database è stato crea
 - [x] Comandi della skill `verifica` per le aree toccate: `verify` 144 unitari e 301 IT, frontend 380 test, lint, prettier, i18n, shellcheck e actionlint verdi, dopo l'unione delle correzioni di B11
 - [x] `controlla-append-only.mjs` verde, senza eccezioni nuove
 - [x] Checkstyle e `SecurityRulesTest` senza violazioni (regole di B12)
-- [ ] Revisione del `revisore` senza punti bloccanti
+- [x] Revisione del `revisore` senza punti bloccanti; corretti i punti minori (compose vecchio e comandi del cloud nella guida, file CRLF, profilo vuoto, WARN senza admin attivi)

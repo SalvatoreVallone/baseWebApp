@@ -193,8 +193,11 @@ nel manifest e cancella i file temporanei.
   `application.yml` dei test. Con il primo aggiornamento il controllo append-only copre tutta `config/liquibase/`.
 - **Primo aggiornamento con il controllo degli account predefiniti (B10).** Se l'app è già in produzione e `admin` ha
   ancora la password predefinita, `INITIAL_ADMIN_PASSWORD` va impostata **prima** di installare la nuova versione, che
-  altrimenti non parte (`deploy.md` §1.5). Anche `src/main/docker/app.yml` la richiede. Sviluppo e test restano con
+  altrimenti non parte, e sul server va prima aggiornata la cartella `src/main/docker/prod/`: il `compose.yml` di prima non
+  passa la variabile all'app (`deploy.md` §1.5). Anche `src/main/docker/app.yml` la richiede. Sviluppo e test restano con
   `admin`/`admin`. Il controllo usa codice di B9a: un consumer più vecchio riceve tutto nello stesso aggiornamento.
+  Un consumer che ha tolto o cambiato `admin` o `user` nei CSV di `config/liquibase/data/` deve adattare
+  `DefaultAccountsGuardIT`, che usa gli utenti 1 e 2 con le password predefinite.
 - **`/api/v1/admin/**` riservato agli admin (B12).** Una facciata del consumer sotto quel percorso che
   serviva a utenti non admin riceve `403` finché un `ApiAuthorizationCustomizer` non apre la sua area
   (`convenzioni-api.md` §7).

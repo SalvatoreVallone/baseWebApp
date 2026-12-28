@@ -68,7 +68,8 @@ class DefaultAccountsGuardIT {
 
     private static final String WAITING = "An administrator is waiting for a new password: set INITIAL_ADMIN_PASSWORD";
 
-    private static final String INVALID = "INITIAL_ADMIN_PASSWORD must have at least 12 characters and at most 72 bytes";
+    private static final String INVALID =
+        "INITIAL_ADMIN_PASSWORD must have at least 12 characters, at most 72 bytes and no control characters such as line endings";
 
     private static final String INITIAL = "b10-initial-password";
 
@@ -165,9 +166,16 @@ class DefaultAccountsGuardIT {
         assertThat(users()).isEqualTo(initialUsers);
     }
 
-    // 11 caratteri; 73 byte in 72 caratteri.
+    // 11 caratteri; 73 byte in 72 caratteri; un fine riga alla fine e uno in mezzo.
     @ParameterizedTest
-    @ValueSource(strings = { "Zx9-secret-", "Zx9-secret-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaè" })
+    @ValueSource(
+        strings = {
+            "Zx9-secret-",
+            "Zx9-secret-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaè",
+            "Zx9-secret-aaaa\r",
+            "Zx9-secret\naaaa",
+        }
+    )
     void invalidPasswordShouldStopTheStartupWithoutChangesOrLogs(String password) {
         assertThatIllegalStateException()
             .isThrownBy(() -> start(password))
@@ -251,6 +259,20 @@ class DefaultAccountsGuardIT {
 
         assertThat(isActive(ADMIN_ID)).isTrue();
         assertThat(passwordEncoder.matches(INITIAL, hash(ADMIN_ID))).isTrue();
+    }
+
+    @Test
+    void startupWithoutActiveAdministratorsShouldWarn() {
+        start(INITIAL);
+        assertThat(logs()).noneMatch(message -> message.startsWith("There is no active administrator"));
+        update("update jhi_user set activated = false where id = 1");
+
+        start(null);
+
+        assertThat(appender.list)
+            .filteredOn(event -> event.getFormattedMessage().startsWith("There is no active administrator"))
+            .extracting(ILoggingEvent::getLevel)
+            .containsExactly(Level.WARN);
     }
 
     @Test

@@ -19,6 +19,8 @@ file_env() {
         val="${!var}"
     elif [[ ${!file_var:-} ]]; then
         val="$(< "${!file_var}")"
+        # "$(< file)" drops the trailing LF; a file saved on Windows ends with CRLF and the CR must not become part of the value.
+        val="${val%$'\r'}"
     fi
 
     if [[ -n $val ]]; then
@@ -37,6 +39,12 @@ file_env 'SPRING_LIQUIBASE_USER'
 file_env 'SPRING_LIQUIBASE_PASSWORD'
 file_env 'JHIPSTER_REGISTRY_PASSWORD'
 file_env 'INITIAL_ADMIN_PASSWORD'
+
+# An empty SPRING_PROFILES_ACTIVE hides the profile chosen by the build, and the application would start in "dev", with the
+# admin/admin account active. If the variable is not set, the profile of the build is used.
+if [[ -n ${SPRING_PROFILES_ACTIVE+set} && -z ${SPRING_PROFILES_ACTIVE//[[:space:]]/} ]]; then
+    export SPRING_PROFILES_ACTIVE=prod
+fi
 
 # -XX:-UseBASE64Intrinsics turns off the JVM's hardware-accelerated Base64 decoding, to mitigate Java4Shell (CVE-2026-114938,
 # https://openjdk.org/groups/vulnerability/advisories/2026-11-17) until the JDK of the image is patched. It only costs Base64

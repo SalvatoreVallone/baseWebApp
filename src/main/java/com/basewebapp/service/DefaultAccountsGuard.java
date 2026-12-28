@@ -74,6 +74,9 @@ public class DefaultAccountsGuard implements SmartInitializingSingleton {
         List<User> defaultAccounts = lockDefaultAccounts();
         List<User> waitingAdmins = lockAdminsWaitingForPassword();
         List<Long> activeAdminIds = userAccessRepository.findActiveUserIdsByAuthority(AuthoritiesConstants.ADMIN);
+        if (activeAdminIds.isEmpty()) {
+            LOG.warn("There is no active administrator: nobody can manage the users. See docs/deploy.md");
+        }
         Optional<User> defaultAdmin = defaultAccounts
             .stream()
             .filter(user -> activeAdminIds.contains(user.getId()))
@@ -82,13 +85,15 @@ public class DefaultAccountsGuard implements SmartInitializingSingleton {
         if (!hasInitialPassword()) {
             if (!waitingAdmins.isEmpty()) {
                 throw new IllegalStateException(
-                    "An administrator is waiting for a new password: set INITIAL_ADMIN_PASSWORD and start again. See docs/deploy.md"
+                    "An administrator is waiting for a new password: set INITIAL_ADMIN_PASSWORD, " +
+                        "check that it reaches the application and start again. See docs/deploy.md"
                 );
             }
             List<Long> defaultIds = defaultAccounts.stream().map(User::getId).toList();
             if (defaultAdmin.isPresent() && defaultIds.containsAll(activeAdminIds)) {
                 throw new IllegalStateException(
-                    "The administrator still has the default password: set INITIAL_ADMIN_PASSWORD and start again. See docs/deploy.md"
+                    "The administrator still has the default password: set INITIAL_ADMIN_PASSWORD, " +
+                        "check that it reaches the application and start again. See docs/deploy.md"
                 );
             }
             defaultAccounts.forEach(this::disable);
@@ -143,16 +148,23 @@ public class DefaultAccountsGuard implements SmartInitializingSingleton {
     }
 
     /**
-     * Dà all'utente la password iniziale della configurazione. La lunghezza si controlla solo qui: un valore non
+     * Dà all'utente la password iniziale della configurazione. Il valore si controlla solo qui: un valore non
      * valido rimasto nella configurazione non deve fermare un'app che non ne ha più bisogno.
      *
      * @param user amministratore attivo, bloccato
-     * @throws IllegalStateException se la password è troppo corta o troppo lunga; il messaggio non la contiene
+     * @throws IllegalStateException se la password è troppo corta, troppo lunga o ha caratteri di controllo; il messaggio non la contiene
      */
     private void setInitialPassword(User user) {
         String password = applicationProperties.getSecurity().getInitialAdminPassword();
-        if (password.length() < PASSWORD_MIN_LENGTH || password.getBytes(StandardCharsets.UTF_8).length > PASSWORD_MAX_BYTES) {
-            throw new IllegalStateException("INITIAL_ADMIN_PASSWORD must have at least 12 characters and at most 72 bytes");
+        if (
+            password.length() < PASSWORD_MIN_LENGTH ||
+            password.getBytes(StandardCharsets.UTF_8).length > PASSWORD_MAX_BYTES ||
+            // Un fine riga rimasto dal file del segreto: nel form non si può scrivere, l'admin resterebbe fuori.
+            password.chars().anyMatch(Character::isISOControl)
+        ) {
+            throw new IllegalStateException(
+                "INITIAL_ADMIN_PASSWORD must have at least 12 characters, at most 72 bytes and no control characters such as line endings"
+            );
         }
         changePassword(user, password);
         LOG.info("Administrator with user id {}: password set from INITIAL_ADMIN_PASSWORD", user.getId());
