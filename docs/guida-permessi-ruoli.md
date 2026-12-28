@@ -47,51 +47,51 @@ import org.springframework.http.HttpMethod;
 @Configuration
 public class InvoiceAccessConfiguration {
 
-  /**
-   * I permessi dell'area.
-   *
-   * @return {@code invoices.read} e {@code invoices.write}
-   */
-  @Bean
-  public PermissionContributor invoicePermissions() {
-    return registry -> registry.area("invoices").permission("read").permission("write");
-  }
+    /**
+     * I permessi dell'area.
+     *
+     * @return {@code invoices.read} e {@code invoices.write}
+     */
+    @Bean
+    public PermissionContributor invoicePermissions() {
+        return registry -> registry.area("invoices").permission("read").permission("write");
+    }
 
-  /**
-   * Chi può chiamare le API delle fatture. Vince la prima regola che corrisponde.
-   *
-   * @return le regole, che si aggiungono a quelle della base
-   */
-  @Bean
-  @Order(10)
-  public ApiAuthorizationCustomizer invoiceRules() {
-    return authz ->
-      authz
-        .requestMatchers(HttpMethod.GET, "/api/v1/invoices/**")
-        .hasAuthority("invoices.read")
-        .requestMatchers("/api/v1/invoices/**", "/api/v1/admin/invoices/**")
-        .hasAuthority("invoices.write");
-  }
+    /**
+     * Chi può chiamare le API delle fatture. Vince la prima regola che corrisponde.
+     *
+     * @return le regole, che si aggiungono a quelle della base
+     */
+    @Bean
+    @Order(10)
+    public ApiAuthorizationCustomizer invoiceRules() {
+        return authz ->
+            authz
+                .requestMatchers(HttpMethod.GET, "/api/v1/invoices/**")
+                .hasAuthority("invoices.read")
+                .requestMatchers("/api/v1/invoices/**", "/api/v1/admin/invoices/**")
+                .hasAuthority("invoices.write");
+    }
 
-  /**
-   * Ruolo iniziale sotto l'amministratore.
-   *
-   * @return il ruolo, creato una volta sola
-   */
-  @Bean
-  public InitialRole accountantRole() {
-    return InitialRole.of("accountant", "Contabile", "invoices.read", "invoices.write").withDescription("Gestisce le fatture");
-  }
+    /**
+     * Ruolo iniziale sotto l'amministratore.
+     *
+     * @return il ruolo, creato una volta sola
+     */
+    @Bean
+    public InitialRole accountantRole() {
+        return InitialRole.of("accountant", "Contabile", "invoices.read", "invoices.write").withDescription("Gestisce le fatture");
+    }
 
-  /**
-   * Ruolo iniziale sotto il contabile, con meno permessi.
-   *
-   * @return il ruolo, creato una volta sola
-   */
-  @Bean
-  public InitialRole accountingAssistantRole() {
-    return InitialRole.of("accounting-assistant", "Assistente contabile", "invoices.read").withParent("accountant");
-  }
+    /**
+     * Ruolo iniziale sotto il contabile, con meno permessi.
+     *
+     * @return il ruolo, creato una volta sola
+     */
+    @Bean
+    public InitialRole accountingAssistantRole() {
+        return InitialRole.of("accounting-assistant", "Assistente contabile", "invoices.read").withParent("accountant");
+    }
 }
 ```
 
@@ -120,46 +120,46 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 @ApiV1
 public class InvoiceResource {
 
-  private final InvoiceService invoiceService;
+    private final InvoiceService invoiceService;
 
-  public InvoiceResource(InvoiceService invoiceService) {
-    this.invoiceService = invoiceService;
-  }
+    public InvoiceResource(InvoiceService invoiceService) {
+        this.invoiceService = invoiceService;
+    }
 
-  /**
-   * {@code GET /api/v1/invoices} : le fatture.
-   *
-   * @return tutte le fatture
-   */
-  @GetMapping("/invoices")
-  @PreAuthorize("hasAuthority('invoices.read')")
-  public List<InvoiceDTO> getInvoices() {
-    return invoiceService.findAll();
-  }
+    /**
+     * {@code GET /api/v1/invoices} : le fatture.
+     *
+     * @return tutte le fatture
+     */
+    @GetMapping("/invoices")
+    @PreAuthorize("hasAuthority('invoices.read')")
+    public List<InvoiceDTO> getInvoices() {
+        return invoiceService.findAll();
+    }
 
-  /**
-   * {@code POST /api/v1/invoices} : aggiunge una fattura.
-   *
-   * @param invoice la fattura
-   * @return la fattura salvata
-   */
-  @PostMapping("/invoices")
-  @ResponseStatus(HttpStatus.CREATED)
-  @PreAuthorize("hasAuthority('invoices.write')")
-  public InvoiceDTO createInvoice(@Valid @RequestBody InvoiceDTO invoice) {
-    return invoiceService.create(invoice);
-  }
+    /**
+     * {@code POST /api/v1/invoices} : aggiunge una fattura.
+     *
+     * @param invoice la fattura
+     * @return la fattura salvata
+     */
+    @PostMapping("/invoices")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('invoices.write')")
+    public InvoiceDTO createInvoice(@Valid @RequestBody InvoiceDTO invoice) {
+        return invoiceService.create(invoice);
+    }
 
-  /**
-   * {@code GET /api/v1/admin/invoices/totals} : quante fatture ci sono.
-   *
-   * @return il numero di fatture
-   */
-  @GetMapping("/admin/invoices/totals")
-  @PreAuthorize("hasAuthority('invoices.write')")
-  public int countInvoices() {
-    return invoiceService.findAll().size();
-  }
+    /**
+     * {@code GET /api/v1/admin/invoices/totals} : quante fatture ci sono.
+     *
+     * @return il numero di fatture
+     */
+    @GetMapping("/admin/invoices/totals")
+    @PreAuthorize("hasAuthority('invoices.write')")
+    public int countInvoices() {
+        return invoiceService.findAll().size();
+    }
 }
 ```
 
@@ -247,11 +247,11 @@ uno che ha tutti gli altri, che deve ricevere `403`. Vince la prima voce che cor
 ```java
 @Override
 protected List<AccessRule> exceptions() {
-  return List.of(
-    AccessRule.withPermission(HttpMethod.GET, "/api/v1/invoices/**", "invoices.read"),
-    AccessRule.withPermission(HttpMethod.POST, "/api/v1/invoices/**", "invoices.write"),
-    AccessRule.withPermission(null, "/api/v1/admin/invoices/**", "invoices.write")
-  );
+    return List.of(
+        AccessRule.withPermission(HttpMethod.GET, "/api/v1/invoices/**", "invoices.read"),
+        AccessRule.withPermission(HttpMethod.POST, "/api/v1/invoices/**", "invoices.write"),
+        AccessRule.withPermission(null, "/api/v1/admin/invoices/**", "invoices.write")
+    );
 }
 ```
 
@@ -321,11 +321,11 @@ export default class Invoices {
 </button>
 
 @if (invoices.hasValue()) {
-<ul>
-  @for (invoice of invoices.value(); track invoice.number) {
-  <li>{{ invoice.number }}</li>
-  }
-</ul>
+  <ul>
+    @for (invoice of invoices.value(); track invoice.number) {
+      <li>{{ invoice.number }}</li>
+    }
+  </ul>
 }
 ```
 
