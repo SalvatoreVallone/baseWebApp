@@ -52,6 +52,9 @@ public class SecurityJwtConfiguration {
                     e.getMessage().contains("Invalid unsecured/JWS/JWE")
                 ) {
                     metersService.trackTokenMalformed();
+                } else if (e.getMessage().contains("Unsupported algorithm") || e.getMessage().contains("Another algorithm expected")) {
+                    // B11: basta un token con "alg" diverso da HS512, che chiunque può inviare: niente righe ERROR.
+                    metersService.trackTokenUnsupported();
                 } else {
                     LOG.error("Unknown JWT error {}", e.getMessage());
                 }

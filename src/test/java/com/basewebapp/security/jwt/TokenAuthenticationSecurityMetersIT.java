@@ -3,11 +3,19 @@ package com.basewebapp.security.jwt;
 import static com.basewebapp.security.jwt.JwtAuthenticationTestUtils.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import com.basewebapp.config.SecurityJwtConfiguration;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Collection;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -76,6 +84,29 @@ class TokenAuthenticationSecurityMetersIT {
         tryToAuthenticate(createInvalidToken(jwtKey));
 
         assertThat(meterRegistry.get(INVALID_TOKENS_METER_EXPECTED_NAME).tag("cause", "malformed").counter().count()).isEqualTo(count + 1);
+    }
+
+    /** B11: chiunque può inviare questi token, quindi si contano e non scrivono righe ERROR. */
+    @ParameterizedTest
+    @ValueSource(strings = { "none", "HS256", "RS256" })
+    void testTokenUnsupportedCount(String algorithm) throws Exception {
+        var count = meterRegistry.get(INVALID_TOKENS_METER_EXPECTED_NAME).tag("cause", "unsupported").counter().count();
+        Logger logger = (Logger) LoggerFactory.getLogger(SecurityJwtConfiguration.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            mvc.perform(
+                MockMvcRequestBuilders.get("/api/authenticate").header(AUTHORIZATION, BEARER + createTokenWithAlgorithm(algorithm))
+            ).andExpect(status().isUnauthorized());
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertThat(meterRegistry.get(INVALID_TOKENS_METER_EXPECTED_NAME).tag("cause", "unsupported").counter().count()).isEqualTo(
+            count + 1
+        );
+        assertThat(appender.list).isEmpty();
     }
 
     private void tryToAuthenticate(String token) throws Exception {

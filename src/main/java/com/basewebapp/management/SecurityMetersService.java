@@ -58,7 +58,7 @@ public class SecurityMetersService {
         this.tokenExpiredCounter.increment();
     }
 
-    /** Counts a token of an unsupported kind. {@code SecurityJwtConfiguration} never calls it today. */
+    /** Counts a token with an algorithm that is not accepted, such as {@code none} or {@code HS256}. */
     public void trackTokenUnsupported() {
         this.tokenUnsupportedCounter.increment();
     }
