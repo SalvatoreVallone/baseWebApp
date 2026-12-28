@@ -17,8 +17,8 @@
 | 5. Mostrare pagine e pulsanti          | `data.permissions`, `*jhiHasPermission`                       | chi non ha il permesso vede un pulsante che risponde `403` |
 | 6. Ruoli pronti (facoltativo)          | bean `InitialRole`                                            | l'amministratore li crea a mano                            |
 
-Un'app che non dichiara permessi si comporta come prima di B9b: restano amministratori e utenti registrati, e la pagina _Ruoli_ spiega
-che non c'è ancora nulla da assegnare.
+Un'app che non dichiara permessi ha solo quello della base, `users.manage` (§4): la pagina _Ruoli_ lo spiega. Senza ruoli creati
+dall'amministratore restano amministratori e utenti registrati, come prima di B9b.
 
 **Un permesso per compito, non per endpoint.** «Gestire le fatture» si capisce; dodici permessi, uno per ogni chiamata, no. Due per
 area, vedere e modificare, bastano quasi sempre.
@@ -95,7 +95,8 @@ public class InvoiceAccessConfiguration {
 }
 ```
 
-- Codice `area.azione`: minuscole, cifre e trattini. Codice ripetuto o malformato → l'app non parte e dice quale.
+- Codice `area.azione`: minuscole, cifre e trattini. Codice ripetuto o malformato → l'app non parte e dice quale. `users.manage` è già
+  della base: un'altra azione nell'area `users` è ammessa.
 - L'amministratore ha subito ogni permesso nuovo. Gli altri lo ricevono solo da un ruolo.
 
 ### 2.2 Facciata protetta
@@ -342,7 +343,26 @@ Nel codice: `accountService.hasPermission('invoices.write')`. Nascondere un puls
 - Se il nome è già usato, o il padre è stato eliminato, il ruolo si salta con un avviso nel log e non si riprova.
 - Nome e descrizione sono dati, non chiavi: si scrivono nella lingua di chi gestisce l'app.
 
-## 4. Cambiare i permessi in seguito
+## 4. Far gestire gli utenti a un responsabile
+
+Il permesso `users.manage` è della base: non si dichiara, si assegna. Chi lo ha vede la voce _Utenti_ e gestisce **chi sta sotto di lui**.
+
+1. In _Amministrazione → Ruoli_ si crea il ruolo del responsabile con «Gestire gli utenti», e **sotto** di esso i ruoli dei
+   collaboratori. I ruoli affiancati non si gestiscono fra loro.
+2. Si assegna il ruolo al responsabile. Da quel momento crea gli utenti, sceglie i loro ruoli fra quelli sotto il suo e li disattiva.
+
+Che cosa aspettarsi:
+
+- Chi si è registrato da solo ha `ROLE_USER` e lo gestisce solo un amministratore, anche se ha pure un ruolo sotto il responsabile: per
+  affidarglielo, un amministratore gli toglie `ROLE_USER`.
+- Gli utenti creati dal responsabile **non** hanno `ROLE_USER`: una regola `hasAuthority(AuthoritiesConstants.USER)` non li fa entrare. Si
+  usa un permesso.
+- Email, nome, riattivazione ed eliminazione restano all'amministratore.
+
+Con un ruolo iniziale: `InitialRole.of("manager", "Responsabile", BasePermissions.USERS_MANAGE, "invoices.read")`. Regole complete e motivi:
+[`sicurezza.md`](sicurezza.md) §4.4.
+
+## 5. Cambiare i permessi in seguito
 
 | Modifica               | Effetto                                                                                               |
 | ---------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -353,21 +373,23 @@ Nel codice: `accountService.hasPermission('invoices.write')`. Nascondere un puls
 Una modifica dei ruoli vale **dalla richiesta successiva**, anche per chi ha la pagina aperta. Il suo menu si aggiorna quando ricarica
 la pagina o alla prima richiesta rifiutata: a quel punto le voci che non può più usare spariscono da sole.
 
-## 5. Se qualcosa non va
+## 6. Se qualcosa non va
 
 | Sintomo                                                                           | Causa probabile                                                                                             |
 | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| La pagina _Ruoli_ dice che non ci sono permessi                                   | manca il bean `PermissionContributor`, o la sua classe non è una `@Configuration` sotto il package dell'app |
+| La pagina _Ruoli_ dice che l'unico permesso è gestire gli utenti                                 | manca il bean `PermissionContributor`, o la sua classe non è una `@Configuration` sotto il package dell'app |
 | L'app non parte: `Invalid permission code` o `Duplicate permission code`          | codice malformato o dichiarato due volte                                                                    |
 | L'app non parte: `Initial role '…' has permissions that its parent does not have` | il ruolo iniziale ha più permessi del padre                                                                 |
 | L'utente ha il permesso ma riceve `403` sotto `/api/v1/admin/**`                  | manca il customizer (§2.2)                                                                                  |
 | `ApiAuthorizationMatrixIT`: `expected 403, got 400`                               | c'è solo `@PreAuthorize`: manca la regola per percorso (§2.2)                                               |
 | `ApiAuthorizationMatrixIT`: altri errori                                          | l'endpoint non è in `exceptions()`, o il permesso scritto lì non è dichiarato                               |
+| Il responsabile non vede un utente che dovrebbe gestire | l'utente ha anche `ROLE_USER` o un ruolo che non sta sotto il responsabile (§4) |
+| Il responsabile vede _Utenti_, ma la pagina dice che non ci sono ruoli | sotto il suo ruolo non ce ne sono: si spostano o si creano lì (§4) |
 | Una rotta con `permissions` manda un non amministratore ad accesso negato         | la rotta sta sotto il ramo delle entità, che richiede `ROLE_ADMIN` (§2.5)                                   |
 | L'app resta bloccata o si ferma all'avvio leggendo `app_role` | `application.liquibase.async-start` è `true`: va tolto |
 | La pagina mostra `invoices.read` al posto di un nome                              | manca la chiave `permission.invoices.read.label`                                                            |
 
-## 6. Verifica
+## 7. Verifica
 
 I comandi della skill `verifica` per backend, frontend e i18n. Poi nel browser, con due sessioni: creare un ruolo, assegnarlo a un
 utente, controllare che veda solo le sue pagine, toglierglielo mentre è dentro e controllare che la richiesta successiva sia rifiutata.

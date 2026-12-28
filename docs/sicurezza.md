@@ -223,7 +223,7 @@ non le fermerebbe. Stessa finestra a lunghezza fissa, stesso `429` con `Retry-Af
 | `max-requests` | `10` | `ACCOUNT_RATE_LIMIT_MAX_REQUESTS` | Richieste consentite per client nella finestra, in totale fra i percorsi |
 | `window` | `10m` | `ACCOUNT_RATE_LIMIT_WINDOW` | Ampiezza della finestra di conteggio |
 | `max-tracked-clients` | `10000` | `ACCOUNT_RATE_LIMIT_MAX_TRACKED_CLIENTS` | Tetto ai client tracciati in memoria |
-| `paths` | `/api/register`, `/api/account/reset-password/init`, `/api/account/reset-password/finish`, `/api/account/change-password` | — | Percorsi POST protetti: un elenco proprio **sostituisce** il default |
+| `paths` | `/api/register`, `/api/account/reset-password/init`, `/api/account/reset-password/finish`, `/api/account/change-password`, `/api/v1/managed-users` (B9c) | — | Percorsi POST protetti: un elenco proprio **sostituisce** il default |
 
 - Un percorso scritto in tutti e due gli elenchi segue solo il limite di registrazione e reset, anche quando quel limite è
   spento. Il confronto è fra testi uguali: un percorso con caratteri jolly fra quelli del login (es. `/api/**`) non è
@@ -343,7 +343,7 @@ contesti a fette, senza database, gli utenti sono quelli di `TestUserAccessServi
 I **permessi** li definisce il codice, i **ruoli** l'amministratore. Un permesso è anche un'authority di Spring Security.
 
 **Permessi.** Si dichiarano con bean `PermissionContributor`; il codice è `area.azione`, solo minuscole, cifre e trattini:
-non può imitare un ruolo (`ROLE_…`). Codice duplicato o malformato: l'app non parte. La base non ne dichiara. Si usano con
+non può imitare un ruolo (`ROLE_…`). Codice duplicato o malformato: l'app non parte. La base ne dichiara uno, `users.manage` (§4.4). Si usano con
 `hasAuthority('invoices.read')` in un `ApiAuthorizationCustomizer` o in `@PreAuthorize`; ogni apertura si dichiara nel test
 della matrice con `AccessRule.withPermission` ([`convenzioni-api.md`](convenzioni-api.md) §7).
 
@@ -391,6 +391,54 @@ ruoli iniziali: [`guida-permessi-ruoli.md`](guida-permessi-ruoli.md).
 `entities/admin/authority/` e la sua rotta in `entity.routes.ts`, che la pagina *Ruoli* sostituisce: si cancellano di nuovo
 (`app.routes.spec.ts` fallisce finché la rotta c'è). Sono modificati anche `navbar`, `account.service.ts`, `account.model.ts`,
 `user-route-access.service.ts`, `app.config.ts`, `alert-error.ts` e le pagine di `user-management`.
+
+### 4.4 Gestione delegata degli utenti (B9c)
+
+Chi ha `users.manage` gestisce gli utenti che stanno sotto di lui, da `/api/v1/managed-users` e dalla pagina *Utenti*.
+`/api/admin/users` resta solo per gli amministratori. Le regole sono in `ManagedUserService`; la pagina mostra solo ciò che il
+server restituisce.
+
+| Può | Non può |
+|-----|---------|
+| vedere gli utenti gestibili, crearne, disattivarli, cambiarne i ruoli | cambiare email, login, nome o password di un utente esistente, riattivarlo, eliminarlo |
+
+Con un'email cambiata e un reset della password chi gestisce prenderebbe l'account; riattivando annullerebbe il blocco di un
+amministratore.
+
+**Chi gestisce chi** (`ManageableRoles`):
+
+- i ruoli dell'utente devono stare **tutti sotto lo stesso** ruolo di chi gestisce, a qualsiasi livello. Mai se stessi, un pari, un
+  ruolo fratello, un superiore, un amministratore;
+- chi ha `ROLE_USER`, anche insieme ad altri ruoli, un'authority creata a mano o nessun ruolo è gestibile solo da un
+  amministratore. Un cliente registrato promosso a collaboratore entra nella gestione delegata quando un amministratore gli toglie
+  `ROLE_USER`;
+- si assegnano solo ruoli sotto il proprio, almeno uno e tutti sotto lo stesso: un utente che poi non si potrebbe gestire non si crea;
+- vale ogni ruolo di chi gestisce, non solo quello che gli dà `users.manage`;
+- un amministratore gestisce da qui tutti tranne se stesso; l'ultimo amministratore resta protetto (§4.2).
+
+**Concorrenza.** Ogni modifica prende il lock dei ruoli (§4.3) e solo dopo rilegge chi gestisce, l'albero e l'utente: un permesso tolto o
+un ruolo spostato mentre la richiesta aspetta ha effetto. Il lock dell'utente viene per ultimo, e solo se è gestibile. Le letture usano
+una transazione `REPEATABLE READ`: elenco, ruoli e albero sono dello stesso istante.
+
+**Che cosa si può scoprire.**
+
+- Un utente non gestibile risponde `404` come uno che non esiste, con lo stesso corpo e le stesse query, anche se il ruolo scelto non è
+  ammesso. Elenco, totale e pagine contano solo i gestibili; si ordina solo per proprietà visibili. Le risposte non hanno l'id, chi ha
+  creato l'utente né quanti hanno un ruolo.
+- **Non si può nascondere che un login o un'email sono già usati**: due utenti non possono averli uguali. La risposta è quella della
+  registrazione pubblica, uguale per ogni proprietario, e arriva solo a chi ha scelto ruoli ammessi. Contro le prove a tappeto la creazione
+  è nel limite di §4.1: 10 richieste per client in 10 minuti, in comune con registrazione e reset. Chi imposta un proprio elenco `paths`
+  aggiunge `/api/v1/managed-users`.
+- I tempi non sono resi uguali: un utente che esiste con molti ruoli richiede la lettura di qualche riga in più.
+
+**Limite da conoscere.** Chi crea un utente ne sceglie l'email, che riceve il primo link per la password: può quindi creare un account che
+controlla lui. Finché ha ruoli sotto il suo non ottiene nulla in più; prima di dare a quell'utente un ruolo più alto, un amministratore
+controlla l'email.
+
+**Audit.** `User roles changed` anche per la creazione, e `User deactivated: actor=… user=…`, una riga per ogni cambio vero.
+
+**Rigenerazione di JHipster.** In più rispetto a §4.3 sono modificati `ErrorConstants`, `app.routes.ts` e, per le caselle dei ruoli in
+comune, `user-management-update`.
 
 ## 5. Scansione delle dipendenze e dell'immagine
 
@@ -706,6 +754,8 @@ Da verificare a **ogni** step (vedi [`sviluppo-autonomo.md`](sviluppo-autonomo.m
       `UserService` svuota la cache `userAccess` e non toglie l'ultimo admin (§4.2, B9).
 - [ ] Ogni permesso nuovo è richiesto da una regola e dichiarato nella matrice con `AccessRule.withPermission`; un ruolo è
       amministratore solo secondo `AppRole.isAdministrator()` (§4.3, B9b).
+- [ ] Ogni nuova operazione su utenti aperta a non amministratori passa da `ManagedUserService`: controllo sotto lock, `404` uguale per chi
+      non esiste e chi non è gestibile (§4.4, B9c).
 - [ ] Nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente: `npm run lint` verde senza
       `eslint-disable` nuovi non motivati (§3.2).
 - [ ] Nessun segreto committato (chiavi, password, token).

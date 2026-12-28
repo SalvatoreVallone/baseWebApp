@@ -181,6 +181,10 @@ nel manifest e cancella i file temporanei.
   *Authority* del menu diventa *Ruoli*. Un'authority creata a mano resta valida e si conserva nella gestione utenti. I form propri
   che scrivono su `/api/authorities` ricevono `405`. `application.liquibase.async-start: true`, se impostato, va tolto
   (`sicurezza.md` §4.3). Per usare i permessi: `guida-permessi-ruoli.md`.
+- **Primo aggiornamento con la gestione utenti delegata (B9c).** Nessun utente cambia finché un amministratore non assegna «Gestire gli
+  utenti» a un ruolo. Se l'app dichiara già `users.manage` non parte più (`Duplicate permission code`): si toglie la sua dichiarazione.
+  Un proprio elenco `account-rate-limit.paths` va completato con `/api/v1/managed-users`; una propria API o pagina `managed-users` va
+  rinominata (`sicurezza.md` §4.4).
 - **Primo aggiornamento con le regole del codice (B12), consumer con entità già generate.** Dopo il
   merge si esegue `node tools/regole-java/completa-generato.mjs | xargs -r npx prettier --write`, poi
   `./mvnw checkstyle:check@regole-java`: nel codice proprio i nomi qualificati rimasti si sostituiscono con

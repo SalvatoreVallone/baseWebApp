@@ -124,6 +124,8 @@ Gli errori sono `application/problem+json`:
   | 422 | `error.rolePermissionUnknown` | `permissions`: codici | permesso che non è nel catalogo |
   | 422 | `error.rolePermissionNotInParent` | `permissions`: codici | permesso che il padre non ha |
   | 422 | `error.roleNotFound` | — | `POST` o `PUT /api/admin/users` con un ruolo che non esiste |
+  | 403 | `error.roleNotAssignable` | — | `/api/v1/managed-users`: un ruolo non sta sotto i propri, o non esiste |
+  | 403 | `error.rolesNotTogether` | — | `/api/v1/managed-users`: i ruoli stanno sotto ruoli propri diversi |
 
   In più `error.lastAdmin` e, con una `version` vecchia o assente, `error.concurrencyFailure` (entrambi `409`).
 - **`429 Too Many Requests`**: restituito dal rate limit sui tentativi di autenticazione e da quello su registrazione, reset e
@@ -251,6 +253,7 @@ Sintesi verificata sulla base (2026-10-04); la review sistematica e l'hardening 
      `/api/activate`, reset password) → `permitAll`;
   2. `/api/admin/**` → `ROLE_ADMIN`; `/api/account/**` → autenticato; `GET /api/users` → `ROLE_ADMIN`;
      `/api/v1/roles/**` e `/api/v1/permissions/**` → `ROLE_ADMIN` (B9b);
+     `/api/v1/managed-users/**` → permesso `users.manage` (B9c, [`sicurezza.md`](sicurezza.md) §4.4);
      `/v3/api-docs/**` → `ROLE_ADMIN`; `/management/health`, `/management/health/**`,
      `/management/info` → `permitAll`; `/management/**` → `ROLE_ADMIN`;
   3. regole dei bean `ApiAuthorizationCustomizer` del consumer, in ordine `@Order` (esempio con i permessi:

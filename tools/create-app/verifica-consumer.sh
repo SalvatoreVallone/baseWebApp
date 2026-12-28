@@ -113,9 +113,9 @@ class ProvaPermessiConfiguration {
 }
 EOF
     ./mvnw "${mvn_args[@]}" -DskipUTs -Dcheckstyle.skip test-compile failsafe:integration-test failsafe:verify \
-        -Dit.test=RoleResourceIT,InitialRolesIT,UserAccessIT,ApiAuthorizationMatrixIT
+        -Dit.test=RoleResourceIT,InitialRolesIT,UserAccessIT,ManagedUserResourceIT,ApiAuthorizationMatrixIT
     rm "$config"
-    for t in RoleResourceIT InitialRolesIT UserAccessIT ApiAuthorizationMatrixIT; do
+    for t in RoleResourceIT InitialRolesIT UserAccessIT ManagedUserResourceIT ApiAuthorizationMatrixIT; do
         test_verde "$t"
     done
 }
