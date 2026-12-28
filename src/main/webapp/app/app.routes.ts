@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { MANAGE_USERS_PERMISSION } from 'app/admin/roles/role.model';
 import { userRouteAccessService } from 'app/core/auth';
 import { Authority } from 'app/shared/jhipster/constants';
 
@@ -32,6 +33,15 @@ const routes: Routes = [
     path: 'login',
     loadComponent: () => import('./login/login'),
     title: 'login.title',
+  },
+  {
+    // B9c: prima del ramo delle entità, che è riservato agli amministratori.
+    path: 'managed-users',
+    data: {
+      permissions: [MANAGE_USERS_PERMISSION],
+    },
+    canActivate: [userRouteAccessService],
+    loadChildren: () => import('./managed-users/managed-users.routes'),
   },
   {
     // B7: le pagine delle entità generate sono riservate agli admin, come i loro CRUD in /api.

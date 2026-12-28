@@ -26,6 +26,8 @@
     "roleParentNotFound": "Il ruolo padre scelto non esiste più o non può avere altri ruoli sotto.",
     "roleCycle": "Un ruolo non può stare sotto se stesso o sotto un ruolo che dipende da lui.",
     "rolePermissionUnknown": "Questi permessi non esistono più: {{ permissions }}.",
-    "rolePermissionNotInParent": "Il ruolo padre non ha questi permessi: {{ permissions }}."
+    "rolePermissionNotInParent": "Il ruolo padre non ha questi permessi: {{ permissions }}.",
+    "roleNotAssignable": "Puoi assegnare solo ruoli che stanno sotto il tuo.",
+    "rolesNotTogether": "Questi ruoli stanno sotto ruoli tuoi diversi: un utente deve averli tutti sotto lo stesso."
   }
 }

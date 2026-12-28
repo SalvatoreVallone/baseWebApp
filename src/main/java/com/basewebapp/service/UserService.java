@@ -229,8 +229,9 @@ public class UserService {
     }
 
     /**
-     * Creates a user on behalf of an administrator: already activated, with a random password and a reset key to choose the
-     * real one. Sending the email with the link is up to the caller, who also checks that login and email are free.
+     * Creates a user on behalf of an administrator or of someone who manages users (B9c): already activated, with a random
+     * password and a reset key to choose the real one. Sending the email with the link is up to the caller, who also checks
+     * that login and email are free and that the authorities can be given.
      *
      * @param userDTO the data of the user; without a language of the application the default one is used.
      * @return the saved user, with its reset key.
@@ -304,11 +305,7 @@ public class UserService {
                     user.setLangKey(supportedLanguages.resolve(userDTO.getLangKey()));
                 }
                 if (authorities != null) {
-                    Set<String> previousAuthorities = authorityNames(user);
-                    Set<Authority> managedAuthorities = user.getAuthorities();
-                    managedAuthorities.clear();
-                    managedAuthorities.addAll(authorities);
-                    accessAudit.userRolesChanged(user.getLogin(), previousAuthorities, authorityNames(user));
+                    replaceAuthorities(user, authorities);
                 }
                 userRepository.save(user);
                 this.clearUserCaches(user);
@@ -316,6 +313,54 @@ public class UserService {
                 return user;
             })
             .map(AdminUserDTO::new);
+    }
+
+    /**
+     * Replaces the roles of a user and changes nothing else (B9c). Who may assign them is up to the caller.
+     *
+     * @param userId the id of the user.
+     * @param roles the codes of all the new roles.
+     * @return the user with the new roles, empty if the id does not exist.
+     * @throws RoleException if one of the roles does not exist.
+     * @throws LastAdminException if the change would leave no active administrator.
+     */
+    public Optional<User> replaceRoles(Long userId, Set<String> roles) {
+        lockRoles();
+        Set<Authority> authorities = findAuthorities(roles);
+        if (!containsAdministrator(authorities)) {
+            checkNotLastAdmin(userId);
+        }
+        return userAccessRepository
+            .lockUser(userId)
+            .flatMap(user -> userAccessRepository.findWithAuthorities(user.getId()))
+            .map(user -> {
+                replaceAuthorities(user, authorities);
+                this.clearUserCaches(user);
+                return user;
+            });
+    }
+
+    /**
+     * Deactivates a user and changes nothing else (B9c). The link of its registration, if it was never confirmed, no longer
+     * works.
+     *
+     * @param userId the id of the user.
+     * @return true if the user exists, even if it was already deactivated.
+     * @throws LastAdminException if the user is the only active administrator.
+     */
+    public boolean deactivateUser(Long userId) {
+        lockRoles();
+        checkNotLastAdmin(userId);
+        Optional<User> found = userAccessRepository.lockUser(userId);
+        found.ifPresent(user -> {
+            if (user.isActivated()) {
+                accessAudit.userDeactivated(user.getLogin());
+            }
+            user.setActivated(false);
+            user.setActivationKey(null);
+            this.clearUserCaches(user);
+        });
+        return found.isPresent();
     }
 
     /**
@@ -528,6 +573,20 @@ public class UserService {
             throw new RoleException(RoleException.Reason.NOT_ASSIGNABLE, "Some of the roles do not exist");
         }
         return found;
+    }
+
+    /**
+     * Sostituisce i ruoli di un utente e registra la differenza nel log di audit.
+     *
+     * @param user l'utente bloccato, con i ruoli attuali letti dal database
+     * @param authorities i ruoli nuovi, tutti esistenti
+     */
+    private void replaceAuthorities(User user, Set<Authority> authorities) {
+        Set<String> previousAuthorities = authorityNames(user);
+        Set<Authority> managedAuthorities = user.getAuthorities();
+        managedAuthorities.clear();
+        managedAuthorities.addAll(authorities);
+        accessAudit.userRolesChanged(user.getLogin(), previousAuthorities, authorityNames(user));
     }
 
     /**

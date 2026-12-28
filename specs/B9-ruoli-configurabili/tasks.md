@@ -51,13 +51,25 @@ perché `DELETE /api/authorities` non c'è più; `SchemaEntitaCoerenzaIT` contro
 
 | Id | Task | Proprietario | AC | Dipende da | Stato | Nota |
 |----|------|--------------|----|------------|-------|------|
-| T13 | Servizio con le regole dell'albero (R18) e facciate `/api/v1/managed-users` | coder | AC14, AC15 | B9b | [ ] | D5 |
-| T14 | Frontend: gestione utenti per chi ha `users.manage`, solo con i ruoli assegnabili | coder | AC14 | T13 | [ ] | |
-| T15 | Chiavi i18n (it, en) | etichette | AC15 | T14 | [ ] | |
+| T13 | Servizio con le regole dell'albero (R18) e facciate `/api/v1/managed-users` | coder | AC14, AC15 | B9b | [x] | D5. `ManagedUserService`, `ManageableRoles`, `users.manage` dichiarato dalla base. Solo creare, disattivare e assegnare ruoli: niente modifica dei dati, riattivazione o eliminazione. Prove in `ManagedUserResourceIT` |
+| T14 | Frontend: gestione utenti per chi ha `users.manage`, solo con i ruoli assegnabili | coder | AC14 | T13 | [x] | Pagina *Utenti* (`app/managed-users`); caselle dei ruoli in comune con la gestione utenti (`role-checkboxes`). Un amministratore usa la sua pagina |
+| T15 | Chiavi i18n (it, en) | etichette | AC15 | T14 | [x] | `managed-users.json`, `error.roleNotAssignable`, `error.rolesNotTogether`; `roles.emptyCatalog` riscritta. Fatto dal coder con la skill `etichette-i18n`, su richiesta |
+
+**Scelte dove la spec lasciava spazio**, sempre la più restrittiva: i ruoli di un utente stanno tutti sotto **lo stesso** ruolo di chi
+gestisce; con `ROLE_USER` insieme ad altri, un'authority vecchia o nessun ruolo l'utente resta agli amministratori; login o email già usati
+si possono scoprire e la creazione è nel limite di richieste di B11. Motivi in `sicurezza.md` §4.4.
+
+**Dopo la revisione.** Una pagina oltre il limite di JPA dà `400` su tutte le liste (`PaginationConfiguration`); senza ruoli assegnabili
+*Nuovo utente* lo spiega invece di mostrare il modulo; elenco e paginazione stanno in 360 px. Il limite di richieste resta in comune con
+le registrazioni: un conteggio per utente è in `sicurezza.md` §6.
+
+**Test esistenti cambiati**: `roles.spec.ts` e `role-update.spec.ts` (il catalogo non è più vuoto), `AbstractApiAuthorizationMatrixIT`
+(regola di framework in più), `AccountRateLimitIT` (percorso in più).
 
 ## Verifica finale (per ogni parte)
 
 - [ ] Comandi della skill `verifica` per le aree toccate, con esito riportato
 - [ ] Skill `security-review` sulla PR
 - [x] Prova nel browser: ruolo creato, assegnato, tolto con la sessione aperta (B9b)
+- [x] Prova nel browser: tre livelli di ruoli, creazione, ruoli, disattivazione, permesso tolto con la pagina aperta (B9c)
 - [ ] Revisione del `revisore` senza punti bloccanti

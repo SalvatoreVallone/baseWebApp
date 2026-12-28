@@ -19,6 +19,8 @@ public final class ErrorConstants {
     public static final String ERR_ROLE_CASCADE_NOT_CONFIRMED = "error.roleCascadeNotConfirmed";
     public static final String ERR_ROLE_HAS_CHILDREN = "error.roleHasChildren";
     public static final String ERR_ROLE_ASSIGNED = "error.roleAssigned";
+    public static final String ERR_ROLE_NOT_ASSIGNABLE = "error.roleNotAssignable";
+    public static final String ERR_ROLES_NOT_TOGETHER = "error.rolesNotTogether";
     public static final String PROBLEM_BASE_URL = "https://www.jhipster.tech/problem";
     public static final URI DEFAULT_TYPE = URI.create(PROBLEM_BASE_URL + "/problem-with-message");
     public static final URI CONSTRAINT_VIOLATION_TYPE = URI.create(PROBLEM_BASE_URL + "/constraint-violation");

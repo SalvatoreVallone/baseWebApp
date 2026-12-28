@@ -3,6 +3,7 @@ package com.basewebapp.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
+import com.basewebapp.security.access.BasePermissions;
 import com.basewebapp.security.access.PermissionCatalog;
 import java.util.ArrayList;
 import java.util.List;
@@ -144,7 +145,8 @@ public abstract class AbstractApiAuthorizationMatrixIT {
         AccessRule.anyMethod("/api/account/**", Access.AUTHENTICATED),
         AccessRule.of(HttpMethod.GET, "/api/users", Access.ADMIN),
         AccessRule.anyMethod("/api/v1/roles/**", Access.ADMIN),
-        AccessRule.anyMethod("/api/v1/permissions/**", Access.ADMIN)
+        AccessRule.anyMethod("/api/v1/permissions/**", Access.ADMIN),
+        AccessRule.withPermission(null, "/api/v1/managed-users/**", BasePermissions.USERS_MANAGE)
     );
 
     /** Default di {@code SecurityConfiguration}, valutati dopo le eccezioni. */

@@ -123,6 +123,17 @@ class AccountRateLimitIT {
         login("password", client).andExpect(status().isOk());
     }
 
+    /** B9c: ogni creazione può mandare un'email e dice se un login è già usato. */
+    @Test
+    void shouldLimitTheDelegatedCreationOfUsers() throws Exception {
+        String client = "203.0.113.5";
+        for (int i = 0; i < MAX_REQUESTS; i++) {
+            send("/api/v1/managed-users", "{}", client).andExpect(status().isUnauthorized());
+        }
+
+        expectTooManyRequests(send("/api/v1/managed-users", "{}", client), "/api/v1/managed-users");
+    }
+
     /** Prima, ogni reset (sempre 200) azzerava i login falliti e il blocco non scattava mai. */
     @Test
     void shouldStillLimitTheLoginAlternatedWithTheReset() throws Exception {

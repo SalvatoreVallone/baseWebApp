@@ -150,7 +150,7 @@ public class ApplicationProperties {
         }
 
         /**
-         * Rate limit su registrazione, reset e cambio della password (B11): conta ogni richiesta, anche
+         * Rate limit su registrazione, reset, cambio della password (B11) e creazione delegata degli utenti (B9c): conta ogni richiesta, anche
          * riuscita, per client in una finestra temporale, separatamente dal login.
          */
         public static class AccountRateLimit {
@@ -173,7 +173,9 @@ public class ApplicationProperties {
                     "/api/register",
                     "/api/account/reset-password/init",
                     "/api/account/reset-password/finish",
-                    "/api/account/change-password"
+                    "/api/account/change-password",
+                    // B9c: la creazione manda un'email e dice se login ed email sono già usati.
+                    "/api/v1/managed-users"
                 )
             );
 
