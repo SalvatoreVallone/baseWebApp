@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.hibernate.query.sqm.UnknownPathException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -163,7 +165,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
 
         if (problem.getDetail() == null) {
             // higher precedence to cause
-            problem.setDetail(getCustomizedErrorDetails(err));
+            problem.setDetail(getCustomizedErrorDetails(err, problem.getStatus()));
         }
 
         Map<String, Object> problemProperties = problem.getProperties();
@@ -299,7 +301,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
     private String getMappedMessageKey(Throwable err) {
         if (err instanceof MethodArgumentNotValidException || err instanceof ConstraintViolationException) {
             return ErrorConstants.ERR_VALIDATION;
-        } else if (err instanceof ConcurrencyFailureException || err.getCause() instanceof ConcurrencyFailureException) {
+        } else if (isConcurrencyFailure(err)) {
             return ErrorConstants.ERR_CONCURRENCY_FAILURE;
         } else if (err instanceof DataIntegrityViolationException) {
             return ErrorConstants.ERR_DATA_INTEGRITY;
@@ -321,27 +323,34 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * Chooses the detail, without exposing how the application is made: in the "prod" profile the messages of the frameworks and
-     * those with the name of a class become a generic text. Data integrity errors are generic in every profile.
+     * Chooses the detail, without exposing how the application is made: in the "prod" profile the messages of the frameworks,
+     * those of the server errors and those with the name of a class become a generic text. Data integrity and sort errors are
+     * generic in every profile.
      *
      * @param err the exception to describe.
+     * @param statusCode the status of the response.
      * @return the message of the cause or, without a cause, of the exception; null if it has none or if the problem of the
      *     exception already says everything.
      */
-    private String getCustomizedErrorDetails(Throwable err) {
+    private String getCustomizedErrorDetails(Throwable err, int statusCode) {
         // The message of such an exception is its whole body, the message key of the problem tells the error
         if (err instanceof ErrorResponseException exp && exp.getBody() instanceof ProblemDetailWithCause) return null;
 
         // In ogni profilo: il messaggio del database cita tabelle, colonne, vincoli e valori
         if (err instanceof DataIntegrityViolationException) return "The operation conflicts with existing data";
 
+        // In ogni profilo: il messaggio cita l'entità e, con le relazioni, tutta la query
+        if (isInvalidSort(err)) return "Invalid sort property";
+
         String message = err.getCause() != null ? err.getCause().getMessage() : err.getMessage();
         Collection<String> activeProfiles = List.of(env.getActiveProfiles());
         if (activeProfiles.contains(JHipsterConstants.SPRING_PROFILE_PRODUCTION)) {
             if (err instanceof HttpMessageConversionException) return "Unable to convert http message";
-            if (err instanceof DataAccessException) return "Failure during data access";
-            if (err instanceof PropertyReferenceException) return "Invalid sort property";
-            if (containsPackageName(message)) return "Unexpected runtime exception";
+            if (err instanceof DataAccessException || isConcurrencyFailure(err)) return "Failure during data access";
+            // B11: un errore del server può citare host, indirizzi interni e codice
+            if (statusCode >= HttpStatus.INTERNAL_SERVER_ERROR.value() || containsPackageName(message)) {
+                return "Unexpected runtime exception";
+            }
         }
         return message;
     }
@@ -355,12 +364,37 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
     private HttpStatus getMappedStatus(Throwable err) {
         // Where we disagree with Spring defaults
         if (err instanceof AccessDeniedException) return HttpStatus.FORBIDDEN;
-        if (err instanceof ConcurrencyFailureException) return HttpStatus.CONFLICT;
+        if (isConcurrencyFailure(err)) return HttpStatus.CONFLICT;
+        if (isInvalidSort(err)) return HttpStatus.BAD_REQUEST;
         // Record ancora riferito da altri, valore duplicato, colonna obbligatoria vuota
         if (err instanceof DataIntegrityViolationException) return HttpStatus.CONFLICT;
         if (err instanceof AuthenticationException) return HttpStatus.UNAUTHORIZED;
         if (err instanceof ConstraintViolationException) return HttpStatus.BAD_REQUEST;
         return null;
+    }
+
+    /**
+     * Tells if two changes of the same data collided, so that trying again makes sense.
+     *
+     * @param err the exception to inspect.
+     * @return true if it is a concurrency failure or is directly caused by one.
+     */
+    private boolean isConcurrencyFailure(Throwable err) {
+        return err instanceof ConcurrencyFailureException || err.getCause() instanceof ConcurrencyFailureException;
+    }
+
+    /**
+     * Tells if the client asked to sort by a property that does not exist (B11). Spring Data finds it by itself, except for the
+     * queries written by hand, such as those of the generated entities with relationships: there Hibernate does.
+     *
+     * @param err the exception to inspect, with all its causes.
+     * @return true if it does.
+     */
+    private boolean isInvalidSort(Throwable err) {
+        return (
+            ExceptionUtils.indexOfType(err, PropertyReferenceException.class) >= 0 ||
+            ExceptionUtils.indexOfType(err, UnknownPathException.class) >= 0
+        );
     }
 
     /**

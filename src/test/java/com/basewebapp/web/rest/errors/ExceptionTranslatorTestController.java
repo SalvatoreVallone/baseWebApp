@@ -1,8 +1,11 @@
 package com.basewebapp.web.rest.errors;
 
+import com.basewebapp.repository.UserRepository;
+import jakarta.persistence.EntityManager;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -11,6 +14,15 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/exception-translator-test")
 public class ExceptionTranslatorTestController {
+
+    private final UserRepository userRepository;
+
+    private final EntityManager entityManager;
+
+    public ExceptionTranslatorTestController(UserRepository userRepository, EntityManager entityManager) {
+        this.userRepository = userRepository;
+        this.entityManager = entityManager;
+    }
 
     @GetMapping("/concurrency-failure")
     public void concurrencyFailure() {
@@ -55,6 +67,19 @@ public class ExceptionTranslatorTestController {
     @GetMapping("/response-status")
     public void exceptionWithResponseStatus() {
         throw new TestResponseStatusException();
+    }
+
+    /** Come l'elenco di un'entità generata senza relazioni. */
+    @GetMapping("/sort")
+    public void sort(Pageable pageable) {
+        userRepository.findAll(pageable);
+    }
+
+    /** Come l'elenco di un'entità generata con relazioni: l'ordinamento finisce in una query già scritta. */
+    @GetMapping("/sort-with-relationship")
+    public void sortWithRelationship(Pageable pageable) {
+        String property = pageable.getSort().iterator().next().getProperty();
+        entityManager.createQuery("select u from User u left join fetch u.authorities order by u." + property).getResultList();
     }
 
     @GetMapping("/internal-server-error")

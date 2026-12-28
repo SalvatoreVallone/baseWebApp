@@ -10,8 +10,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.basewebapp.IntegrationTest;
+import com.basewebapp.domain.Authority;
+import com.basewebapp.domain.User;
+import com.basewebapp.repository.AuthorityRepository;
+import com.basewebapp.repository.UserRepository;
 import com.basewebapp.security.AuthoritiesConstants;
+import com.basewebapp.service.UserService;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -30,6 +38,15 @@ class ExceptionTranslatorIT {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private AuthorityRepository authorityRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private UserService userService;
+
     @Test
     void testConcurrencyFailure() throws Exception {
         mockMvc
@@ -39,16 +56,43 @@ class ExceptionTranslatorIT {
             .andExpect(jsonPath("$.message").value(ErrorConstants.ERR_CONCURRENCY_FAILURE));
     }
 
-    /** Violazione vera: {@code ROLE_USER} è assegnato agli utenti iniziali, quindi la chiave esterna ne impedisce la cancellazione. */
+    /** Violazione vera: il ruolo è assegnato a un utente, quindi la chiave esterna ne impedisce la cancellazione. */
     @Test
     void testDataIntegrityViolation() throws Exception {
+        Authority assigned = authorityRepository.saveAndFlush(new Authority().name("ROLE_ASSIGNED"));
+        User user = new User();
+        user.setLogin("data-integrity");
+        user.setPassword("x".repeat(60));
+        user.setAuthorities(Set.of(assigned));
+        userRepository.saveAndFlush(user);
+
+        try {
+            mockMvc
+                .perform(delete("/api/authorities/" + assigned.getName()))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.message").value(ErrorConstants.ERR_DATA_INTEGRITY))
+                .andExpect(jsonPath("$.detail").value("The operation conflicts with existing data"))
+                .andExpect(content().string(not(containsString("jhi_user_authority"))));
+        } finally {
+            userService.deleteUser(user.getLogin());
+            authorityRepository.deleteById(assigned.getName());
+        }
+    }
+
+    /** B11: Spring Data e Hibernate danno due eccezioni diverse; quella di Hibernate cita anche la query. */
+    @ParameterizedTest
+    @ValueSource(strings = { "sort", "sort-with-relationship" })
+    void testSortByUnknownProperty(String endpoint) throws Exception {
+        mockMvc.perform(get("/api/exception-translator-test/" + endpoint).param("sort", "login")).andExpect(status().isOk());
+
         mockMvc
-            .perform(delete("/api/authorities/" + AuthoritiesConstants.USER))
-            .andExpect(status().isConflict())
+            .perform(get("/api/exception-translator-test/" + endpoint).param("sort", "nonEsiste"))
+            .andExpect(status().isBadRequest())
             .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-            .andExpect(jsonPath("$.message").value(ErrorConstants.ERR_DATA_INTEGRITY))
-            .andExpect(jsonPath("$.detail").value("The operation conflicts with existing data"))
-            .andExpect(content().string(not(containsString("jhi_user_authority"))));
+            .andExpect(jsonPath("$.message").value("error.http.400"))
+            .andExpect(jsonPath("$.detail").value("Invalid sort property"))
+            .andExpect(content().string(not(containsString("nonEsiste"))));
     }
 
     @Test
