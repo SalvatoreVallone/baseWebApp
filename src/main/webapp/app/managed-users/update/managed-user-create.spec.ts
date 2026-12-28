@@ -8,6 +8,7 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
+import { AssignableRole } from '../managed-user.model';
 import { ManagedUserService } from '../managed-user.service';
 import { aManagedUser, sampleAssignableRoles } from '../managed-user.test-samples';
 
@@ -59,6 +60,35 @@ describe('Managed user creation page (B9c)', () => {
       roles: ['ROLE_C_3'],
     });
     expect(navigate).toHaveBeenCalledWith(['/managed-users']);
+  });
+
+  function renderAgain(): void {
+    page.remove();
+    fixture = TestBed.createComponent(ManagedUserCreate);
+    fixture.detectChanges();
+    page = fixture.nativeElement;
+  }
+
+  it('should explain that there are no roles to give instead of showing a form that cannot be saved', () => {
+    service.assignableRoles.mockReturnValue(of([]));
+    renderAgain();
+
+    expect(page.querySelector('[data-cy="managedUserNoRoles"]')!.textContent).toContain('managedUsers.noRoles');
+    expect(page.querySelector('form')).toBeNull();
+    expect(page.querySelector('[data-cy="managedUserBack"]')).not.toBeNull();
+  });
+
+  it('should show why the roles cannot be read, and nothing before knowing them', () => {
+    const roles = new Subject<AssignableRole[]>();
+    service.assignableRoles.mockReturnValue(roles);
+    renderAgain();
+    expect(page.querySelector('form, [data-cy="managedUserNoRoles"]')).toBeNull();
+
+    roles.error(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+
+    expect(page.querySelector('[data-cy="managedUserProblem"]')).not.toBeNull();
+    expect(page.querySelector('form, [data-cy="managedUserNoRoles"]')).toBeNull();
   });
 
   it('should not send a user without roles', () => {

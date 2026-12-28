@@ -36,7 +36,8 @@ const LOGIN_PATTERN = '^[a-zA-Z0-9!$&*+=?^_`{|}~.-]+@[a-zA-Z0-9-]+(?:\\.[a-zA-Z0
 export default class ManagedUserCreate implements OnInit {
   readonly languages = LANGUAGES;
 
-  readonly roles = signal<AssignableRole[]>([]);
+  /** I ruoli che si possono assegnare, `null` finché non si sa: senza ruoli non si può creare nessuno. */
+  readonly roles = signal<AssignableRole[] | null>(null);
   readonly selected = signal<string[]>([]);
   readonly isSubmitted = signal(false);
   readonly isSaving = signal(false);

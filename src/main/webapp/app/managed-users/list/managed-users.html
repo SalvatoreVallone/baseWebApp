@@ -62,7 +62,7 @@
                 <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
-            <th scope="col" class="align-top"><span jhiTranslate="roles.title">Roles</span></th>
+            <th scope="col" class="d-none d-md-table-cell align-top"><span jhiTranslate="roles.title">Roles</span></th>
             <th scope="col" class="d-none d-lg-table-cell" jhiSortBy="createdDate">
               <div class="d-flex">
                 <span jhiTranslate="userManagement.createdDate">Created date</span>
@@ -86,9 +86,10 @@
                   <div class="small">{{ name }}</div>
                 }
                 <div class="small text-body-secondary d-lg-none">{{ user.email }}</div>
+                <jhi-role-badges class="d-md-none" [codes]="user.roles" [roles]="roles() ?? []" />
               </td>
               <td class="d-none d-lg-table-cell text-break">{{ user.email }}</td>
-              <td><jhi-role-badges [codes]="user.roles" [roles]="roles() ?? []" /></td>
+              <td class="d-none d-md-table-cell"><jhi-role-badges [codes]="user.roles" [roles]="roles() ?? []" /></td>
               <td class="d-none d-lg-table-cell">{{ user.createdDate | formatMediumDate }}</td>
               <td>
                 <div class="d-flex flex-column flex-md-row justify-content-end gap-1">
