@@ -174,4 +174,15 @@ describe('Managed users page (B9c)', () => {
 
     expect(navigate).toHaveBeenCalledWith(['./'], expect.objectContaining({ queryParams: { page: 2, sort: ['email,desc'] } }));
   });
+
+  it('should leave no users and no buttons when the permission is gone', () => {
+    const page = render();
+    service.query.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    shown(page, 'managedUsersRefresh')!.click();
+    fixture.detectChanges();
+
+    expect(shown(page, 'managedUsersProblem')!.textContent).toContain('error.http.403');
+    expect(shown(page, 'managedUserRow')).toBeNull();
+    expect(shown(page, 'managedUserCreate')).toBeNull();
+  });
 });

@@ -134,6 +134,12 @@ export default class ManagedUsers {
     return this.managedUserService.query({ page: page - 1, size: ITEMS_PER_PAGE, sort }).pipe(
       catchError((error: HttpErrorResponse) => {
         this.problem.set(toManagedUserProblem(error));
+        if (error.status === 403) {
+          // Il permesso è stato tolto con la pagina aperta: niente più elenco né pulsanti.
+          this.users.set([]);
+          this.totalItems.set(0);
+          this.isLoaded.set(false);
+        }
         return EMPTY;
       }),
       finalize(() => this.isLoading.set(false)),
