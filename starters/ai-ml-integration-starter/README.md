@@ -13,7 +13,7 @@ deployment.
 
 |               |                                                                                                                         |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Coordinate    | `io.github.salvatorevallone.basewebapp:ai-ml-integration-starter:0.1.0`, su **Maven Central**                           |
+| Coordinate    | `io.github.salvatorevallone.basewebapp:ai-ml-integration-starter:0.1.1`, su **Maven Central**                           |
 | Package Java  | `com.basewebapp.platform.ai` (indipendente dal groupId)                                                                 |
 | Java          | 21                                                                                                                      |
 | Spring Boot   | 4.2.1 dalla `0.1.1`; la 0.1.0 è compilata con la 4.1.3                                                                  |
@@ -26,7 +26,7 @@ deployment.
 <dependency>
     <groupId>io.github.salvatorevallone.basewebapp</groupId>
     <artifactId>ai-ml-integration-starter</artifactId>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
 </dependency>
 ```
 
