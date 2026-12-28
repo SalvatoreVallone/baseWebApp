@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 const SCRIPT = path.join(import.meta.dirname, 'verifica-consumer.sh');
 const CONFIG = 'src/main/java/it/example/shop/config/ProvaPermessiConfiguration.java';
-const TEST = ['RoleResourceIT', 'InitialRolesIT', 'UserAccessIT', 'ApiAuthorizationMatrixIT'];
+const TEST = ['RoleResourceIT', 'InitialRolesIT', 'UserAccessIT', 'ManagedUserResourceIT', 'ApiAuthorizationMatrixIT'];
 
 for (const esito of [0, 1]) {
   test(`la fase permessi toglie la configurazione di prova se mvnw esce con ${esito}`, () => {
