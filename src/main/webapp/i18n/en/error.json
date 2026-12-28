@@ -15,6 +15,17 @@
     "dataIntegrity": "The operation failed: the data conflicts with other existing or linked data.",
     "builtinauthority": "This authority is required by the application and cannot be deleted.",
     "validation": "Validation error on the server.",
-    "lastAdmin": "At least one active administrator is required."
+    "lastAdmin": "At least one active administrator is required.",
+    "roleNotFound": "This role no longer exists: another administrator may have deleted it.",
+    "roleSystem": "This is a built-in role: it can't be changed or deleted.",
+    "roleNameExists": "There is already a role with this name.",
+    "roleCascadeNotConfirmed": "These roles would lose some permissions too: {{ roles }}. Confirmation is required.",
+    "roleHasChildren": "The role can't be deleted: there are others below it ({{ roles }}).",
+    "roleAssigned": "{{ count }} users have this role. Confirmation is required to delete it.",
+    "roleAdministratorNotConfirmed": "Without a parent the role can do everything. Confirmation is required.",
+    "roleParentNotFound": "The chosen parent role no longer exists, or can't have other roles below it.",
+    "roleCycle": "A role can't be below itself or below a role that depends on it.",
+    "rolePermissionUnknown": "These permissions no longer exist: {{ permissions }}.",
+    "rolePermissionNotInParent": "The parent role doesn't have these permissions: {{ permissions }}."
   }
 }

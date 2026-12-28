@@ -15,6 +15,17 @@
     "dataIntegrity": "Operazione non riuscita: i dati sono in conflitto con altri già presenti o collegati.",
     "builtinauthority": "Questo ruolo è necessario all'applicazione e non può essere eliminato.",
     "validation": "Errore di validazione sul server.",
-    "lastAdmin": "Deve restare almeno un amministratore attivo."
+    "lastAdmin": "Deve restare almeno un amministratore attivo.",
+    "roleNotFound": "Questo ruolo non esiste più: forse un altro amministratore lo ha eliminato.",
+    "roleSystem": "È un ruolo di sistema: non si può modificare né eliminare.",
+    "roleNameExists": "Esiste già un ruolo con questo nome.",
+    "roleCascadeNotConfirmed": "Anche questi ruoli perderebbero dei permessi: {{ roles }}. Serve una conferma.",
+    "roleHasChildren": "Il ruolo non si può eliminare: sotto ce ne sono altri ({{ roles }}).",
+    "roleAssigned": "Il ruolo è assegnato a {{ count }} utenti. Per eliminarlo serve una conferma.",
+    "roleAdministratorNotConfirmed": "Senza un ruolo padre il ruolo può fare tutto. Serve una conferma.",
+    "roleParentNotFound": "Il ruolo padre scelto non esiste più o non può avere altri ruoli sotto.",
+    "roleCycle": "Un ruolo non può stare sotto se stesso o sotto un ruolo che dipende da lui.",
+    "rolePermissionUnknown": "Questi permessi non esistono più: {{ permissions }}.",
+    "rolePermissionNotInParent": "Il ruolo padre non ha questi permessi: {{ permissions }}."
   }
 }
