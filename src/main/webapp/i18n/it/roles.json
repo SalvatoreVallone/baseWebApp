@@ -34,7 +34,7 @@
     "administratorNote": "Senza un ruolo padre questo è un ruolo amministratore: ha tutti i permessi, anche quelli futuri, e può gestire gli altri amministratori.",
     "permissions": "Permessi",
     "selectArea": "Seleziona tutta l'area",
-    "emptyCatalog": "Questa app non ha ancora permessi da assegnare: li aggiunge chi la sviluppa. Fino ad allora un ruolo sotto un altro non apre nulla.",
+    "emptyCatalog": "Per ora l'unico permesso è gestire gli utenti: gli altri li aggiunge chi sviluppa l'app.",
     "parentWithoutPermissions": "Il ruolo padre non ha permessi, quindi nemmeno questo può averne.",
     "lostPermissions": "Il ruolo padre scelto non ha questi permessi. Salvando, questo ruolo li perde: {{ permissions }}.",
     "unknownPermissions": "Alcuni permessi non esistono più e vengono ignorati.",

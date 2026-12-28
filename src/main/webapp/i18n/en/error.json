@@ -26,6 +26,8 @@
     "roleParentNotFound": "The chosen parent role no longer exists, or can't have other roles below it.",
     "roleCycle": "A role can't be below itself or below a role that depends on it.",
     "rolePermissionUnknown": "These permissions no longer exist: {{ permissions }}.",
-    "rolePermissionNotInParent": "The parent role doesn't have these permissions: {{ permissions }}."
+    "rolePermissionNotInParent": "The parent role doesn't have these permissions: {{ permissions }}.",
+    "roleNotAssignable": "You can only assign roles below yours.",
+    "rolesNotTogether": "These roles are below different roles of yours: a user must have them all below the same one."
   }
 }
