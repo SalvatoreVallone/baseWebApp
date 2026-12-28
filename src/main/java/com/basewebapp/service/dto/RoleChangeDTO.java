@@ -21,7 +21,7 @@ import java.util.Set;
  * @param version versione letta, obbligatoria in modifica e ignorata in creazione: una vecchia fa rifiutare la modifica
  */
 public record RoleChangeDTO(
-    @NotBlank @Size(max = AppRole.NAME_MAX_LENGTH) @Pattern(regexp = AppRole.TEXT_REGEX) String name,
+    @NotBlank @Size(max = AppRole.NAME_MAX_LENGTH) @Pattern(regexp = AppRole.TEXT_REGEX) @Pattern(regexp = AppRole.NAME_REGEX) String name,
     @Size(max = AppRole.DESCRIPTION_MAX_LENGTH) @Pattern(regexp = AppRole.TEXT_REGEX) String description,
     @Pattern(regexp = AppRole.CODE_REGEX) String parentCode,
     @NotNull
@@ -32,10 +32,11 @@ public record RoleChangeDTO(
     Long version
 ) {
     public RoleChangeDTO {
-        name = name == null ? null : name.strip();
+        name = AppRole.normalizeText(name);
         // Assenti nel corpo valgono come non confermati.
         confirmAdministrator = Boolean.TRUE.equals(confirmAdministrator);
         confirmCascade = Boolean.TRUE.equals(confirmCascade);
-        description = description == null || description.isBlank() ? null : description.strip();
+        description = AppRole.normalizeText(description);
+        description = description == null || description.isEmpty() ? null : description;
     }
 }

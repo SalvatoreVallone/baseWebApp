@@ -278,9 +278,8 @@ originali; cambia solo l'attributo aggiunto, prima del merge.
   modificato.
 - Per i casi che toccano dati (accorciare, tipo, rinomina, obbligatorio) un avvio su un DB con dati:
   una copia di quello di produzione, o almeno il DB `dev` con i dati finti.
-- **In `dev` Liquibase è asincrono:** se un changelog fallisce l'app risulta avviata lo stesso, e il
-  log scrive solo `Liquibase could not start correctly, your database is NOT ready`. Dopo un cambio
-  di schema si cerca quella riga; in `prod`, negli IT e in CI Liquibase è sincrono e l'avvio si ferma.
+- **Un changelog che fallisce ferma l'avvio**, in ogni profilo. Fino a B9b in `dev` Liquibase era
+  asincrono e l'app risultava avviata lo stesso.
 
 ---
 

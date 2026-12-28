@@ -1,5 +1,6 @@
 package com.basewebapp.security.access;
 
+import com.basewebapp.domain.AppRole;
 import java.util.Set;
 
 /**
@@ -22,6 +23,8 @@ import java.util.Set;
  */
 public record InitialRole(String key, String name, String description, String parentKey, Set<String> permissions) {
     public InitialRole {
+        name = AppRole.normalizeText(name);
+        description = AppRole.normalizeText(description);
         permissions = Set.copyOf(permissions);
     }
 

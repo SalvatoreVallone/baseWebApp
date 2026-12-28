@@ -33,6 +33,7 @@ import com.basewebapp.security.access.AccessAudit;
 import com.basewebapp.security.access.PermissionCatalog;
 import com.basewebapp.security.access.PermissionContributor;
 import com.basewebapp.security.access.UserAccessService;
+import com.basewebapp.service.InitialRoles;
 import com.basewebapp.service.LastAdminException;
 import com.basewebapp.service.RoleException;
 import com.basewebapp.service.RoleService;
@@ -81,7 +82,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Ruoli configurabili (B9b: AC5, AC6, AC6a-c, AC7, AC10, AC15) con token veri e modifiche con commit: niente
- * {@code @Transactional} né {@code @WithMockUser}. Il permesso {@code test.read} apre le letture di
+ * {@code @Transactional} né {@code @WithMockUser}. Il permesso {@code base-test.read} apre le letture di
  * {@code /api/test-entities}, le cui scritture restano degli amministratori.
  */
 @AutoConfigureMockMvc
@@ -111,12 +112,12 @@ class RoleResourceIT {
 
         @Bean
         PermissionContributor testPermissions() {
-            return registry -> registry.area("test").permission("read").permission("write").permission("print");
+            return registry -> registry.area("base-test").permission("read").permission("write").permission("print");
         }
 
         @Bean
         ApiAuthorizationCustomizer openTestEntities() {
-            return authz -> authz.requestMatchers(HttpMethod.GET, TEST_ENTITIES + "/**").hasAuthority("test.read");
+            return authz -> authz.requestMatchers(HttpMethod.GET, TEST_ENTITIES + "/**").hasAuthority("base-test.read");
         }
 
         /** Troppo largo di proposito: non deve aprire ruoli e permessi. */
@@ -137,6 +138,9 @@ class RoleResourceIT {
 
     @Autowired
     private PermissionCatalog permissionCatalog;
+
+    @Autowired
+    private InitialRoles initialRoles;
 
     @Autowired
     private UserService userService;
@@ -201,11 +205,14 @@ class RoleResourceIT {
             .filter(login -> login.startsWith(PREFIX))
             .forEach(userService::deleteUser);
         deleteRoles();
+        // Rimette i ruoli iniziali di un consumer, che gli altri test possono usare.
+        initialRoles.afterSingletonsInstantiated();
     }
 
     /** Anche prima di ogni prova: un'app può avere dei ruoli iniziali, creati all'avvio del contesto. */
     private void deleteRoles() {
         transaction.executeWithoutResult(status -> {
+            jdbcTemplate.update("delete from app_initial_role");
             jdbcTemplate.update("delete from app_role_permission");
             // Senza padri le righe si cancellano in qualsiasi ordine.
             jdbcTemplate.update("update app_role set parent_code = null");
@@ -223,7 +230,7 @@ class RoleResourceIT {
 
     @Test
     void permissionShouldOpenReadsOnlyAndStopAtOnceWhenRemoved() throws Exception {
-        RoleDTO role = child("Reader", "test.read");
+        RoleDTO role = child("Reader", "base-test.read");
         createUser(ALICE, AuthoritiesConstants.USER, role.code());
         createUser(BOB, AuthoritiesConstants.USER, role.code());
         String alice = login(ALICE);
@@ -246,22 +253,22 @@ class RoleResourceIT {
 
     @Test
     void permissionsOfTwoRolesShouldAddUp() throws Exception {
-        RoleDTO reader = child("Reader", "test.read");
-        RoleDTO writer = child("Writer", "test.write");
+        RoleDTO reader = child("Reader", "base-test.read");
+        RoleDTO writer = child("Writer", "base-test.write");
         createUser(ALICE, reader.code(), writer.code());
 
         call(HttpMethod.GET, "/api/account", login(ALICE))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.login").value(ALICE))
-            .andExpect(jsonPath("$.permissions", contains("test.read", "test.write")))
+            .andExpect(jsonPath("$.permissions", contains("base-test.read", "base-test.write")))
             .andExpect(jsonPath("$.authorities", containsInAnyOrder(reader.code(), writer.code())));
     }
 
     /** AC4: con più ruoli e permessi resta una sola istruzione SQL per dieci richieste. */
     @Test
     void tenRequestsWithSeveralRolesShouldReadTheDatabaseAtMostOnce() throws Exception {
-        RoleDTO reader = child("Reader", "test.read", "test.print");
-        RoleDTO writer = child("Writer", "test.write", "test.read");
+        RoleDTO reader = child("Reader", "base-test.read", "base-test.print");
+        RoleDTO writer = child("Writer", "base-test.write", "base-test.read");
         createUser(ALICE, reader.code(), writer.code(), AuthoritiesConstants.USER);
         String token = login(ALICE);
         Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
@@ -283,7 +290,7 @@ class RoleResourceIT {
 
     @Test
     void requestDuringTheChangeShouldNotKeepThePermissionInCache() throws Exception {
-        RoleDTO role = child("Reader", "test.read");
+        RoleDTO role = child("Reader", "base-test.read");
         createUser(ALICE, role.code());
         String token = login(ALICE);
 
@@ -302,25 +309,25 @@ class RoleResourceIT {
 
     @Test
     void childShouldNotHaveAPermissionThatTheParentLacks() throws Exception {
-        RoleDTO parent = child("Parent", "test.read");
+        RoleDTO parent = child("Parent", "base-test.read");
 
         expectRejected(
-            post(change("Child", parent.code(), null, "test.read", "test.write")),
+            post(change("Child", parent.code(), null, "base-test.read", "base-test.write")),
             422,
             "error.rolePermissionNotInParent"
-        ).andExpect(jsonPath("$.params.permissions", contains("test.write")));
+        ).andExpect(jsonPath("$.params.permissions", contains("base-test.write")));
         assertThat(codesOfCustomRoles()).containsExactly(parent.code());
 
-        RoleDTO allowed = under(parent, "Child", "test.read");
+        RoleDTO allowed = under(parent, "Child", "base-test.read");
         expectRejected(
-            put(allowed.code(), change("Child", parent.code(), allowed.version(), "test.write")),
+            put(allowed.code(), change("Child", parent.code(), allowed.version(), "base-test.write")),
             422,
             "error.rolePermissionNotInParent"
         );
-        // Spostato da Admin, che ha tutto, a un padre che ha solo test.read.
-        RoleDTO writer = child("Writer", "test.write");
+        // Spostato da Admin, che ha tutto, a un padre che ha solo base-test.read.
+        RoleDTO writer = child("Writer", "base-test.write");
         expectRejected(
-            put(writer.code(), change("Writer", parent.code(), writer.version(), "test.write")),
+            put(writer.code(), change("Writer", parent.code(), writer.version(), "base-test.write")),
             422,
             "error.rolePermissionNotInParent"
         );
@@ -328,31 +335,31 @@ class RoleResourceIT {
 
     @Test
     void removedPermissionShouldBeLostByEveryDescendantAfterConfirmation() throws Exception {
-        RoleDTO parent = child("Parent", "test.read", "test.write");
-        RoleDTO son = under(parent, "Son", "test.read", "test.write");
-        RoleDTO nephew = under(son, "Nephew", "test.read");
-        RoleDTO other = under(parent, "Other", "test.write");
+        RoleDTO parent = child("Parent", "base-test.read", "base-test.write");
+        RoleDTO son = under(parent, "Son", "base-test.read", "base-test.write");
+        RoleDTO nephew = under(son, "Nephew", "base-test.read");
+        RoleDTO other = under(parent, "Other", "base-test.write");
         createUser(ALICE, nephew.code());
         String token = login(ALICE);
         call(HttpMethod.GET, TEST_ENTITIES, token).andExpect(status().isOk());
 
-        RoleChangeDTO withoutRead = change("Parent", AuthoritiesConstants.ADMIN, parent.version(), "test.write");
+        RoleChangeDTO withoutRead = change("Parent", AuthoritiesConstants.ADMIN, parent.version(), "base-test.write");
         expectRejected(put(parent.code(), withoutRead), 409, "error.roleCascadeNotConfirmed").andExpect(
             jsonPath("$.params.roles", contains("Son", "Nephew"))
         );
         call(HttpMethod.GET, TEST_ENTITIES, token).andExpect(status().isOk());
-        assertThat(permissions(parent)).containsExactly("test.read", "test.write");
+        assertThat(permissions(parent)).containsExactly("base-test.read", "base-test.write");
         assertThat(audit.list).noneMatch(event -> event.getFormattedMessage().contains("Role updated"));
 
         put(parent.code(), confirmCascade(withoutRead)).andExpect(status().isOk());
 
         call(HttpMethod.GET, TEST_ENTITIES, token).andExpect(status().isForbidden());
-        assertThat(permissions(parent)).containsExactly("test.write");
-        assertThat(permissions(son)).containsExactly("test.write");
+        assertThat(permissions(parent)).containsExactly("base-test.write");
+        assertThat(permissions(son)).containsExactly("base-test.write");
         assertThat(permissions(nephew)).isEmpty();
-        assertThat(permissions(other)).containsExactly("test.write");
+        assertThat(permissions(other)).containsExactly("base-test.write");
         assertThat(auditMessages()).anyMatch(
-            message -> message.contains("role=" + nephew.code()) && message.contains("removed=[test.read]")
+            message -> message.contains("role=" + nephew.code()) && message.contains("removed=[base-test.read]")
         );
     }
 
@@ -360,13 +367,13 @@ class RoleResourceIT {
     @Test
     void demotedAdministratorRoleShouldLimitItsChildren() throws Exception {
         RoleDTO root = root("Second admin");
-        RoleDTO son = under(root, "Son", "test.read", "test.write");
+        RoleDTO son = under(root, "Son", "base-test.read", "base-test.write");
 
-        RoleChangeDTO demoted = change("Second admin", AuthoritiesConstants.ADMIN, root.version(), "test.read");
+        RoleChangeDTO demoted = change("Second admin", AuthoritiesConstants.ADMIN, root.version(), "base-test.read");
         expectRejected(put(root.code(), demoted), 409, "error.roleCascadeNotConfirmed");
         put(root.code(), confirmCascade(demoted)).andExpect(status().isOk()).andExpect(jsonPath("$.administrator").value(false));
 
-        assertThat(permissions(son)).containsExactly("test.read");
+        assertThat(permissions(son)).containsExactly("base-test.read");
     }
 
     // --- AC6b: ruoli in radice
@@ -386,7 +393,7 @@ class RoleResourceIT {
         assertThat(owner.administrator()).isTrue();
         // Tutto il catalogo: quelli di prova e quelli che l'app dichiara.
         assertThat(owner.permissions())
-            .contains("test.print", "test.read", "test.write")
+            .contains("base-test.print", "base-test.read", "base-test.write")
             .containsExactlyElementsOf(new TreeSet<>(permissionCatalog.codes()));
         createUser(ALICE, owner.code());
         String token = login(ALICE);
@@ -401,11 +408,11 @@ class RoleResourceIT {
 
     @Test
     void moveToTheRootShouldNeedAConfirmation() throws Exception {
-        RoleDTO role = child("Reader", "test.read");
+        RoleDTO role = child("Reader", "base-test.read");
         createUser(ALICE, role.code());
         String token = login(ALICE);
 
-        RoleChangeDTO moved = change("Reader", null, role.version(), "test.read");
+        RoleChangeDTO moved = change("Reader", null, role.version(), "base-test.read");
         expectRejected(put(role.code(), moved), 422, "error.roleAdministratorNotConfirmed");
         call(HttpMethod.GET, ADMIN_ONLY, token).andExpect(status().isForbidden());
 
@@ -455,12 +462,12 @@ class RoleResourceIT {
 
     @Test
     void roleShouldNotMoveBelowItself() throws Exception {
-        RoleDTO parent = child("Parent", "test.read");
-        RoleDTO son = under(parent, "Son", "test.read");
-        RoleDTO nephew = under(son, "Nephew", "test.read");
+        RoleDTO parent = child("Parent", "base-test.read");
+        RoleDTO son = under(parent, "Son", "base-test.read");
+        RoleDTO nephew = under(son, "Nephew", "base-test.read");
 
         for (String below : List.of(parent.code(), son.code(), nephew.code())) {
-            expectRejected(put(parent.code(), change("Parent", below, parent.version(), "test.read")), 422, "error.roleCycle");
+            expectRejected(put(parent.code(), change("Parent", below, parent.version(), "base-test.read")), 422, "error.roleCycle");
         }
         for (String missing : List.of("ROLE_C_999999", "ROLE_NOPE", AuthoritiesConstants.USER)) {
             expectRejected(put(son.code(), change("Son", missing, son.version())), 422, "error.roleParentNotFound");
@@ -471,12 +478,14 @@ class RoleResourceIT {
     /** La seconda parte quando la prima ha già passato i controlli ma non ha fatto il commit. */
     @Test
     void simultaneousMovesShouldNotCreateACycle() throws Exception {
-        RoleDTO first = child("First", "test.read");
-        RoleDTO second = child("Second", "test.read");
+        RoleDTO first = child("First", "base-test.read");
+        RoleDTO second = child("Second", "base-test.read");
 
         CompletableFuture<RoleDTO> secondMove = transaction.execute(status -> {
-            roleService.update(first.code(), change("First", second.code(), first.version(), "test.read"));
-            return startBlocked(() -> roleService.update(second.code(), change("Second", first.code(), second.version(), "test.read")));
+            roleService.update(first.code(), change("First", second.code(), first.version(), "base-test.read"));
+            return startBlocked(() ->
+                roleService.update(second.code(), change("Second", first.code(), second.version(), "base-test.read"))
+            );
         });
 
         assertThatThrownBy(() -> secondMove.get(10, TimeUnit.SECONDS))
@@ -489,11 +498,11 @@ class RoleResourceIT {
     /** Il padre perde il permesso mentre un altro amministratore sta creando un figlio che lo ha. */
     @Test
     void childCreatedDuringTheCascadeShouldNotKeepThePermission() throws Exception {
-        RoleDTO parent = child("Parent", "test.read");
+        RoleDTO parent = child("Parent", "base-test.read");
 
         CompletableFuture<RoleDTO> creation = transaction.execute(status -> {
             roleService.update(parent.code(), change("Parent", AuthoritiesConstants.ADMIN, parent.version()));
-            return startBlocked(() -> roleService.create(change("Child", parent.code(), null, "test.read")));
+            return startBlocked(() -> roleService.create(change("Child", parent.code(), null, "base-test.read")));
         });
 
         assertThatThrownBy(() -> creation.get(10, TimeUnit.SECONDS))
@@ -523,7 +532,7 @@ class RoleResourceIT {
 
     @Test
     void simultaneousAssignmentShouldNotGiveADeletedRole() throws Exception {
-        RoleDTO role = child("Reader", "test.read");
+        RoleDTO role = child("Reader", "base-test.read");
         User alice = createUser(ALICE, AuthoritiesConstants.USER);
         AdminUserDTO assigned = new AdminUserDTO(alice);
         assigned.setAuthorities(Set.of(role.code()));
@@ -539,8 +548,8 @@ class RoleResourceIT {
 
     @Test
     void roleWithChildrenShouldNotBeDeleted() throws Exception {
-        RoleDTO parent = child("Parent", "test.read");
-        RoleDTO son = under(parent, "Son", "test.read");
+        RoleDTO parent = child("Parent", "base-test.read");
+        RoleDTO son = under(parent, "Son", "base-test.read");
 
         expectRejected(delete(parent.code(), true), 409, "error.roleHasChildren").andExpect(jsonPath("$.params.roles", contains("Son")));
 
@@ -555,7 +564,7 @@ class RoleResourceIT {
     @ParameterizedTest
     @ValueSource(strings = { AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER })
     void builtInRolesShouldNotChange(String code) throws Exception {
-        expectRejected(put(code, change("Other", AuthoritiesConstants.ADMIN, 0L, "test.read")), 409, "error.roleSystem");
+        expectRejected(put(code, change("Other", AuthoritiesConstants.ADMIN, 0L, "base-test.read")), 409, "error.roleSystem");
         expectRejected(delete(code, true), 409, "error.roleSystem");
     }
 
@@ -564,10 +573,10 @@ class RoleResourceIT {
         call(HttpMethod.GET, "/api/v1/permissions", adminToken)
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(permissionCatalog.codes().size()))
-            .andExpect(jsonPath("$[?(@.area == 'test')].code", contains("test.read", "test.write", "test.print")))
-            .andExpect(jsonPath("$[?(@.code == 'test.read')].areaKey", contains("permissionArea.test")))
-            .andExpect(jsonPath("$[?(@.code == 'test.read')].labelKey", contains("permission.test.read.label")))
-            .andExpect(jsonPath("$[?(@.code == 'test.read')].descriptionKey", contains("permission.test.read.description")));
+            .andExpect(jsonPath("$[?(@.area == 'base-test')].code", contains("base-test.read", "base-test.write", "base-test.print")))
+            .andExpect(jsonPath("$[?(@.code == 'base-test.read')].areaKey", contains("permissionArea.base-test")))
+            .andExpect(jsonPath("$[?(@.code == 'base-test.read')].labelKey", contains("permission.base-test.read.label")))
+            .andExpect(jsonPath("$[?(@.code == 'base-test.read')].descriptionKey", contains("permission.base-test.read.description")));
         call(HttpMethod.GET, ROLES, adminToken)
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[*].code", containsInAnyOrder(AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER)))
@@ -584,7 +593,7 @@ class RoleResourceIT {
 
     @Test
     void assignedRoleShouldBeDeletedOnlyAfterConfirmation() throws Exception {
-        RoleDTO role = child("Reader", "test.read");
+        RoleDTO role = child("Reader", "base-test.read");
         createUser(ALICE, role.code());
         createUser(BOB, role.code());
         User third = createUser(PREFIX + "carol", role.code(), AuthoritiesConstants.ADMIN);
@@ -614,8 +623,8 @@ class RoleResourceIT {
 
     @Test
     void permissionNoLongerInTheCodeShouldBeShownAndGiveNothing() throws Exception {
-        RoleDTO parent = child("Parent", "test.read");
-        RoleDTO son = under(parent, "Son", "test.read");
+        RoleDTO parent = child("Parent", "base-test.read");
+        RoleDTO son = under(parent, "Son", "base-test.read");
         transaction.executeWithoutResult(status -> {
             for (String code : List.of(parent.code(), son.code())) {
                 jdbcTemplate.update("insert into app_role_permission (role_code, permission) values (?, 'old.gone')", code);
@@ -624,19 +633,19 @@ class RoleResourceIT {
         createUser(ALICE, son.code());
 
         call(HttpMethod.GET, ROLES + "/" + son.code(), adminToken)
-            .andExpect(jsonPath("$.permissions", contains("test.read")))
+            .andExpect(jsonPath("$.permissions", contains("base-test.read")))
             .andExpect(jsonPath("$.unknownPermissions", contains("old.gone")));
-        call(HttpMethod.GET, "/api/account", login(ALICE)).andExpect(jsonPath("$.permissions", contains("test.read")));
+        call(HttpMethod.GET, "/api/account", login(ALICE)).andExpect(jsonPath("$.permissions", contains("base-test.read")));
         expectRejected(
-            put(son.code(), change("Son", parent.code(), son.version(), "test.read", "old.gone")),
+            put(son.code(), change("Son", parent.code(), son.version(), "base-test.read", "old.gone")),
             422,
             "error.rolePermissionUnknown"
         );
 
         // Salvare il padre toglie il permesso anche sotto; nessuno perde un accesso, quindi senza conferma.
-        put(parent.code(), change("Parent", AuthoritiesConstants.ADMIN, parent.version(), "test.read")).andExpect(status().isOk());
+        put(parent.code(), change("Parent", AuthoritiesConstants.ADMIN, parent.version(), "base-test.read")).andExpect(status().isOk());
         assertThat(role(son).unknownPermissions()).isEmpty();
-        assertThat(permissions(son)).containsExactly("test.read");
+        assertThat(permissions(son)).containsExactly("base-test.read");
     }
 
     // --- Dati non validi
@@ -647,22 +656,30 @@ class RoleResourceIT {
         for (String name : List.of("", "   ", "a\nRole created: actor=x", "a\u202Eb", "x".repeat(101))) {
             invalid.add(Map.of("name", name, "parentCode", "ROLE_ADMIN", "permissions", List.of()));
         }
+        // Nomi che sembrano vuoti o uguali a un altro, e caratteri privati o non assegnati.
+        for (String name : List.of("\u00A0", "\u3164", "\u2800", "---", "Staff\u3164", "Staff\uFE0F", "Staff\uE000", "Staff\u0378")) {
+            invalid.add(Map.of("name", name, "parentCode", "ROLE_ADMIN", "permissions", List.of()));
+        }
         invalid.add(Map.of("name", "a", "parentCode", "ROLE_ADMIN"));
         invalid.add(Map.of("name", "a", "parentCode", "role'; drop table app_role; --", "permissions", List.of()));
         invalid.add(Map.of("name", "a", "parentCode", "ROLE_ADMIN", "permissions", List.of(), "description", "x".repeat(501)));
         // Un permesso non può imitare un ruolo, e un testo qualsiasi non arriva al database.
-        for (String permission : List.of("ROLE_ADMIN", "ROLE_ADMIN.read", "test", "test.read\u0000", "test.read' or '1'='1")) {
+        for (String permission : List.of("ROLE_ADMIN", "ROLE_ADMIN.read", "test", "base-test.read\u0000", "base-test.read' or '1'='1")) {
             invalid.add(Map.of("name", "a", "parentCode", "ROLE_ADMIN", "permissions", List.of(permission)));
         }
         for (Map<String, Object> body : invalid) {
             expectRejected(call(HttpMethod.POST, ROLES, adminToken, body), 400, "error.validation");
         }
         String withNull = "{\"name\":\"a\",\"parentCode\":\"ROLE_ADMIN\",\"permissions\":[null]}";
-        mvc.perform(authenticated(HttpMethod.POST, ROLES, adminToken).contentType(MediaType.APPLICATION_JSON).content(withNull)).andExpect(
-            status().isBadRequest()
-        );
-        expectRejected(post(change("a", AuthoritiesConstants.ADMIN, null, "test.gone")), 422, "error.rolePermissionUnknown").andExpect(
-            jsonPath("$.params.permissions", contains("test.gone"))
+        // Il surrogato isolato si può scrivere solo con l'escape di JSON.
+        String withSurrogate = "{\"name\":\"Staff\\uD800\",\"parentCode\":\"ROLE_ADMIN\",\"permissions\":[]}";
+        for (String body : List.of(withNull, withSurrogate)) {
+            mvc.perform(authenticated(HttpMethod.POST, ROLES, adminToken).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(
+                status().isBadRequest()
+            );
+        }
+        expectRejected(post(change("a", AuthoritiesConstants.ADMIN, null, "base-test.gone")), 422, "error.rolePermissionUnknown").andExpect(
+            jsonPath("$.params.permissions", contains("base-test.gone"))
         );
         call(HttpMethod.GET, ROLES + "/role_x", adminToken).andExpect(status().isBadRequest());
         call(HttpMethod.GET, ROLES + "/ROLE_NOPE", adminToken).andExpect(status().isNotFound());
@@ -685,11 +702,11 @@ class RoleResourceIT {
     @Test
     void staleOrMissingVersionShouldBeRejected() throws Exception {
         RoleDTO role = child("Staff");
-        put(role.code(), change("Staff 2", AuthoritiesConstants.ADMIN, role.version(), "test.read")).andExpect(status().isOk());
+        put(role.code(), change("Staff 2", AuthoritiesConstants.ADMIN, role.version(), "base-test.read")).andExpect(status().isOk());
 
         expectRejected(put(role.code(), change("Staff 3", AuthoritiesConstants.ADMIN, role.version())), 409, "error.concurrencyFailure");
         expectRejected(put(role.code(), change("Staff 3", AuthoritiesConstants.ADMIN, null)), 409, "error.concurrencyFailure");
-        assertThat(permissions(role)).containsExactly("test.read");
+        assertThat(permissions(role)).containsExactly("base-test.read");
     }
 
     @Test
@@ -712,7 +729,7 @@ class RoleResourceIT {
     // --- Assegnazione agli utenti e vecchie API
 
     @ParameterizedTest
-    @ValueSource(strings = { "ROLE_C_999999", "test.read", "ROLE_ADMIN ", "role_admin", "\u0000" })
+    @ValueSource(strings = { "ROLE_C_999999", "base-test.read", "ROLE_ADMIN ", "role_admin", "\u0000" })
     void onlyExistingRolesShouldBeAssignable(String role) throws Exception {
         User alice = createUser(ALICE, AuthoritiesConstants.USER);
         AdminUserDTO updated = new AdminUserDTO(alice);
@@ -727,10 +744,31 @@ class RoleResourceIT {
         assertThat(userRepository.findOneByLogin(BOB)).isEmpty();
     }
 
+    /** Lo stesso nome scritto con spazi unificatori o doppi, o con l'accento separato, è lo stesso nome. */
+    @Test
+    void namesThatLookTheSameShouldBeTheSame() throws Exception {
+        RoleDTO staff = child("\u00A0Capo\u00A0 sala\u0300 1\u00A0");
+        assertThat(staff.name()).isEqualTo("Capo sal\u00E0 1");
+
+        expectRejected(post(change("Capo sal\u00E0\u00A01", AuthoritiesConstants.ADMIN, null)), 409, "error.roleNameExists");
+    }
+
+    /** Diventare o smettere di essere amministratore si legge senza conoscere le regole dell'albero. */
+    @Test
+    void movesToAndFromTheRootShouldBeAuditedAsAdministrator() throws Exception {
+        RoleDTO boss = root("Boss");
+        RoleDTO below = roleOf(put(boss.code(), change("Boss", AuthoritiesConstants.ADMIN, boss.version())));
+        put(boss.code(), confirmAdministrator(change("Boss", null, below.version()))).andExpect(status().isOk());
+
+        assertThat(auditMessages())
+            .extracting(message -> message.replaceAll(".* (administrator=\\w+) .*", "$1"))
+            .containsExactly("administrator=true", "administrator=false", "administrator=true");
+    }
+
     @Test
     void everyChangeShouldBeAuditedWithAuthorAndDifferences() throws Exception {
-        RoleDTO staff = child("Staff", "test.read");
-        put(staff.code(), change("Crew", AuthoritiesConstants.ADMIN, staff.version(), "test.write")).andExpect(status().isOk());
+        RoleDTO staff = child("Staff", "base-test.read");
+        put(staff.code(), change("Crew", AuthoritiesConstants.ADMIN, staff.version(), "base-test.write")).andExpect(status().isOk());
         User alice = createUser(ALICE, AuthoritiesConstants.USER);
         AdminUserDTO assigned = new AdminUserDTO(alice);
         assigned.setAuthorities(Set.of(staff.code()));
@@ -742,15 +780,23 @@ class RoleResourceIT {
 
         String code = staff.code();
         assertThat(auditMessages()).containsExactly(
-            "Role created: actor=" + ADMIN + " role=" + code + " parent=ROLE_ADMIN permissions=[test.read] name=Staff",
+            "Role created: actor=" +
+                ADMIN +
+                " role=" +
+                code +
+                " parent=ROLE_ADMIN administrator=false permissions=[base-test.read] name=Staff",
             "Role updated: actor=" +
                 ADMIN +
                 " role=" +
                 code +
-                " previousParent=ROLE_ADMIN parent=ROLE_ADMIN added=[test.write] removed=[test.read] name=Crew",
+                " previousParent=ROLE_ADMIN parent=ROLE_ADMIN administrator=false added=[base-test.write] removed=[base-test.read] name=Crew",
             "User roles changed: actor=" + ADMIN + " user=" + ALICE + " added=[" + code + "] removed=[ROLE_USER]",
             "User roles changed: actor=" + ADMIN + " user=" + ALICE + " added=[] removed=[" + code + "]",
-            "Role deleted: actor=" + ADMIN + " role=" + code + " parent=ROLE_ADMIN permissions=[test.write] name=Crew"
+            "Role deleted: actor=" +
+                ADMIN +
+                " role=" +
+                code +
+                " parent=ROLE_ADMIN administrator=false permissions=[base-test.write] name=Crew"
         );
         assertThat(auditMessages()).noneMatch(message -> message.contains("@"));
     }
@@ -792,6 +838,10 @@ class RoleResourceIT {
 
     private RoleDTO created(RoleChangeDTO change) throws Exception {
         return om.readValue(post(change).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), RoleDTO.class);
+    }
+
+    private RoleDTO roleOf(ResultActions update) throws Exception {
+        return om.readValue(update.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), RoleDTO.class);
     }
 
     private RoleDTO role(RoleDTO role) {

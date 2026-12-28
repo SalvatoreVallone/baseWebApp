@@ -12,6 +12,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.text.Normalizer;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
@@ -29,8 +30,12 @@ public class AppRole {
     /** Forma del codice: {@code ROLE_ADMIN}, {@code ROLE_USER} o quello generato, {@code ROLE_C_<n>}. */
     public static final String CODE_REGEX = "^ROLE_[A-Z0-9_]{1,45}$";
 
-    /** Una riga di testo, senza caratteri di controllo o invisibili che nei log o nell'elenco la farebbero sembrare un'altra. */
-    public static final String TEXT_REGEX = "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]*$";
+    /** Una riga di testo, senza caratteri di controllo, invisibili o non validi, che nei log o nell'elenco ingannerebbero. */
+    public static final String TEXT_REGEX = "^[^\\p{C}\\p{Zl}\\p{Zp}\\u115F\\u1160\\u3164\\uFFA0]*$";
+
+    /** In più, per un nome: almeno una lettera o una cifra, e nessun segno invisibile che lo renda uguale a un altro. */
+    public static final String NAME_REGEX =
+        "^(?=.*[\\p{L}\\p{N}])[^\\u034F\\u17B4\\u17B5\\u180B-\\u180F\\uFE00-\\uFE0F\\x{E0100}-\\x{E01EF}]*$";
 
     public static final int NAME_MAX_LENGTH = 100;
 
@@ -48,6 +53,7 @@ public class AppRole {
     @NotBlank
     @Size(max = NAME_MAX_LENGTH)
     @Pattern(regexp = TEXT_REGEX)
+    @Pattern(regexp = NAME_REGEX)
     @Column(name = "name", length = NAME_MAX_LENGTH, nullable = false)
     private String name;
 
@@ -70,6 +76,17 @@ public class AppRole {
     @CollectionTable(name = "app_role_permission", joinColumns = @JoinColumn(name = "role_code", referencedColumnName = "code"))
     @Column(name = "permission", length = 100, nullable = false)
     private Set<String> permissions = new HashSet<>();
+
+    /**
+     * Porta un nome o una descrizione alla forma in cui si salva: lo stesso testo scritto in due modi (accenti composti,
+     * spazi doppi o unificatori) diventa uguale.
+     *
+     * @param text il testo ricevuto, anche {@code null}
+     * @return il testo senza spazi ai lati, {@code null} se non c'era
+     */
+    public static String normalizeText(String text) {
+        return text == null ? null : Normalizer.normalize(text, Normalizer.Form.NFC).replaceAll("\\p{Zs}+", " ").strip();
+    }
 
     /**
      * Se chi ha il ruolo è un amministratore, con tutti i permessi: vale per ogni ruolo in radice. {@code ROLE_USER} non

@@ -30,10 +30,19 @@ public class AccessAudit {
         String actor = actor();
         String code = role.getCode();
         String parent = parent(role.getParentCode());
+        boolean administrator = role.isAdministrator();
         Set<String> permissions = new TreeSet<>(role.getPermissions());
         String name = role.getName();
         afterCommit(() ->
-            LOG.info("Role created: actor={} role={} parent={} permissions={} name={}", actor, code, parent, permissions, name)
+            LOG.info(
+                "Role created: actor={} role={} parent={} administrator={} permissions={} name={}",
+                actor,
+                code,
+                parent,
+                administrator,
+                permissions,
+                name
+            )
         );
     }
 
@@ -49,16 +58,18 @@ public class AccessAudit {
         String code = role.getCode();
         String oldParent = parent(previousParent);
         String parent = parent(role.getParentCode());
+        boolean administrator = role.isAdministrator();
         Set<String> added = difference(role.getPermissions(), previousPermissions);
         Set<String> removed = difference(previousPermissions, role.getPermissions());
         String name = role.getName();
         afterCommit(() ->
             LOG.info(
-                "Role updated: actor={} role={} previousParent={} parent={} added={} removed={} name={}",
+                "Role updated: actor={} role={} previousParent={} parent={} administrator={} added={} removed={} name={}",
                 actor,
                 code,
                 oldParent,
                 parent,
+                administrator,
                 added,
                 removed,
                 name
@@ -75,10 +86,19 @@ public class AccessAudit {
         String actor = actor();
         String code = role.getCode();
         String parent = parent(role.getParentCode());
+        boolean administrator = role.isAdministrator();
         Set<String> permissions = new TreeSet<>(role.getPermissions());
         String name = role.getName();
         afterCommit(() ->
-            LOG.info("Role deleted: actor={} role={} parent={} permissions={} name={}", actor, code, parent, permissions, name)
+            LOG.info(
+                "Role deleted: actor={} role={} parent={} administrator={} permissions={} name={}",
+                actor,
+                code,
+                parent,
+                administrator,
+                permissions,
+                name
+            )
         );
     }
 

@@ -52,18 +52,24 @@ import org.springframework.transaction.support.TransactionTemplate;
 @TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=5")
 class InitialRolesIT {
 
-    private static final InitialRole STAFF = InitialRole.of("staff", "Staff", "test.read", "test.write").withDescription("Everyone");
+    private static final InitialRole STAFF = InitialRole.of("staff", "Staff", "base-test.read", "base-test.write").withDescription(
+        "Everyone"
+    );
 
-    private static final InitialRole COOK = InitialRole.of("cook", "Cook", "test.read").withParent("staff");
+    private static final InitialRole COOK = InitialRole.of("cook", "Cook", "base-test.read").withParent("staff");
 
     @TestConfiguration(proxyBeanMethods = false)
     static class TestPermissions {
 
         @Bean
         PermissionContributor testPermissions() {
-            return registry -> registry.area("test").permission("read").permission("write");
+            return registry -> registry.area("base-test").permission("read").permission("write");
         }
     }
+
+    /** Quello dell'app: rimette i ruoli iniziali di un consumer, che gli altri test possono usare. */
+    @Autowired
+    private InitialRoles initialRoles;
 
     @Autowired
     private RoleService roleService;
@@ -107,6 +113,7 @@ class InitialRolesIT {
     void cleanup() {
         logger.detachAppender(appender);
         deleteRoles();
+        initialRoles.afterSingletonsInstantiated();
     }
 
     /** Anche prima di ogni prova: un'app può avere dei ruoli iniziali, creati all'avvio del contesto. */
@@ -120,7 +127,7 @@ class InitialRolesIT {
         authorityRepository
             .findAll()
             .stream()
-            .filter(authority -> !Set.of(AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER).contains(authority.getName()))
+            .filter(authority -> authority.getName().startsWith("ROLE_C_") || authority.getName().startsWith("base-test."))
             .forEach(authorityRepository::delete);
     }
 
@@ -133,10 +140,10 @@ class InitialRolesIT {
         assertThat(staff.administrator()).isFalse();
         assertThat(staff.system()).isFalse();
         assertThat(staff.description()).isEqualTo("Everyone");
-        assertThat(staff.permissions()).containsExactly("test.read", "test.write");
+        assertThat(staff.permissions()).containsExactly("base-test.read", "base-test.write");
         RoleDTO cook = role("Cook").orElseThrow();
         assertThat(cook.parentCode()).isEqualTo(staff.code());
-        assertThat(cook.permissions()).containsExactly("test.read");
+        assertThat(cook.permissions()).containsExactly("base-test.read");
         assertThat(logs()).isEmpty();
     }
 
@@ -147,15 +154,15 @@ class InitialRolesIT {
         RoleDTO driver = role("Driver").orElseThrow();
         roleService.update(
             driver.code(),
-            new RoleChangeDTO("Rider", null, AuthoritiesConstants.ADMIN, Set.of("test.read"), false, false, driver.version())
+            new RoleChangeDTO("Rider", null, AuthoritiesConstants.ADMIN, Set.of("base-test.read"), false, false, driver.version())
         );
 
         // Riavvio, poi un aggiornamento che cambia la dichiarazione e aggiunge un ruolo.
         start(STAFF, InitialRole.of("driver", "Driver"));
-        start(STAFF.withDescription("New"), InitialRole.of("driver", "Driver", "test.write"), InitialRole.of("host", "Host"));
+        start(STAFF.withDescription("New"), InitialRole.of("driver", "Driver", "base-test.write"), InitialRole.of("host", "Host"));
 
         assertThat(customRoles()).containsExactly("Host", "Rider");
-        assertThat(role("Rider").orElseThrow().permissions()).containsExactly("test.read");
+        assertThat(role("Rider").orElseThrow().permissions()).containsExactly("base-test.read");
     }
 
     /** Il padre dichiarato non c'è più: il figlio non deve finire in radice, dove sarebbe amministratore, né altrove. */
@@ -189,7 +196,7 @@ class InitialRolesIT {
         RoleDTO staff = role("Staff").orElseThrow();
         roleService.update(
             staff.code(),
-            new RoleChangeDTO("Staff", null, AuthoritiesConstants.ADMIN, Set.of("test.write"), false, false, staff.version())
+            new RoleChangeDTO("Staff", null, AuthoritiesConstants.ADMIN, Set.of("base-test.write"), false, false, staff.version())
         );
 
         start(STAFF, COOK);
@@ -216,12 +223,12 @@ class InitialRolesIT {
                 "Initial roles with a missing or circular parent: [a, b]"
             ),
             Arguments.of(
-                List.of(InitialRole.of("a", "A", "test.gone")),
-                "Initial role 'a' has permissions that its parent does not have: [test.gone]"
+                List.of(InitialRole.of("a", "A", "base-test.gone")),
+                "Initial role 'a' has permissions that its parent does not have: [base-test.gone]"
             ),
             Arguments.of(
-                List.of(InitialRole.of("a", "A", "test.read"), InitialRole.of("b", "B", "test.write").withParent("a")),
-                "Initial role 'b' has permissions that its parent does not have: [test.write]"
+                List.of(InitialRole.of("a", "A", "base-test.read"), InitialRole.of("b", "B", "base-test.write").withParent("a")),
+                "Initial role 'b' has permissions that its parent does not have: [base-test.write]"
             ),
             Arguments.of(List.of(InitialRole.of("ROLE_ADMIN", "A")), "Invalid initial role key 'ROLE_ADMIN'")
         );
@@ -252,13 +259,13 @@ class InitialRolesIT {
         transaction.executeWithoutResult(status ->
             jdbcTemplate.update("insert into app_role_permission (role_code, permission) values (?, 'old.gone')", code)
         );
-        authorityRepository.saveAndFlush(new Authority().name("test.write"));
+        authorityRepository.saveAndFlush(new Authority().name("base-test.write"));
 
         start(STAFF);
 
         assertThat(logs()).containsExactly(
             "Permissions stored in some roles no longer exist and are ignored: [old.gone]",
-            "Authorities with the name of a permission are ignored, assign a role with the permission instead: [test.write]"
+            "Authorities with the name of a permission are ignored, assign a role with the permission instead: [base-test.write]"
         );
     }
 
