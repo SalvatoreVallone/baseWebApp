@@ -8,8 +8,23 @@ stabile: anche una versione minor può contenere modifiche incompatibili, sempre
 
 ## [Unreleased]
 
+La prossima versione è la `0.1.1`.
+
+### Corretto
+
+- `connect-timeout` e `read-timeout` di `platform.ai.rest.<nome>` valgono davvero: prima erano ignorati e una
+  chiamata poteva aspettare senza limite. **Attenzione**: un'inferenza che dura più di 30 secondi, il valore
+  predefinito, ora fallisce con `InferenceException` finché non si alza `read-timeout`.
+- Un campo null nella risposta del servizio, per esempio `"model_version": null`, non dà più
+  `NullPointerException`: resta in `InferenceResponse.raw()` come null.
+- Le chiamate di `platform.ai.rest` usano solo HTTP/1.1: il client del JDK chiederebbe il passaggio a HTTP/2, e un
+  servizio FastAPI avviato con `uvicorn[standard]` riceverebbe la richiesta senza corpo.
+
 ### Modificato
 
+- Gli adapter di `platform.ai.rest` usano il client HTTP del JDK con i loro timeout: una request factory impostata
+  dall'applicazione sul proprio `RestClient.Builder` non vale più per loro. Intercettori e header del builder restano.
+  Chi ha bisogno di un altro client HTTP dichiara un proprio bean `InferenceProvider`.
 - Parent Spring Boot da 4.1.3 a 4.2.1, la stessa versione dell'applicazione base aggiornata a
   JHipster 9.5. Nessun cambio di API dello starter.
 

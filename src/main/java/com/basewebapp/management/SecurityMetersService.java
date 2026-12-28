@@ -15,7 +15,7 @@ public class SecurityMetersService {
 
     public static final String RATE_LIMITED_LOGINS_METER_NAME = "security.authentication.rate-limited";
     public static final String RATE_LIMITED_LOGINS_METER_DESCRIPTION =
-        "Indicates the count of authentication requests rejected by the login rate limiter.";
+        "Indicates the count of login, registration and password requests rejected by the rate limiters.";
     public static final String RATE_LIMITED_LOGINS_METER_BASE_UNIT = "requests";
 
     private final Counter tokenInvalidSignatureCounter;
@@ -35,6 +35,12 @@ public class SecurityMetersService {
             .register(registry);
     }
 
+    /**
+     * Prepares the counter of the tokens rejected for one cause: same metric, different tag.
+     *
+     * @param cause the value of the {@code cause} tag.
+     * @return the builder of the counter, still to be registered.
+     */
     private Counter.Builder invalidTokensCounterForCauseBuilder(String cause) {
         return Counter.builder(INVALID_TOKENS_METER_NAME)
             .baseUnit(INVALID_TOKENS_METER_BASE_UNIT)
@@ -42,23 +48,27 @@ public class SecurityMetersService {
             .tag(INVALID_TOKENS_METER_CAUSE_DIMENSION, cause);
     }
 
+    /** Counts a token whose signature does not match the key: forged, or signed with a previous key. */
     public void trackTokenInvalidSignature() {
         this.tokenInvalidSignatureCounter.increment();
     }
 
+    /** Counts a token with a valid signature but past its expiration. */
     public void trackTokenExpired() {
         this.tokenExpiredCounter.increment();
     }
 
+    /** Counts a token with an algorithm that is not accepted, such as {@code none} or {@code HS256}. */
     public void trackTokenUnsupported() {
         this.tokenUnsupportedCounter.increment();
     }
 
+    /** Counts a text that cannot be read as a token. */
     public void trackTokenMalformed() {
         this.tokenMalformedCounter.increment();
     }
 
-    /** Una richiesta di autenticazione respinta dal rate limit (hardening B2b). */
+    /** Una richiesta di login (hardening B2b), di registrazione o sulla password (B11) respinta dal rate limit. */
     public void trackLoginRateLimited() {
         this.rateLimitedLoginsCounter.increment();
     }

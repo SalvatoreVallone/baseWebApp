@@ -52,6 +52,12 @@ Nel rapporto la tracciabilità sostituisce la spec: **sintomo → causa → corr
   sembra l'unica via, fermati e riporta.
 
 **Prima di consegnare**
+- Regole del codice (`stile-codice`): Javadoc completi, nessun nome di classe qualificato, sicurezza di
+  ogni metodo e API (SQL injection, XSS, CSRF). Un controllo rosso si corregge nel codice: niente
+  soppressioni o eccezioni nuove senza il via dell'utente.
+- Dopo ogni `jhipster jdl` esegui `node tools/regole-java/completa-generato.mjs`, poi Prettier sui file
+  cambiati; completa a mano ciò che Checkstyle segnala ancora, cioè i Javadoc dei metodi che lo script non
+  riconosce.
 - Esegui i comandi della skill `verifica` per le aree toccate — `npm run lint` se hai toccato un file
   JS/TS ovunque nel repo — e riporta l'esito vero, rosso compreso.
 - Non fai commit, push o PR: li fa la sessione principale secondo `docs/sviluppo-autonomo.md`.

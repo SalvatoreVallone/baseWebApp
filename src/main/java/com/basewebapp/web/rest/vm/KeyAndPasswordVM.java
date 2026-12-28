@@ -1,10 +1,14 @@
 package com.basewebapp.web.rest.vm;
 
+import jakarta.validation.constraints.NotBlank;
+
 /**
  * View Model object for storing the user's key and password.
  */
 public class KeyAndPasswordVM {
 
+    // Senza chiave la ricerca troverebbe gli utenti che non hanno chiesto il reset.
+    @NotBlank
     private String key;
 
     private String newPassword;

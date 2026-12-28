@@ -29,13 +29,19 @@ public final class SecurityUtils {
     /**
      * Get the login of the current user.
      *
-     * @return the login of the current user.
+     * @return the login of the current user, empty if nobody is authenticated or the access is anonymous.
      */
     public static Optional<String> getCurrentUserLogin() {
         SecurityContext securityContext = SecurityContextHolder.getContext();
         return Optional.ofNullable(extractPrincipal(securityContext.getAuthentication()));
     }
 
+    /**
+     * Reads the login from the principal, which depends on how the user was authenticated.
+     *
+     * @param authentication the current authentication, null if there is none.
+     * @return the login, null without an authentication, for an anonymous access or for an unknown principal.
+     */
     private static String extractPrincipal(Authentication authentication) {
         // AnonymousAuthenticationToken has a String principal that would fall through below
         if (authentication == null || authentication instanceof AnonymousAuthenticationToken) {
@@ -53,13 +59,20 @@ public final class SecurityUtils {
     /**
      * Get the JWT of the current user.
      *
-     * @return the JWT of the current user.
+     * @return the JWT of the current user, empty if there is no authentication or its credentials are neither a text
+     * nor a JWT.
      */
     public static Optional<String> getCurrentUserJWT() {
         SecurityContext securityContext = SecurityContextHolder.getContext();
         return Optional.ofNullable(securityContext.getAuthentication()).map(SecurityUtils::extractCredentials);
     }
 
+    /**
+     * Reads the token from the credentials.
+     *
+     * @param authentication the current authentication.
+     * @return the token, null if the credentials are neither a text nor a JWT.
+     */
     private static String extractCredentials(Authentication authentication) {
         if (authentication.getCredentials() instanceof String token) {
             return token;
@@ -72,7 +85,7 @@ public final class SecurityUtils {
     /**
      * Get the Id of the current user.
      *
-     * @return the Id of the current user.
+     * @return the Id of the current user, empty if the request was not authenticated with a token or the token has no user id.
      */
     public static Optional<Long> getCurrentUserId() {
         SecurityContext securityContext = SecurityContextHolder.getContext();
@@ -123,6 +136,12 @@ public final class SecurityUtils {
         return hasCurrentUserAnyOfAuthorities(authority);
     }
 
+    /**
+     * Reads the names of the granted authorities.
+     *
+     * @param authentication the authentication to read.
+     * @return the names, for example {@code ROLE_ADMIN}.
+     */
     private static Stream<String> getAuthorities(Authentication authentication) {
         return authentication.getAuthorities().stream().map(GrantedAuthority::getAuthority);
     }

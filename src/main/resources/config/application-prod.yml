@@ -23,6 +23,9 @@
 # - CORS: CORS_ALLOWED_ORIGINS, CORS_ALLOWED_ORIGIN_PATTERNS (vuote = CORS disattivato).
 # - Rate limit del login: LOGIN_RATE_LIMIT_ENABLED, LOGIN_RATE_LIMIT_MAX_ATTEMPTS,
 #   LOGIN_RATE_LIMIT_WINDOW, LOGIN_RATE_LIMIT_MAX_TRACKED_CLIENTS.
+# - Rate limit di registrazione, reset e cambio password: ACCOUNT_RATE_LIMIT_ENABLED,
+#   ACCOUNT_RATE_LIMIT_MAX_REQUESTS, ACCOUNT_RATE_LIMIT_WINDOW, ACCOUNT_RATE_LIMIT_MAX_TRACKED_CLIENTS.
+# - Attesa fra due email di reset allo stesso account: PASSWORD_RESET_INTERVAL.
 # - Proxy fidati: SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES (elenco CIDR o espressione regolare),
 #   SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES (espressione regolare); vedi
 #   `server.forward-headers-strategy` più sotto.
@@ -200,6 +203,17 @@ application:
       max-attempts: ${LOGIN_RATE_LIMIT_MAX_ATTEMPTS:5}
       window: ${LOGIN_RATE_LIMIT_WINDOW:5m}
       max-tracked-clients: ${LOGIN_RATE_LIMIT_MAX_TRACKED_CLIENTS:10000}
+    # Registrazione, reset e cambio password (B11): conta ogni richiesta, separatamente dal login.
+    account-rate-limit:
+      enabled: ${ACCOUNT_RATE_LIMIT_ENABLED:true}
+      max-requests: ${ACCOUNT_RATE_LIMIT_MAX_REQUESTS:10}
+      window: ${ACCOUNT_RATE_LIMIT_WINDOW:10m}
+      max-tracked-clients: ${ACCOUNT_RATE_LIMIT_MAX_TRACKED_CLIENTS:10000}
+    # Attesa minima fra due email di reset allo stesso account (B11); 0 per non averne.
+    password-reset-interval: ${PASSWORD_RESET_INTERVAL:2m}
+    # Prima password dell'amministratore (B10): da 12 caratteri a 72 byte, serve solo finché `admin` ha la
+    # password predefinita (docs/deploy.md §1.5). Mai un valore qui: arriva dall'ambiente.
+    initial-admin-password: ${INITIAL_ADMIN_PASSWORD:}
 
 # Starter AI/ML (B5, D7-B): il provider mock è attivo per default e in produzione va spento
 # (README dello starter, "Configurazione"). I provider reali si dichiarano sotto platform.ai.rest.*.

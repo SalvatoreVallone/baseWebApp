@@ -13,15 +13,26 @@ package com.basewebapp.platform.ai;
  * <p>Le implementazioni devono essere thread-safe.</p>
  */
 public interface InferenceProvider {
-    /** Nome univoco con cui il provider è selezionabile. */
+    /**
+     * Nome univoco con cui il provider è selezionabile.
+     *
+     * @return il nome, sempre lo stesso e mai {@code null}
+     */
     String name();
 
-    /** Se questo provider sa servire il task indicato. */
+    /**
+     * Se questo provider sa servire il task indicato.
+     *
+     * @param task il task richiesto, per esempio {@code "image-classification"}
+     * @return vero se {@link #infer} lo accetta
+     */
     boolean supports(String task);
 
     /**
-     * Esegue l'inferenza.
+     * Esegue l'inferenza e ne attende l'esito.
      *
+     * @param request la richiesta, con un task fra quelli supportati
+     * @return la risposta del modello, mai {@code null}
      * @throws InferenceException se il provider non è raggiungibile, risponde con errore o
      *         restituisce un payload non interpretabile
      */

@@ -13,6 +13,7 @@ import com.basewebapp.security.AuthoritiesConstants;
 import com.basewebapp.service.UserService;
 import com.basewebapp.service.dto.AdminUserDTO;
 import com.basewebapp.service.dto.PasswordChangeDTO;
+import com.basewebapp.web.rest.errors.ErrorConstants;
 import com.basewebapp.web.rest.vm.KeyAndPasswordVM;
 import com.basewebapp.web.rest.vm.ManagedUserVM;
 import java.time.Instant;
@@ -23,7 +24,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -144,6 +147,74 @@ class AccountResourceIT {
         userService.deleteUser("test-register-valid");
     }
 
+    /**
+     * Email valida di 254 caratteri, il massimo di {@code @Size} e {@code length} in {@code User}: la
+     * colonna {@code jhi_user.email} era {@code varchar(191)} e la registrazione rispondeva 500. Senza
+     * {@code @Transactional} il commit avviene dentro la richiesta, come in produzione.
+     */
+    @Test
+    void testRegisterValidWithLongestEmail() throws Exception {
+        String email = "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(63) + "." + "d".repeat(61);
+        assertThat(email).hasSize(254);
+        ManagedUserVM validUser = new ManagedUserVM();
+        validUser.setLogin("test-register-long-email");
+        validUser.setPassword("password");
+        validUser.setFirstName("Alice");
+        validUser.setLastName("Test");
+        validUser.setEmail(email);
+        validUser.setImageUrl("http://placehold.it/50x50");
+        validUser.setLangKey(Constants.DEFAULT_LANGUAGE);
+        validUser.setAuthorities(Set.of(AuthoritiesConstants.USER));
+
+        try {
+            restAccountMockMvc
+                .perform(post("/api/register").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(validUser)))
+                .andExpect(status().isCreated());
+
+            assertThat(userRepository.findOneByLogin("test-register-long-email")).map(User::getEmail).contains(email);
+        } finally {
+            userService.deleteUser("test-register-long-email");
+        }
+    }
+
+    /** B11: la lingua sconosciuta o assente si corregge e l'email di attivazione, qui sincrona, non fa fallire la richiesta. */
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(nullValues = "null", value = { "it-IT,it", "zz,en", "null,en" })
+    @Transactional
+    void testRegisterWithoutAKnownLanguage(String langKey, String expected) throws Exception {
+        ManagedUserVM user = createInvalidUser("test-register-language", "password", "Alice", "Test", "language@example.com", true);
+        user.setLangKey(langKey);
+
+        restAccountMockMvc
+            .perform(post("/api/register").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(user)))
+            .andExpect(status().isCreated());
+
+        assertThat(userRepository.findOneByLogin("test-register-language")).map(User::getLangKey).contains(expected);
+
+        userService.deleteUser("test-register-language");
+    }
+
+    /** B11: in turco la I maiuscola diventa una i senza punto, che non è ammessa in un login. */
+    @Test
+    @Transactional
+    void testRegisterWithTurkishSystemLanguage() throws Exception {
+        ManagedUserVM user = createInvalidUser("TITI", "password", "Titi", "Test", "TITI@EXAMPLE.COM", true);
+        byte[] body = om.writeValueAsBytes(user);
+        Locale systemLanguage = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            restAccountMockMvc
+                .perform(post("/api/register").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+        } finally {
+            Locale.setDefault(systemLanguage);
+        }
+
+        assertThat(userRepository.findOneByLogin("titi")).map(User::getEmail).contains("titi@example.com");
+
+        userService.deleteUser("titi");
+    }
+
     @Test
     @Transactional
     void testRegisterInvalidLogin() throws Exception {
@@ -183,7 +254,8 @@ class AccountResourceIT {
         return Stream.of(
             createInvalidUser("bob", "password", "Bob", "Green", "invalid", true), // <-- invalid
             createInvalidUser("bob", "123", "Bob", "Green", "bob@example.com", true), // password with only 3 digits
-            createInvalidUser("bob", null, "Bob", "Green", "bob@example.com", true) // invalid null password
+            createInvalidUser("bob", null, "Bob", "Green", "bob@example.com", true), // invalid null password
+            createInvalidUser("bob", "password", "Bob", "Green", null, true) // senza email l'account non si potrebbe mai attivare
         );
     }
 
@@ -462,6 +534,38 @@ class AccountResourceIT {
         assertThat(updatedUser.getAuthorities()).isEmpty();
 
         userService.deleteUser("save-account");
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser("save-account-language")
+    void testSaveAccountWithoutLanguageKeepsTheCurrentOne() throws Exception {
+        User user = new User();
+        user.setLogin("save-account-language");
+        user.setEmail("save-account-language@example.com");
+        user.setPassword(RandomStringUtils.insecure().nextAlphanumeric(60));
+        user.setActivated(true);
+        user.setLangKey("it");
+        userRepository.saveAndFlush(user);
+
+        AdminUserDTO userDTO = new AdminUserDTO();
+        userDTO.setLogin("not-used");
+        userDTO.setFirstName("firstname");
+        restAccountMockMvc
+            .perform(post("/api/account").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+            .andExpect(status().isOk());
+
+        User updatedUser = userRepository.findOneByLogin("save-account-language").orElseThrow();
+        assertThat(updatedUser.getFirstName()).isEqualTo("firstname");
+        assertThat(updatedUser.getLangKey()).isEqualTo("it");
+
+        userDTO.setLangKey("zz");
+        restAccountMockMvc
+            .perform(post("/api/account").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+            .andExpect(status().isOk());
+        assertThat(userRepository.findOneByLogin("save-account-language")).map(User::getLangKey).contains("en");
+
+        userService.deleteUser("save-account-language");
     }
 
     @Test
@@ -879,5 +983,99 @@ class AccountResourceIT {
                     .content(om.writeValueAsBytes(keyAndPassword))
             )
             .andExpect(status().isBadRequest());
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+            "{\"newPassword\":\"new password\"}",
+            "{\"key\":null,\"newPassword\":\"new password\"}",
+            "{\"key\":\"\",\"newPassword\":\"new password\"}",
+        }
+    )
+    @Transactional
+    void testFinishPasswordResetWithoutKey(String body) throws Exception {
+        // Senza chiave la ricerca diventerebbe "reset_key is null" e troverebbe gli utenti senza reset in corso.
+        restAccountMockMvc
+            .perform(post("/api/account/reset-password/finish").contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value(ErrorConstants.ERR_VALIDATION))
+            .andExpect(jsonPath("$.fieldErrors.[0].field").value("key"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = ';',
+        value = {
+            "{\"newPassword\":\"new password\"};currentPassword",
+            "{\"currentPassword\":\"\",\"newPassword\":\"new password\"};currentPassword",
+            "{\"currentPassword\":\"current password\"};newPassword",
+            "{\"currentPassword\":\"current password\",\"newPassword\":\"\"};newPassword",
+        }
+    )
+    @WithMockUser("change-password-missing-field")
+    void testChangePasswordWithMissingField(String body, String field) throws Exception {
+        restAccountMockMvc
+            .perform(post("/api/account/change-password").contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value(ErrorConstants.ERR_VALIDATION))
+            .andExpect(jsonPath("$.fieldErrors.[0].field").value(field));
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser("change-password-blank")
+    void testChangePasswordMadeOfSpaces() throws Exception {
+        User user = new User();
+        user.setLogin("change-password-blank");
+        user.setEmail("change-password-blank@example.com");
+        user.setPassword(passwordEncoder.encode("     "));
+        userRepository.saveAndFlush(user);
+
+        restAccountMockMvc
+            .perform(
+                post("/api/account/change-password")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(new PasswordChangeDTO("     ", "new password")))
+            )
+            .andExpect(status().isOk());
+
+        User updatedUser = userRepository.findOneByLogin("change-password-blank").orElseThrow();
+        assertThat(passwordEncoder.matches("new password", updatedUser.getPassword())).isTrue();
+
+        userService.deleteUser("change-password-blank");
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser("save-account-without-email")
+    void testSaveAccountWithoutEmail() throws Exception {
+        // Con due utenti senza email la ricerca per email nulla ne troverebbe due e fallirebbe.
+        saveUserWithoutEmail("save-account-without-email");
+        saveUserWithoutEmail("another-user-without-email");
+
+        AdminUserDTO userDTO = new AdminUserDTO();
+        userDTO.setLogin("not-used");
+        userDTO.setFirstName("firstname");
+        userDTO.setLangKey(Constants.DEFAULT_LANGUAGE);
+
+        restAccountMockMvc
+            .perform(post("/api/account").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userDTO)))
+            .andExpect(status().isOk());
+
+        User updatedUser = userRepository.findOneByLogin("save-account-without-email").orElseThrow();
+        assertThat(updatedUser.getFirstName()).isEqualTo("firstname");
+        assertThat(updatedUser.getEmail()).isNull();
+
+        userService.deleteUser("save-account-without-email");
+        userService.deleteUser("another-user-without-email");
+    }
+
+    private void saveUserWithoutEmail(String login) {
+        User user = new User();
+        user.setLogin(login);
+        user.setPassword(RandomStringUtils.insecure().nextAlphanumeric(60));
+        user.setActivated(true);
+        userRepository.saveAndFlush(user);
     }
 }

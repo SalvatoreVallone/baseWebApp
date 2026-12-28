@@ -6,8 +6,10 @@ import { ActivatedRoute, Data, ParamMap, Router, RouterLink } from '@angular/rou
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal';
 import { NgbPagination } from '@ng-bootstrap/ng-bootstrap/pagination';
-import { combineLatest, filter, map, tap } from 'rxjs';
+import { catchError, combineLatest, filter, map, of, tap } from 'rxjs';
 
+import { RoleBadges } from 'app/admin/roles/role-badges';
+import { RoleService } from 'app/admin/roles/role.service';
 import { DEFAULT_SORT_DATA, ITEMS_PER_PAGE, ITEM_DELETED_EVENT, PAGE_HEADER, SORT, TOTAL_COUNT_RESPONSE_HEADER } from 'app/config';
 import { AccountService } from 'app/core/auth';
 import { Alert, AlertError } from 'app/shared/alert';
@@ -33,6 +35,7 @@ import { IUserManagement } from '../user-management.model';
     FormatMediumDatetimePipe,
     NgbPagination,
     ItemCount,
+    RoleBadges,
   ],
 })
 export class UserManagement {
@@ -43,6 +46,14 @@ export class UserManagement {
   readonly itemsPerPage = signal(ITEMS_PER_PAGE);
   readonly totalItems = signal(0);
   readonly page = signal(1);
+
+  /** B9b: per mostrare i nomi dei ruoli; se non si leggono restano i codici. */
+  readonly roles = toSignal(
+    inject(RoleService)
+      .query()
+      .pipe(catchError(() => of([]))),
+    { initialValue: [] },
+  );
 
   readonly router = inject(Router);
   readonly currentAccount = inject(AccountService).account;
@@ -94,7 +105,12 @@ export class UserManagement {
   }
 
   setActive(userManagement: IUserManagement, isActivated: boolean): void {
-    this.userManagementService.update({ ...userManagement, activated: isActivated }).subscribe(() => this.load());
+    this.userManagementService.update({ ...userManagement, activated: isActivated }).subscribe({
+      next: () => this.load(),
+      error() {
+        // B11: l'avviso lo mostra jhi-alert-error; senza questo ramo RxJS rilancia l'errore nella pagina.
+      },
+    });
   }
 
   load(): void {

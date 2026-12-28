@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+        "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<module name="Checker">
+    <property name="charset" value="UTF-8"/>
+    <property name="fileExtensions" value="java"/>
+    <!--
+        Regole del codice Java (B12), eseguite da `checkstyle:check@regole-java` e da `verify`.
+        Javadoc completi sui metodi di produzione e nessun nome di classe qualificato. I costruttori
+        possono non averlo, ma se c'è è controllato (D4).
+    -->
+    <!-- Nei test non serve il Javadoc. -->
+    <module name="SuppressionSingleFilter">
+        <property name="files" value="[\\/]src[\\/]test[\\/]"/>
+        <property name="checks" value="Javadoc|NonEmptyAtclause"/>
+    </module>
+    <module name="SuppressionSingleFilter">
+        <property name="files" value="[\\/]src[\\/]test[\\/]"/>
+        <property name="id" value="JavadocSenzaTesto"/>
+    </module>
+    <!-- Criteria generati da JHipster (opzione filter): sono solo accessori. -->
+    <module name="SuppressionSingleFilter">
+        <property name="files" value="[\\/]service[\\/]criteria[\\/]\w+Criteria\.java$"/>
+        <property name="checks" value="MissingJavadocMethod"/>
+    </module>
+    <module name="TreeWalker">
+        <module name="MissingJavadocMethod">
+            <property name="scope" value="private"/>
+            <property name="allowMissingPropertyJavadoc" value="true"/>
+            <property name="allowedAnnotations" value="Override"/>
+            <property name="tokens" value="METHOD_DEF, ANNOTATION_FIELD_DEF"/>
+        </module>
+        <!-- Setter fluenti (chiamano il setter e restituiscono this): sono setter. -->
+        <module name="SuppressionXpathSingleFilter">
+            <property name="checks" value="MissingJavadocMethod"/>
+            <property name="query" value="//METHOD_DEF[PARAMETERS[count(PARAMETER_DEF)=1]][SLIST[count(*)=4][EXPR[METHOD_CALL/DOT[LITERAL_THIS]/IDENT[starts-with(@text,'set')] or ASSIGN/DOT[LITERAL_THIS]]][LITERAL_RETURN/EXPR/LITERAL_THIS]]/descendant-or-self::node()"/>
+        </module>
+        <module name="JavadocMethod">
+            <property name="validateThrows" value="true"/>
+        </module>
+        <module name="NonEmptyAtclauseDescription"/>
+        <module name="InvalidJavadocPosition"/>
+        <!-- {@inheritDoc} vale come Javadoc solo su un override. -->
+        <module name="MissingOverride"/>
+        <!-- Un Javadoc vuoto o con i soli tag non dice cosa fa il metodo. -->
+        <module name="MatchXpath">
+            <property name="id" value="JavadocSenzaTesto"/>
+            <property name="query" value="//BLOCK_COMMENT_BEGIN[COMMENT_CONTENT[matches(@text, '^\*(\\[nrt]|[\s*])*(@|$)')]]"/>
+            <message key="matchxpath.match" value="Javadoc senza testo: scrivere cosa fa il metodo."/>
+        </module>
+        <!-- I nodi dei commenti sono ammessi: quello sopra una dichiarazione sta dentro il primo nome del tipo. -->
+        <module name="MatchXpath">
+            <property name="id" value="NomeQualificato"/>
+            <property name="query" value="//DOT[not(ancestor::IMPORT or ancestor::STATIC_IMPORT or ancestor::PACKAGE_DEF)][IDENT[last()][matches(@text, '^[A-Z]')]][DOT][not(DOT//*[not(self::DOT or self::IDENT or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN or self::BLOCK_COMMENT_END or self::COMMENT_CONTENT)])][not(DOT//IDENT[matches(@text, '^[A-Z]')])][not(IDENT[last()]/@text = (//IMPORT/DOT/IDENT[last()]/@text, //CLASS_DEF/IDENT/@text, //INTERFACE_DEF/IDENT/@text, //RECORD_DEF/IDENT/@text, //ENUM_DEF/IDENT/@text, //ANNOTATION_DEF/IDENT/@text))]"/>
+            <message key="matchxpath.match" value="Nome di classe qualificato: usare un import."/>
+        </module>
+        <!-- Omonimia con una classe dello stesso package: Checkstyle non la vede, si dichiara col motivo. -->
+        <module name="SuppressWithNearbyCommentFilter">
+            <property name="commentFormat" value="Nome qualificato: .{10,}"/>
+            <property name="idFormat" value="NomeQualificato"/>
+            <property name="influenceFormat" value="2"/>
+        </module>
+    </module>
+</module>

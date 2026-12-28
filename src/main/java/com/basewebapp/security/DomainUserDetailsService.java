@@ -49,7 +49,15 @@ public class DomainUserDetailsService implements UserDetailsService {
             .orElseThrow(() -> new UsernameNotFoundException("User " + lowercaseLogin + " was not found in the database"));
     }
 
-    private org.springframework.security.core.userdetails.User createSpringSecurityUser(String lowercaseLogin, User user) {
+    /**
+     * Converts a user to the authenticated principal.
+     *
+     * @param lowercaseLogin the login or email typed by the user, used only in the error message.
+     * @param user the user read from the database, with its authorities.
+     * @return the principal, with the id of the user.
+     * @throws UserNotActivatedException if the user is not activated.
+     */
+    private UserWithId createSpringSecurityUser(String lowercaseLogin, User user) {
         if (!user.isActivated()) {
             throw new UserNotActivatedException("User " + lowercaseLogin + " was not activated");
         }
@@ -79,6 +87,12 @@ public class DomainUserDetailsService implements UserDetailsService {
             return super.hashCode();
         }
 
+        /**
+         * Builds the principal from a user, without checking that it is activated.
+         *
+         * @param user the user, with its authorities loaded.
+         * @return the principal, with login, password hash, authorities and id of the user.
+         */
         public static UserWithId fromUser(User user) {
             return new UserWithId(
                 user.getLogin(),

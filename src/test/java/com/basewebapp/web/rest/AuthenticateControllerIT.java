@@ -61,7 +61,9 @@ class AuthenticateControllerIT {
             .andExpect(jsonPath("$.id_token").isString())
             .andExpect(jsonPath("$.id_token").isNotEmpty())
             .andExpect(header().string("Authorization", not(nullValue())))
-            .andExpect(header().string("Authorization", not(is(emptyString()))));
+            .andExpect(header().string("Authorization", not(is(emptyString()))))
+            // Nessun cookie: la protezione CSRF è spenta (docs/sicurezza.md §3.3).
+            .andExpect(header().doesNotExist("Set-Cookie"));
     }
 
     @Test
@@ -85,7 +87,9 @@ class AuthenticateControllerIT {
             .andExpect(jsonPath("$.id_token").isString())
             .andExpect(jsonPath("$.id_token").isNotEmpty())
             .andExpect(header().string("Authorization", not(nullValue())))
-            .andExpect(header().string("Authorization", not(is(emptyString()))));
+            .andExpect(header().string("Authorization", not(is(emptyString()))))
+            // Nessun cookie: la protezione CSRF è spenta (docs/sicurezza.md §3.3).
+            .andExpect(header().doesNotExist("Set-Cookie"));
     }
 
     @Test

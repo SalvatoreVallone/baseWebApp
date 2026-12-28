@@ -1,6 +1,5 @@
 package com.basewebapp.web.rest;
 
-import static com.basewebapp.domain.AuthorityAsserts.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -9,7 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.basewebapp.IntegrationTest;
 import com.basewebapp.domain.Authority;
 import com.basewebapp.repository.AuthorityRepository;
-import jakarta.persistence.EntityManager;
+import com.basewebapp.security.AuthoritiesConstants;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,9 +38,6 @@ class AuthorityResourceIT {
 
     @Autowired
     private AuthorityRepository authorityRepository;
-
-    @Autowired
-    private EntityManager em;
 
     @Autowired
     private MockMvc restAuthorityMockMvc;
@@ -82,43 +79,25 @@ class AuthorityResourceIT {
         }
     }
 
+    /** B9b: i ruoli si creano ed eliminano solo da {@code /api/v1/roles}, che applica le regole dell'albero. */
     @Test
     @Transactional
-    void createAuthority() throws Exception {
-        long databaseSizeBeforeCreate = getRepositoryCount();
-        // Create the Authority
-        var returnedAuthority = om.readValue(
-            restAuthorityMockMvc
-                .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(authority)))
-                .andExpect(status().isCreated())
-                .andReturn()
-                .getResponse()
-                .getContentAsString(),
-            Authority.class
-        );
-
-        // Validate the Authority in the database
-        assertIncrementedRepositoryCount(databaseSizeBeforeCreate);
-        assertAuthorityUpdatableFieldsEquals(returnedAuthority, getPersistedAuthority(returnedAuthority));
-
-        insertedAuthority = returnedAuthority;
-    }
-
-    @Test
-    @Transactional
-    void createAuthorityWithExistingId() throws Exception {
-        // Create the Authority with an existing ID
+    void writesShouldBeClosed() throws Exception {
         insertedAuthority = authorityRepository.saveAndFlush(authority);
+        long databaseSizeBefore = getRepositoryCount();
 
-        long databaseSizeBeforeCreate = getRepositoryCount();
-
-        // An entity with an existing ID cannot be created, so this API call must fail
         restAuthorityMockMvc
-            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(authority)))
-            .andExpect(status().isBadRequest());
+            .perform(
+                post(ENTITY_API_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(new Authority().name("ROLE_NEW")))
+            )
+            .andExpect(status().isMethodNotAllowed());
+        for (String name : List.of(authority.getName(), AuthoritiesConstants.USER, AuthoritiesConstants.ADMIN)) {
+            restAuthorityMockMvc.perform(delete(ENTITY_API_URL_ID, name)).andExpect(status().isMethodNotAllowed());
+        }
 
-        // Validate the Authority in the database
-        assertSameRepositoryCount(databaseSizeBeforeCreate);
+        assertSameRepositoryCount(databaseSizeBefore);
     }
 
     @Test
@@ -158,49 +137,11 @@ class AuthorityResourceIT {
         restAuthorityMockMvc.perform(get(ENTITY_API_URL_ID, Long.MAX_VALUE)).andExpect(status().isNotFound());
     }
 
-    @Test
-    @Transactional
-    void deleteAuthority() throws Exception {
-        // Initialize the database
-        authority.setName(UUID.randomUUID().toString());
-        insertedAuthority = authorityRepository.saveAndFlush(authority);
-
-        long databaseSizeBeforeDelete = getRepositoryCount();
-
-        // Delete the authority
-        restAuthorityMockMvc
-            .perform(delete(ENTITY_API_URL_ID, authority.getName()).accept(MediaType.APPLICATION_JSON))
-            .andExpect(status().isNoContent());
-
-        // Validate the database contains one less item
-        assertDecrementedRepositoryCount(databaseSizeBeforeDelete);
-    }
-
     protected long getRepositoryCount() {
         return authorityRepository.count();
     }
 
-    protected void assertIncrementedRepositoryCount(long countBefore) {
-        assertThat(countBefore + 1).isEqualTo(getRepositoryCount());
-    }
-
-    protected void assertDecrementedRepositoryCount(long countBefore) {
-        assertThat(countBefore - 1).isEqualTo(getRepositoryCount());
-    }
-
     protected void assertSameRepositoryCount(long countBefore) {
         assertThat(countBefore).isEqualTo(getRepositoryCount());
-    }
-
-    protected Authority getPersistedAuthority(Authority authority) {
-        return authorityRepository.findById(authority.getName()).orElseThrow();
-    }
-
-    protected void assertPersistedAuthorityToMatchAllProperties(Authority expectedAuthority) {
-        assertAuthorityAllPropertiesEquals(expectedAuthority, getPersistedAuthority(expectedAuthority));
-    }
-
-    protected void assertPersistedAuthorityToMatchUpdatableProperties(Authority expectedAuthority) {
-        assertAuthorityAllUpdatablePropertiesEquals(expectedAuthority, getPersistedAuthority(expectedAuthority));
     }
 }

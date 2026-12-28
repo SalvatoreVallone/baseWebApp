@@ -15,6 +15,8 @@ Riassume la Definition of Done di `docs/sviluppo-autonomo.md` §4 in comandi ese
 | Backend | `./mvnw -ntp -Dskip.installnodenpm -Dskip.npm verify` | Compilazione, test unitari, **modernizer**, enforcer, repackage, IT. Usare `verify`, **non** `test`: modernizer gira solo qui (lezione di B2c1) |
 | Backend, solo IT eseguibili senza Docker | aggiungere `-Dit.test='TokenAuthenticationIT,TokenAuthenticationSecurityMetersIT,ApiAuthorizationDefaultsIT,ApiAuthorizationCustomizerIT,ApiAuthorizationMatrixSelfTestIT' -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false` | I contesti a fette, gli unici IT verificabili su questa macchina |
 | Backend, nohttp | `./mvnw -ntp checkstyle:check` | URL `http://` vietati |
+| Regole Java | `./mvnw -ntp checkstyle:check@regole-java` | Javadoc assenti o incompleti nel codice di produzione e nomi di classe qualificati, starter compresi; i nomi anche nei test (B12). Gira anche in `verify` |
+| Script `tools/regole-java` | `node --test tools/regole-java/*.test.mjs` | Il completamento del codice generato da JHipster (B12) |
 | Liquibase (changelog, `master.xml`, entità o JDL toccati) | `node tools/liquibase/controlla-append-only.mjs --base origin/main`; se si tocca lo script, `node --test tools/liquibase/*.test.mjs` | Changelog o CSV già in `main` modificati, cancellati o rinominati, righe tolte da `master.xml` (B8; in CI è un passo del job *Backend*). La coerenza fra schema ed entità la verificano `SchemaEntitaCoerenzaIT` e `hbm2ddl validate` dentro `verify` (`docs/guida-entita-jdl.md` §3.4) |
 | Lint (sempre, se si tocca un file JS/TS ovunque nel repo) | `npm run lint` | È `eslint .` sull'**intero repo**, lo stesso che la CI esegue come `pretest`: regole TS strict **e Prettier** sui file JS/TS, anche fuori da `src/` (es. gli script in `.claude/`). Non sostituirlo con `npx eslint <cartella>`: lezione di B3c, la CI è fallita su un file che quel comando non copriva |
 | Frontend | `npx ng test --no-watch --include "**/<nome>.spec.ts"` | I test del componente toccato; tutta la suite con `npm test` |
@@ -44,13 +46,17 @@ Gli IT con Testcontainers (`*IT` con `@IntegrationTest`) richiedono Docker.
 ## Gate di sicurezza (da `docs/sicurezza.md` §8, più le lezioni degli step)
 
 - [ ] Nessuna query nativa o concatenata.
-- [ ] Ogni endpoint nuovo ha un controllo d'accesso esplicito; default `ROLE_ADMIN` su `/api/**`,
-      autenticato su `/api/v1/**` (B7). Ogni endpoint con accesso diverso dal default (aperto con un
+- [ ] `SecurityRulesTest` verde: corpi validati, `@PreAuthorize` su tutti gli endpoint del controller o su
+      nessuno, niente SQL grezzo, niente cookie (B12).
+- [ ] Endpoint con `Sort`/`Pageable` aperto a non admin: elenco ammesso delle proprietà.
+- [ ] Ogni endpoint nuovo ha un controllo d'accesso esplicito; default `ROLE_ADMIN` su `/api/**`
+      e `/api/v1/admin/**` (B12), autenticato sul resto di `/api/v1/**` (B7). Ogni endpoint con accesso diverso dal default (aperto con un
       customizer o chiuso con `@PreAuthorize`) è dichiarato in `exceptions()` della sottoclasse di
       `AbstractApiAuthorizationMatrixIT`, e il test della matrice è verde (`ApiAuthorizationMatrixIT`
       richiede Docker; la prova a fette `ApiAuthorizationMatrixSelfTestIT` no).
 - [ ] Ogni entità del JDL ha `@EntityAuthority(ROLE_ADMIN)`: `JdlEntityAuthorityTest` verde (B7).
-- [ ] Nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente.
+- [ ] Nessun `innerHTML` / `bypassSecurityTrust` alimentato da input utente (ESLint li vieta, B12):
+      un `eslint-disable` nuovo ha un motivo valido.
 - [ ] Nessun segreto committato; valori di produzione da variabili d'ambiente.
 - [ ] Nessun token, key, password, email o PII nei messaggi di log.
 - [ ] Se si introduce autenticazione via cookie, CSRF riattivato.

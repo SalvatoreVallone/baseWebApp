@@ -17,6 +17,7 @@ quotidiano. Questa sezione riassume cosa la base aggiunge o cambia, e dove trova
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | API                 | Versioning `/api/v1` per l'API di dominio, CORS configurabile da ambiente, OpenAPI scaricabile                                                                                                                                                                                             | [`docs/convenzioni-api.md`](docs/convenzioni-api.md)                         |
 | Entità              | Modello di dominio solo dal JDL, rigenerato con JHipster                                                                                                                                                                                                                                   | [`docs/guida-entita-jdl.md`](docs/guida-entita-jdl.md)                       |
+| Permessi e ruoli    | Permessi dichiarati dal codice, ruoli ad albero creati dall'amministratore nella pagina _Ruoli_                                                                                                                                                                                            | [`docs/guida-permessi-ruoli.md`](docs/guida-permessi-ruoli.md)               |
 | Sicurezza           | Hardening OWASP: CSP di produzione stretta, HSTS, actuator ridotto in prod, rate limit del login (429 + `Retry-After`), forward headers dietro proxy                                                                                                                                       | [`docs/sicurezza.md`](docs/sicurezza.md)                                     |
 | AI/ML               | Starter `ai-ml-integration-starter`: contratto `InferenceProvider` con adapter REST e mock, pubblicato su Maven Central come `io.github.salvatorevallone.basewebapp:ai-ml-integration-starter`                                                                                             | [`starters/ai-ml-integration-starter/`](starters/ai-ml-integration-starter/) |
 | i18n                | Italiano e inglese allineati; controllo automatico delle chiavi                                                                                                                                                                                                                            | skill `etichette-i18n` in [`.claude/`](.claude/)                             |
@@ -169,6 +170,9 @@ Then navigate to [http://localhost:8080](http://localhost:8080) in your browser.
 
 Refer to [Using JHipster in production][] for more details.
 
+> Il jar di produzione non parte con `admin`/`admin`: al primo avvio serve `INITIAL_ADMIN_PASSWORD`
+> ([`docs/deploy.md`](docs/deploy.md) §1.5).
+>
 > **In questa base** il rilascio non usa il jar né il war: si distribuisce l'immagine Docker
 > pubblicata su GHCR, con il compose di produzione in `src/main/docker/prod/` o su Cloud Run.
 > Vedi [`docs/deploy.md`](docs/deploy.md).
@@ -284,8 +288,11 @@ npm run java:docker:arm64
 Then run:
 
 ```bash
-docker compose -f src/main/docker/app.yml up -d
+INITIAL_ADMIN_PASSWORD='<almeno 12 caratteri>' docker compose -f src/main/docker/app.yml up -d
 ```
+
+> `app.yml` usa il profilo `prod`, che non parte con `admin`/`admin`: `INITIAL_ADMIN_PASSWORD` è la prima password di `admin`.
+> Compose la chiede per ogni comando su questo file, anche `down`: conviene esportarla nella shell.
 
 > `app.yml` è pensato per lo sviluppo (profilo `secret-samples`, Postgres senza password): **non**
 > usarlo in produzione. Il compose di produzione è in `src/main/docker/prod/` ([`docs/deploy.md`](docs/deploy.md)).

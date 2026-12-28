@@ -13,13 +13,13 @@ public class TestUserAccessService extends UserAccessService {
 
     private static final List<UserAccess> USERS = List.of(
         // Utente dei token di JwtAuthenticationTestUtils.createValidToken.
-        new UserAccess(1L, "anonymous", true, Set.of(AuthoritiesConstants.ADMIN)),
-        new UserAccess(2L, "user", true, Set.of(AuthoritiesConstants.USER)),
-        new UserAccess(3L, "disabled", false, Set.of(AuthoritiesConstants.ADMIN))
+        new UserAccess(1L, "anonymous", true, Set.of(AuthoritiesConstants.ADMIN), Set.of()),
+        new UserAccess(2L, "user", true, Set.of(AuthoritiesConstants.USER), Set.of()),
+        new UserAccess(3L, "disabled", false, Set.of(AuthoritiesConstants.ADMIN), Set.of())
     );
 
     public TestUserAccessService() {
-        super(null, null);
+        super(null, null, null);
     }
 
     /** Id dell'utente di prova con questo login, da mettere nel claim {@code userId} del token. */

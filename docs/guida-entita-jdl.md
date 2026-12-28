@@ -73,7 +73,24 @@ jhipster jdl entities.jdl
 
 # in CI / rigenerazioni non interattive
 jhipster jdl entities.jdl --force --skip-install --no-insight
+
+# dopo OGNI generazione: completa il codice Java generato, poi lo formatta (B12)
+node tools/regole-java/completa-generato.mjs | xargs -r npx prettier --write
+
+# e formatta le pagine generate (B11)
+npx prettier --write 'src/main/webapp/app/entities/**/*.html'
 ```
+
+> **Pagine HTML (B11).** Con una relazione molti-a-molti JHipster genera pagine che non rispettano il Prettier del
+> progetto: senza il secondo comando la CI fallisce su `npm run prettier:check`.
+
+> **`completa-generato.mjs` (B12).** Porta il codice generato alle regole del progetto: importa le classi
+> che JHipster scrive col nome qualificato, scrive i Javadoc dei metodi che genera sempre uguali, mette su
+> `GET /api/<entità>/count` (opzione `filter`) il `@PreAuthorize` dell'elenco, che nasce senza. Tocca solo i
+> file generati delle entità, `EntityMapper` e `CacheConfiguration`, ed è ripetibile: dopo una
+> rigenerazione `git diff` non mostra cambi. I metodi che non riconosce si completano a mano. Senza lo
+> script la CI fallisce sui Javadoc e sui nomi qualificati (`checkstyle:check@regole-java`) e, con
+> `filter`, su `SecurityRulesTest`.
 
 Genera/aggiorna: `domain/`, `repository/`, `service/` (+`dto`,`mapper`), `web/rest/`, i changelog
 Liquibase in `src/main/resources/config/liquibase/changelog/` (con i dati finti in `fake-data/`), le
@@ -85,6 +102,9 @@ pagine Angular e i test. Le annotazioni del JDL (`@EntityAuthority`, §2) finisc
 > checksum cambia e in `prod` l'app non parte. Ogni modifica allo schema è un changelog **nuovo**.
 > Lo controllano lo script `tools/liquibase/controlla-append-only.mjs` (job *Backend* della CI, §5)
 > e, per lo schema che ne risulta, `SchemaEntitaCoerenzaIT`.
+>
+> Lo script protegge tutto ciò che sta sotto `config/liquibase/`, in qualunque sottocartella; ignora un cambio dei
+> soli permessi del file (B11). Un changelog incluso da un'altra cartella non è controllato: vanno tenuti lì.
 >
 > Vale anche per i CSV di `config/liquibase/data/` (`authority.csv`, `user.csv`,
 > `user_authority.csv`): li carica con `loadData` il changelog iniziale, quindi entrano nel suo
@@ -258,9 +278,8 @@ originali; cambia solo l'attributo aggiunto, prima del merge.
   modificato.
 - Per i casi che toccano dati (accorciare, tipo, rinomina, obbligatorio) un avvio su un DB con dati:
   una copia di quello di produzione, o almeno il DB `dev` con i dati finti.
-- **In `dev` Liquibase è asincrono:** se un changelog fallisce l'app risulta avviata lo stesso, e il
-  log scrive solo `Liquibase could not start correctly, your database is NOT ready`. Dopo un cambio
-  di schema si cerca quella riga; in `prod`, negli IT e in CI Liquibase è sincrono e l'avvio si ferma.
+- **Un changelog che fallisce ferma l'avvio**, in ogni profilo. Fino a B9b in `dev` Liquibase era
+  asincrono e l'app risultava avviata lo stesso.
 
 ---
 
@@ -327,6 +346,7 @@ delle entità di `app.routes.ts` (che resta admin-only).
 Come da [`sviluppo-autonomo.md`](sviluppo-autonomo.md) §4:
 
 ```bash
+./mvnw checkstyle:check@regole-java # regole Java, dopo completa-generato.mjs (§3)
 ./mvnw -DskipTests compile          # backend compila
 ./npmw run build                    # frontend builda (se toccato)
 ./mvnw test                         # test backend (richiedono DB/Testcontainers)
@@ -345,6 +365,10 @@ Come da [`sviluppo-autonomo.md`](sviluppo-autonomo.md) §4:
   (colonne, lunghezze delle `varchar`, `NOT NULL`); i tipi li verifica `hbm2ddl.auto: validate` negli
   IT. Gli scostamenti accettati stanno nell'elenco del test, con il motivo (§3.4).
 - Per un cambio di un'entità esistente, seguiti i casi di §3.2 (changelog scritto o corretto a mano).
+- `SecurityRulesTest` è verde: corpi validati, `@PreAuthorize` su tutti gli endpoint di un controller o su
+  nessuno, niente SQL grezzo, niente cookie (B12, [`sicurezza.md`](sicurezza.md) §3).
+- I CRUD generati ordinano per qualunque proprietà, anche di entità collegate: se le letture si aprono a
+  non admin (§4) serve un elenco ammesso delle proprietà di ordinamento ([`sicurezza.md`](sicurezza.md) §3.1).
 - Verifica le nuove rotte (`/api/<entità>` o la facciata `/api/v1/...`).
 - Ogni entità del JDL ha `@EntityAuthority(ROLE_ADMIN)` (§2): `JdlEntityAuthorityTest` è verde e
   `<Entità>ResourceIT` gira come admin.

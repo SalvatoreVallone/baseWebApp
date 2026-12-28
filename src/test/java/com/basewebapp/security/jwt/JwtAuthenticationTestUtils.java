@@ -8,6 +8,7 @@ import static com.basewebapp.security.SecurityUtils.USER_ID_CLAIM;
 import com.basewebapp.security.access.TestUserAccessService;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.nimbusds.jose.util.Base64;
+import com.nimbusds.jose.util.Base64URL;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
@@ -90,6 +91,14 @@ public class JwtAuthenticationTestUtils {
 
     public static String createSignedInvalidJwt(String jwtKey) throws Exception {
         return calculateHMAC("foo", jwtKey);
+    }
+
+    /** Token ben formato con un altro algoritmo; la firma, se c'è, non è vera. */
+    public static String createTokenWithAlgorithm(String algorithm) {
+        Base64URL header = Base64URL.encode("{\"alg\":\"" + algorithm + "\"}");
+        Base64URL claims = Base64URL.encode("{\"sub\":\"anonymous\"}");
+        Base64URL signature = "none".equals(algorithm) ? Base64URL.from("") : Base64URL.encode(new byte[32]);
+        return header + "." + claims + "." + signature;
     }
 
     private static JwtEncoder jwtEncoder(String jwtKey) {

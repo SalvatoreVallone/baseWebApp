@@ -3,6 +3,7 @@
     <div [class]="setClasses(alert)">
       @if (alert.message) {
         <ngb-alert [type]="alert.type" (closed)="close(alert)">
+          <!-- eslint-disable-next-line no-restricted-syntax -- message sanificato da AlertService.addAlert -->
           <pre [innerHTML]="alert.message"></pre>
         </ngb-alert>
       }

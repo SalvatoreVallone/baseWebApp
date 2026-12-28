@@ -12,6 +12,27 @@
   **relativo** (`@RequestMapping("/invoices")` → `/api/v1/invoices`). I controller generati restano su
   `/api`. Dettagli: `docs/convenzioni-api.md` §1.1.
 
+## Javadoc, import, sicurezza dei metodi (B12)
+
+- **Javadoc** su ogni metodo di produzione, privati compresi, con `@param`, `@return`, `@throws`. Esclusi
+  getter, setter (anche fluenti), override e costruttori. Lingua del file: italiano nel nostro, inglese
+  nel generato. Li controlla Checkstyle (`checkstyle-java.xml`), che verifica anche il Javadoc di un
+  costruttore, se c'è. Non vede se il testo è vero e utile, né le eccezioni lanciate in una lambda o in un
+  metodo chiamato: quelle le guarda il revisore.
+- Scrivi ciò che il nome non dice: effetti, casi limite, perché. `@return` dice quando è vuoto; `@throws`
+  dice la condizione. No: `@param key the key`. Sì: `@param key la chiave ricevuta per email, valida 24 ore`.
+- **Import, mai nomi qualificati**, anche nelle annotazioni e nei test (controllato da Checkstyle,
+  `checkstyle-java.xml`). Unica eccezione l'omonimia; se l'omonima è nello stesso package, commento
+  `// Nome qualificato: <motivo>` sopra la riga.
+- **Endpoint**: accesso esplicito (sotto, *Bean, filtri, sicurezza*); `@Valid` su ogni `@RequestBody`;
+  `String` di percorso o query con `@Pattern` o `@Size`; `Sort`/`Pageable` con elenco ammesso se aperto a
+  non admin (esempio: `UserResource.onlyContainsAllowedProperties`).
+- Un metodo derivato di Spring Data con argomento `null` cerca `is null`: controlla il valore prima.
+- Niente cookie né sessione: l'app non usa la protezione CSRF proprio perché non ne ha
+  (`docs/sicurezza.md` §3.3).
+- `SecurityRulesTest` (ArchUnit) verifica corpi validati, `@PreAuthorize` coerente, niente SQL grezzo,
+  niente cookie; il resto lo guarda la revisione.
+
 ## Configurazione
 
 - Proprietà nostre in `ApplicationProperties` (prefisso `application.`) come classi statiche annidate,
@@ -32,7 +53,7 @@
   fette, `SecurityConfigurationSlice` (test, `com.basewebapp.config`), che è condiviso da
   `@AuthenticationIntegrationTest` e da `ForwardedHeadersIT` (lezione di B2c1: 9 IT rotti).
 - Ogni endpoint nuovo ha un controllo d'accesso esplicito (B7): default `ROLE_ADMIN` su `/api/**`
-  (CRUD generati compresi) e autenticato su `/api/v1/**`; aperture con un bean
+  (CRUD generati compresi) e su `/api/v1/admin/**` (B12), autenticato sul resto di `/api/v1/**`; aperture con un bean
   `ApiAuthorizationCustomizer`, regole fini con `@PreAuthorize`. Ogni apertura va dichiarata fra le
   eccezioni del test della matrice (`AbstractApiAuthorizationMatrixIT`). `SecurityConfiguration` si
   tocca solo per le regole di framework.

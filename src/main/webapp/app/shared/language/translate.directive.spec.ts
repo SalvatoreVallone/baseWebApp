@@ -12,6 +12,14 @@ import TranslateDirective from './translate.directive';
 })
 class TestTranslateDirective {}
 
+@Component({
+  imports: [TranslateDirective],
+  template: `<div jhiTranslate="test" [translateValues]="{ id: value }"></div>`,
+})
+class TestTranslateValuesDirective {
+  value = '<img src="x" onerror="alert(1)"><script>alert(2)</script>';
+}
+
 describe('TranslateDirective Tests', () => {
   let fixture: ComponentFixture<TestTranslateDirective>;
   let translateService: TranslateService;
@@ -33,5 +41,20 @@ describe('TranslateDirective Tests', () => {
     fixture.detectChanges();
 
     expect(spy).toHaveBeenCalled();
+  });
+
+  it('should remove scripts from the values and keep the markup of the translation', () => {
+    translateService.setTranslation('en', { test: '<strong>Delete</strong> {{ id }}? <a href="/help" class="alert-link">Help</a>' });
+    translateService.use('en');
+    const valuesFixture = TestBed.createComponent(TestTranslateValuesDirective);
+
+    valuesFixture.detectChanges();
+
+    const element: HTMLElement = valuesFixture.nativeElement.querySelector('div');
+    expect(element.querySelector('img')).not.toBeNull();
+    expect(element.querySelector('[onerror]')).toBeNull();
+    expect(element.querySelector('script')).toBeNull();
+    expect(element.querySelector('strong')?.textContent).toBe('Delete');
+    expect(element.querySelector('a.alert-link')?.getAttribute('href')).toBe('/help');
   });
 });

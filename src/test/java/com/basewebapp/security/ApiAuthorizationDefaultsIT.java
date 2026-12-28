@@ -16,7 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * Default delle autorizzazioni di B7 senza customizer: un CRUD generato (simulato da
  * {@code TestEntityResource}) è riservato a {@code ROLE_ADMIN} (AC1), una facciata {@code @ApiV1}
- * resta "autenticato" (AC4), {@code GET /api/users} è admin (AC8) e {@code /api/account/**} resta
+ * resta "autenticato" (AC4) tranne sotto {@code /api/v1/admin/**}, solo admin (B12), {@code GET /api/users} è admin (AC8) e {@code /api/account/**} resta
  * aperto agli autenticati (AC2).
  */
 @ApiAuthorizationSliceTest
@@ -68,6 +68,14 @@ class ApiAuthorizationDefaultsIT {
     void apiV1ShouldRequireAuthenticationByDefault() throws Exception {
         mockMvc.perform(get("/api/v1/test-public")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/test-public").with(USER)).andExpect(status().isOk());
+    }
+
+    @Test
+    void apiV1AdminShouldBeReservedToAdminsByDefault() throws Exception {
+        // TestAdminAreaApi non ha @PreAuthorize: conta solo il default.
+        mockMvc.perform(get("/api/v1/admin/test-area")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/admin/test-area").with(USER)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/test-area").with(ADMIN)).andExpect(status().isOk());
     }
 
     @Test

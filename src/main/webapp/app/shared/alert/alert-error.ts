@@ -5,7 +5,7 @@ import { NgbAlert } from '@ng-bootstrap/ng-bootstrap/alert';
 import { TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
-import { AlertModel, AlertService, EventManager, EventWithContent } from 'app/core/util';
+import { AlertModel, AlertService, EventManager, EventWithContent, escapeHtmlParams } from 'app/core/util';
 import { getMessageFromHeaders } from 'app/shared/jhipster/headers';
 
 import { AlertErrorModel } from './alert-error.model';
@@ -71,11 +71,21 @@ export class AlertError implements OnDestroy {
       }
 
       case 404:
-        this.addErrorAlert('Not found', 'error.url.not.found');
+        this.handleNotFound(httpErrorResponse);
         break;
 
       default:
         this.handleDefaultError(httpErrorResponse);
+    }
+  }
+
+  /** B9b: un 404 con un messaggio proprio (es. `error.roleNotFound`) lo mostra; `error.http.404` parla di pagine, non di dati. */
+  private handleNotFound(httpErrorResponse: HttpErrorResponse): void {
+    const key = httpErrorResponse.error?.message;
+    if (typeof key === 'string' && key.startsWith('error.') && key !== 'error.http.404') {
+      this.handleDefaultError(httpErrorResponse);
+    } else {
+      this.addErrorAlert('Not found', 'error.url.not.found');
     }
   }
 
@@ -95,7 +105,7 @@ export class AlertError implements OnDestroy {
       this.addErrorAlert(
         httpErrorResponse.error.detail ?? httpErrorResponse.error.message,
         httpErrorResponse.error.message,
-        httpErrorResponse.error.params,
+        escapeHtmlParams(httpErrorResponse.error.params),
       );
     } else {
       this.addErrorAlert(httpErrorResponse.error, httpErrorResponse.error);
@@ -109,7 +119,7 @@ export class AlertError implements OnDestroy {
       this.addErrorAlert(
         httpErrorResponse.error.detail ?? httpErrorResponse.error.message,
         httpErrorResponse.error.message,
-        httpErrorResponse.error.params,
+        escapeHtmlParams(httpErrorResponse.error.params),
       );
     } else {
       this.addErrorAlert(httpErrorResponse.error, httpErrorResponse.error);

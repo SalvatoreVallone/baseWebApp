@@ -15,6 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -29,7 +30,14 @@ class UserAccessServiceTest {
 
     private final UserAccessService service = new UserAccessService(
         repository,
-        new ConcurrentMapCacheManager(UserAccessService.USER_ACCESS_CACHE)
+        new ConcurrentMapCacheManager(UserAccessService.USER_ACCESS_CACHE),
+        catalog()
+    );
+
+    private final UserAccessService serviceWithPermissions = new UserAccessService(
+        repository,
+        new ConcurrentMapCacheManager(UserAccessService.USER_ACCESS_CACHE),
+        catalog("invoices.read", "invoices.write")
     );
 
     @AfterEach
@@ -96,17 +104,91 @@ class UserAccessServiceTest {
         assertThat(authorities()).containsExactly(AuthoritiesConstants.USER);
     }
 
+    @Test
+    void shouldEvictEveryUserOnlyWhenTheTransactionEnds() {
+        when(repository.findAccessRows(USER_ID)).thenReturn(rows(true, AuthoritiesConstants.ADMIN));
+        TransactionSynchronizationManager.initSynchronization();
+        service.evictAllAfterTransaction();
+        assertThat(authorities()).contains(AuthoritiesConstants.ADMIN);
+
+        when(repository.findAccessRows(USER_ID)).thenReturn(rows(true, AuthoritiesConstants.USER));
+        TransactionSynchronizationUtils.invokeAfterCompletion(
+            TransactionSynchronizationManager.getSynchronizations(),
+            TransactionSynchronization.STATUS_COMMITTED
+        );
+
+        assertThat(authorities()).containsExactly(AuthoritiesConstants.USER);
+    }
+
+    // --- B9b: dai ruoli ai permessi
+
+    @Test
+    void shouldSumThePermissionsOfTheRolesAndIgnoreUnknownOnes() {
+        when(repository.findAccessRows(USER_ID)).thenReturn(
+            List.of(
+                new Row("john", true, "ROLE_C_1", false, "invoices.read"),
+                new Row("john", true, "ROLE_C_1", false, "invoices.gone"),
+                new Row("john", true, "ROLE_C_2", false, "invoices.write"),
+                new Row("john", true, "ROLE_C_3", false, null)
+            )
+        );
+
+        assertThat(serviceWithPermissions.findActiveUser(USER_ID).orElseThrow().authorities()).containsExactlyInAnyOrder(
+            "ROLE_C_1",
+            "ROLE_C_2",
+            "ROLE_C_3",
+            "invoices.read",
+            "invoices.write"
+        );
+    }
+
+    @Test
+    void rootRoleShouldHaveTheAdministratorAuthorityAndEveryPermission() {
+        when(repository.findAccessRows(USER_ID)).thenReturn(List.of(new Row("john", true, "ROLE_C_1", true, null)));
+
+        assertThat(serviceWithPermissions.findActiveUser(USER_ID).orElseThrow().authorities()).containsExactlyInAnyOrder(
+            "ROLE_C_1",
+            AuthoritiesConstants.ADMIN,
+            "invoices.read",
+            "invoices.write"
+        );
+    }
+
+    /** Prima di B9b un admin poteva creare un'authority con questo nome: non deve dare il permesso. */
+    @Test
+    void authorityNamedLikeAPermissionShouldNotGrantIt() {
+        when(repository.findAccessRows(USER_ID)).thenReturn(rows(true, "invoices.read", "ROLE_EDITOR"));
+
+        assertThat(serviceWithPermissions.findActiveUser(USER_ID).orElseThrow().authorities()).containsExactly("ROLE_EDITOR");
+    }
+
+    private static PermissionCatalog catalog(String... codes) {
+        StaticListableBeanFactory beans = new StaticListableBeanFactory();
+        PermissionContributor contributor = registry ->
+            Stream.of(codes)
+                .map(code -> code.split("\\."))
+                .forEach(code -> registry.area(code[0]).permission(code[1]));
+        beans.addBean("contributor", contributor);
+        return new PermissionCatalog(beans.getBeanProvider(PermissionContributor.class));
+    }
+
     private Iterable<String> authorities() {
         return service.findActiveUser(USER_ID).orElseThrow().authorities();
     }
 
     private static List<UserAccessRow> rows(boolean activated, String... authorities) {
         return Stream.of(authorities)
-            .map(authority -> (UserAccessRow) new Row("john", activated, authority))
+            .map(authority -> (UserAccessRow) new Row("john", activated, authority, AuthoritiesConstants.ADMIN.equals(authority), null))
             .toList();
     }
 
-    private record Row(String login, boolean activated, String authority) implements UserAccessRow {
+    private record Row(
+        String login,
+        boolean activated,
+        String authority,
+        boolean administrator,
+        String permission
+    ) implements UserAccessRow {
         @Override
         public String getLogin() {
             return login;
@@ -120,6 +202,16 @@ class UserAccessServiceTest {
         @Override
         public String getAuthority() {
             return authority;
+        }
+
+        @Override
+        public boolean getAdministrator() {
+            return administrator;
+        }
+
+        @Override
+        public String getPermission() {
+            return permission;
         }
     }
 }

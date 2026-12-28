@@ -51,6 +51,14 @@ class ApiAuthorizationCustomizerIT {
     }
 
     @Test
+    void openedApiV1AdminAreaShouldNotOpenTheOthers() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/test-area")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/admin/test-area").with(USER)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/admin/test-other-area").with(USER)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/test-other-area").with(ADMIN)).andExpect(status().isOk());
+    }
+
+    @Test
     void customizerShouldNotOverrideFrameworkRules() throws Exception {
         mockMvc.perform(get("/api/admin/users")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/admin/users").with(USER)).andExpect(status().isForbidden());
@@ -76,6 +84,13 @@ class ApiAuthorizationCustomizerIT {
                     .hasAuthority(AuthoritiesConstants.USER)
                     .requestMatchers(HttpMethod.GET, "/api/v1/test-public/**")
                     .permitAll();
+        }
+
+        /** Una sola area di {@code /api/v1/admin/**} aperta agli utenti (B12). */
+        @Bean
+        @Order(15)
+        ApiAuthorizationCustomizer openOneAdminArea() {
+            return authz -> authz.requestMatchers(HttpMethod.GET, "/api/v1/admin/test-area/**").hasAuthority(AuthoritiesConstants.USER);
         }
 
         /** Tentativo di aprire un'area di framework: deve restare senza effetto. */

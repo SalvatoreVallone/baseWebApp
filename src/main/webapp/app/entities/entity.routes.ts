@@ -6,11 +6,7 @@ const routes: Routes = [
     title: 'userManagement.home.title',
     loadChildren: () => import('./admin/user-management/user-management.routes'),
   },
-  {
-    path: 'authority',
-    title: 'baseWebApp.adminAuthority.home.title',
-    loadChildren: () => import('./admin/authority/authority.routes'),
-  },
+  // B9b: niente rotta 'authority' (generata da JHipster): i ruoli si gestiscono in /admin/roles.
   // jhipster-needle-add-entity-route - JHipster will add entity modules routes here
 ];
 

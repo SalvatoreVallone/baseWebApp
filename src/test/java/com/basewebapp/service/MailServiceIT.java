@@ -19,16 +19,20 @@ import java.net.URL;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.MessageSource;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -61,6 +65,9 @@ class MailServiceIT {
 
     @Autowired
     private MailService mailService;
+
+    @Autowired
+    private MessageSource messageSource;
 
     @BeforeEach
     void setup() {
@@ -187,6 +194,28 @@ class MailServiceIT {
         assertThat(message.getFrom()[0]).hasToString(jHipsterProperties.getMail().getFrom());
         assertThat(message.getContent().toString()).isNotEmpty();
         assertThat(message.getDataHandler().getContentType()).isEqualTo("text/html;charset=UTF-8");
+    }
+
+    /** B11: anche gli utenti salvati senza lingua, o con una che l'app non ha, ricevono le email. */
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(nullValues = "null", value = { "null,en", "zz,en", "it-IT,it" })
+    void testSendEmailToUserWithoutAKnownLanguage(String langKey, String expected) throws Exception {
+        when(javaMailSender.createMimeMessage()).thenAnswer(invocation -> new MimeMessage((Session) null));
+        User user = new User();
+        user.setLangKey(langKey);
+        user.setLogin("john");
+        user.setEmail("john.doe@example.com");
+        mailService.sendPasswordResetMail(user);
+        mailService.sendActivationEmail(user);
+
+        verify(javaMailSender, times(2)).send(messageCaptor.capture());
+        Locale locale = Locale.forLanguageTag(expected);
+        assertThat(messageCaptor.getAllValues().getFirst().getSubject()).isEqualTo(
+            messageSource.getMessage("email.reset.title", null, locale)
+        );
+        assertThat(messageCaptor.getAllValues().getLast().getSubject()).isEqualTo(
+            messageSource.getMessage("email.activation.title", null, locale)
+        );
     }
 
     @Test

@@ -100,4 +100,15 @@ describe('App routes (B7)', () => {
   ])('should not interfere with %s for anonymous visitors', async (url, expected) => {
     expect(await navigateAs(null, url)).toBe(expected);
   });
+
+  // B9b: una rigenerazione di JHipster rimetterebbe le pagine delle authority, i cui pulsanti chiamano API chiuse (405).
+  it('should not have the generated authority pages', async () => {
+    const { default: entityRoutes } = await import('./entities/entity.routes');
+
+    expect(entityRoutes.map(({ path }) => path)).not.toContain('authority');
+  });
+
+  it.each(['/admin/roles', '/admin/roles/new', '/admin/roles/ROLE_C_1/edit'])('should reserve %s to admins', async url => {
+    expect(await navigateAs(user, url)).toBe('/accessdenied');
+  });
 });

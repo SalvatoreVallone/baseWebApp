@@ -1,4 +1,5 @@
-import { Directive, ElementRef, OnChanges, OnDestroy, OnInit, inject, input } from '@angular/core';
+import { Directive, ElementRef, OnChanges, OnDestroy, OnInit, SecurityContext, inject, input } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 
 import { TranslateService } from '@ngx-translate/core';
 import { Subject, takeUntil } from 'rxjs';
@@ -18,6 +19,7 @@ export default class TranslateDirective implements OnChanges, OnInit, OnDestroy 
   private readonly directiveDestroyed = new Subject();
 
   private readonly el = inject(ElementRef);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly translateService = inject(TranslateService);
 
   ngOnInit(): void {
@@ -44,7 +46,9 @@ export default class TranslateDirective implements OnChanges, OnInit, OnDestroy 
       .pipe(takeUntil(this.directiveDestroyed))
       .subscribe({
         next: value => {
-          this.el.nativeElement.innerHTML = value;
+          // B12: i parametri possono contenere testo scritto da un utente.
+          // eslint-disable-next-line no-restricted-syntax -- HTML sanificato: le traduzioni usano <strong> e link
+          this.el.nativeElement.innerHTML = this.sanitizer.sanitize(SecurityContext.HTML, value);
         },
         error: () => `${translationNotFoundMessage}[${this.jhiTranslate()}]`,
       });

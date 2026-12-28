@@ -3,14 +3,17 @@
 #
 #   verifica-consumer.sh <cartella del consumer>
 #
-#   FASI="ac8 ac9 ac11 ac10"   fasi da eseguire, in quest'ordine (default: tutte). AC10 per ultima:
-#                              importa le entità di esempio e modifica il consumer.
+#   FASI="ac8 permessi ac9 ac11 ac10"   fasi da eseguire, in quest'ordine (default: tutte). AC10 per ultima:
+#                                       importa le entità di esempio e modifica il consumer.
 #
-# - AC8  backend: checkstyle (nohttp) e verify completo con Docker, test chiave presenti e verdi.
+# - AC8  backend: checkstyle (nohttp e regole Java) e verify completo con Docker, test chiave presenti e verdi.
+# - permessi  i test dei ruoli restano verdi in un'app con permessi e ruoli iniziali propri (B9b); la
+#        configurazione di prova si cancella alla fine.
 # - AC9  frontend: npm ci, lint, prettier, test, build di produzione, controllo i18n --rigoroso.
 # - AC11 immagine Jib (-Pprod) e compose di produzione (Caddy + app + Postgres), smoke-test.sh e
 #        titolo della pagina, come il job pr-scenarios di image.yml.
-# - AC10 prima entità: JDL di esempio di docs/guida-entita-jdl.md §2, verify con i test generati;
+# - AC10 prima entità: JDL di esempio di docs/guida-entita-jdl.md §2, script che completa il codice
+#        generato (tools/regole-java, B12) e regole Java, verify con i test generati;
 #        poi, tolta l'annotazione da Invoice, JdlEntityAuthorityTest deve fallire nominando Invoice.
 #
 # Richiede Java 21, Node 24, Docker, jq, curl, openssl e, per AC11, almeno un commit nel consumer.
@@ -23,7 +26,7 @@ if [ $# -ne 1 ] || [ ! -f "$1/.basewebapp.json" ]; then
 fi
 consumer="$(cd "$1" && pwd)"
 cd "$consumer"
-fasi="${FASI:-ac8 ac9 ac11 ac10}"
+fasi="${FASI:-ac8 permessi ac9 ac11 ac10}"
 
 base_name="$(jq -r .baseName .basewebapp.json)"
 package_name="$(jq -r .packageName .basewebapp.json)"
@@ -68,10 +71,57 @@ riepilogo_test() {
 ac8() {
     passo "AC8 checkstyle (nohttp)"
     ./mvnw -ntp checkstyle:check
+    passo "AC8 regole Java"
+    ./mvnw -ntp checkstyle:check@regole-java
     passo "AC8 verify completo"
     ./mvnw "${mvn_args[@]}" verify
     riepilogo_test
-    for t in TechnicalStructureTest ApiAuthorizationMatrixIT ApiAuthorizationMatrixSelfTestIT JdlEntityAuthorityTest AiMlStarterIT; do
+    for t in TechnicalStructureTest SecurityRulesTest ApiAuthorizationMatrixIT ApiAuthorizationMatrixSelfTestIT JdlEntityAuthorityTest AiMlStarterIT; do
+        test_verde "$t"
+    done
+}
+
+# Cancella la configurazione di prova dei permessi (anche in caso di errore): non deve restare nel consumer.
+prova_permessi="src/main/java/$(tr . / <<< "$package_name")/config/ProvaPermessiConfiguration.java"
+togli_prova_permessi() {
+    rm -f "$consumer/$prova_permessi"
+}
+
+permessi() {
+    passo "Permessi e ruoli iniziali propri"
+    trap togli_prova_permessi EXIT
+    cat > "$prova_permessi" << EOF
+package $package_name.config;
+
+import $package_name.security.access.InitialRole;
+import $package_name.security.access.PermissionContributor;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+class ProvaPermessiConfiguration {
+
+    @Bean
+    PermissionContributor provaPermissions() {
+        return registry -> registry.area("test").permission("read").permission("write");
+    }
+
+    @Bean
+    InitialRole provaStaff() {
+        return InitialRole.of("staff", "Staff", "test.read", "test.write");
+    }
+
+    @Bean
+    InitialRole provaCook() {
+        return InitialRole.of("cook", "Cook", "test.read").withParent("staff");
+    }
+}
+EOF
+    ./mvnw "${mvn_args[@]}" -DskipUTs -Dcheckstyle.skip test-compile failsafe:integration-test failsafe:verify \
+        -Dit.test=RoleResourceIT,InitialRolesIT,UserAccessIT,ApiAuthorizationMatrixIT
+    togli_prova_permessi
+    trap - EXIT
+    for t in RoleResourceIT InitialRolesIT UserAccessIT ApiAuthorizationMatrixIT; do
         test_verde "$t"
     done
 }
@@ -114,6 +164,7 @@ ac11() {
             echo "ACME_EMAIL=ci@example.org"
             echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)"
             echo "JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET=$(openssl rand -base64 64 | tr -d '\n')"
+            echo "INITIAL_ADMIN_PASSWORD=$(openssl rand -hex 16)"
         } > "$prod/.env"
     )
     trap arresta_compose EXIT
@@ -129,7 +180,7 @@ ac11() {
     done
     [[ "$(curl -sfk https://localhost/management/health || true)" == *'"status":"UP"'* ]] || errore "l'app non risponde dietro Caddy dopo ${i} s"
     passo "AC11 smoke test"
-    bash "$prod/smoke-test.sh" https://localhost --insecure
+    bash "$prod/smoke-test.sh" https://localhost --insecure --default-accounts
     passo "AC11 titolo della pagina"
     local titolo
     titolo="$(curl -sfk https://localhost/ | grep -o '<title>[^<]*</title>' | head -n 1)"
@@ -152,10 +203,15 @@ ac10() {
         errore "ApiAuthorizationMatrixIT dichiara eccezioni per le entità generate"
     fi
     grep -rq '"/api/customers"\|/customers' src/main/java --include='CustomerResource.java' || errore "CustomerResource non generato"
+    passo "AC10 codice generato completato (docs/guida-entita-jdl.md §3) e regole Java"
+    node tools/regole-java/completa-generato.mjs > "$consumer/target/completati.txt"
+    [ -s "$consumer/target/completati.txt" ] || errore "completa-generato.mjs non ha cambiato nessun file"
+    xargs npx --no-install prettier --write < "$consumer/target/completati.txt"
+    ./mvnw -ntp checkstyle:check@regole-java
     passo "AC10 verify con le entità"
     ./mvnw "${mvn_args[@]}" verify
     riepilogo_test
-    for t in CustomerResourceIT InvoiceResourceIT ApiAuthorizationMatrixIT JdlEntityAuthorityTest; do
+    for t in CustomerResourceIT InvoiceResourceIT SecurityRulesTest ApiAuthorizationMatrixIT JdlEntityAuthorityTest; do
         test_verde "$t"
     done
     passo "AC10 senza @EntityAuthority su Invoice, JdlEntityAuthorityTest deve fallire"
@@ -174,7 +230,7 @@ ac10() {
 
 for fase in $fasi; do
     case "$fase" in
-        ac8 | ac9 | ac10 | ac11) "$fase" ;;
+        ac8 | permessi | ac9 | ac10 | ac11) "$fase" ;;
         *) errore "fase sconosciuta: $fase" ;;
     esac
 done

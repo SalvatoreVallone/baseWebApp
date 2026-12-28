@@ -22,7 +22,7 @@ on:
       default-accounts:
         description: Verifica che admin/admin e user/user siano rifiutati
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read

@@ -5,6 +5,7 @@ import com.basewebapp.repository.UserRepository;
 import com.basewebapp.security.SecurityUtils;
 import com.basewebapp.service.MailService;
 import com.basewebapp.service.UserService;
+import com.basewebapp.service.dto.AccountDTO;
 import com.basewebapp.service.dto.AdminUserDTO;
 import com.basewebapp.service.dto.PasswordChangeDTO;
 import com.basewebapp.web.rest.errors.*;
@@ -62,10 +63,10 @@ public class AccountResource {
     }
 
     /**
-     * {@code POST  /register} : register the user.
+     * {@code POST  /register} : register the user, not activated, and send the activation email.
      *
      * @param managedUserVM the managed user View Model.
-     * @throws InvalidPasswordException {@code 400 (Bad Request)} if the password is incorrect.
+     * @throws InvalidPasswordException {@code 400 (Bad Request)} if the length of the password is not valid.
      * @throws EmailAlreadyUsedException {@code 400 (Bad Request)} if the email is already used.
      * @throws LoginAlreadyUsedException {@code 400 (Bad Request)} if the login is already used.
      */
@@ -84,7 +85,7 @@ public class AccountResource {
      * {@code GET  /activate} : activate the registered user.
      *
      * @param key the activation key.
-     * @throws RuntimeException {@code 500 (Internal Server Error)} if the user couldn't be activated.
+     * @throws AccountResourceException {@code 400 (Bad Request)} if nobody has the key, or it has already been used.
      */
     @GetMapping("/activate")
     public void activateAccount(@RequestParam(value = "key") String key) {
@@ -96,26 +97,23 @@ public class AccountResource {
     }
 
     /**
-     * {@code GET  /account} : get the current user.
+     * {@code GET  /account} : get the current user, with the effective roles and permissions.
      *
      * @return the current user.
-     * @throws RuntimeException {@code 500 (Internal Server Error)} if the user couldn't be returned.
+     * @throws AccountResourceException {@code 400 (Bad Request)} if the user no longer exists.
      */
     @GetMapping("/account")
-    public AdminUserDTO getAccount() {
+    public AccountDTO getAccount() {
         LOG.debug("REST request to get account");
-        return userService
-            .getUserWithAuthorities()
-            .map(AdminUserDTO::new)
-            .orElseThrow(() -> new AccountResourceException("User could not be found"));
+        return userService.getAccount().orElseThrow(() -> new AccountResourceException("User could not be found"));
     }
 
     /**
-     * {@code POST  /account} : update the current user information.
+     * {@code POST  /account} : update the current user information. Login, authorities and state in the body are ignored.
      *
-     * @param userDTO the current user information.
+     * @param userDTO the current user information; without an email or a language the current one is kept.
      * @throws EmailAlreadyUsedException {@code 400 (Bad Request)} if the email is already used.
-     * @throws RuntimeException {@code 500 (Internal Server Error)} if the user login wasn't found.
+     * @throws AccountResourceException {@code 400 (Bad Request)} if the user login wasn't found.
      */
     @PostMapping("/account")
     public void saveAccount(@Valid @RequestBody AdminUserDTO userDTO) {
@@ -123,7 +121,8 @@ public class AccountResource {
         String userLogin = SecurityUtils.getCurrentUserLogin().orElseThrow(() ->
             new AccountResourceException("Current user login not found")
         );
-        Optional<User> existingUser = userRepository.findOneByEmailIgnoreCase(userDTO.getEmail());
+        // Email facoltativa: con null la ricerca troverebbe tutti gli utenti senza email.
+        Optional<User> existingUser = Optional.ofNullable(userDTO.getEmail()).flatMap(userRepository::findOneByEmailIgnoreCase);
         if (existingUser.isPresent() && !existingUser.orElseThrow().getLogin().equalsIgnoreCase(userLogin)) {
             throw new EmailAlreadyUsedException();
         }
@@ -144,10 +143,11 @@ public class AccountResource {
      * {@code POST  /account/change-password} : changes the current user's password.
      *
      * @param passwordChangeDto current and new password.
-     * @throws InvalidPasswordException {@code 400 (Bad Request)} if the new password is incorrect.
+     * @throws InvalidPasswordException {@code 400 (Bad Request)} if the current password is wrong or the length of the new one
+     *     is not valid.
      */
     @PostMapping(path = "/account/change-password")
-    public void changePassword(@RequestBody PasswordChangeDTO passwordChangeDto) {
+    public void changePassword(@Valid @RequestBody PasswordChangeDTO passwordChangeDto) {
         LOG.debug("REST request to change password");
         if (isPasswordLengthInvalid(passwordChangeDto.getNewPassword())) {
             throw new InvalidPasswordException();
@@ -156,7 +156,8 @@ public class AccountResource {
     }
 
     /**
-     * {@code POST   /account/reset-password/init} : Send an email to reset the password of the user.
+     * {@code POST   /account/reset-password/init} : Send an email to reset the password of the user. The response is the same if
+     * nobody has that email, or if another one was sent a short time ago, so it does not tell which ones are registered.
      *
      * @param mail the mail of the user.
      */
@@ -169,7 +170,7 @@ public class AccountResource {
         } else {
             // Pretend the request has been successful to prevent checking which emails really exist
             // but log that an invalid attempt has been made
-            LOG.warn("Password reset requested for non existing mail");
+            LOG.warn("Password reset requested for non existing mail, or again too early");
         }
     }
 
@@ -177,11 +178,11 @@ public class AccountResource {
      * {@code POST   /account/reset-password/finish} : Finish to reset the password of the user.
      *
      * @param keyAndPassword the generated key and the new password.
-     * @throws InvalidPasswordException {@code 400 (Bad Request)} if the password is incorrect.
-     * @throws RuntimeException {@code 500 (Internal Server Error)} if the password could not be reset.
+     * @throws InvalidPasswordException {@code 400 (Bad Request)} if the length of the password is not valid.
+     * @throws AccountResourceException {@code 400 (Bad Request)} if nobody has the key, or it has expired.
      */
     @PostMapping(path = "/account/reset-password/finish")
-    public void finishPasswordReset(@RequestBody KeyAndPasswordVM keyAndPassword) {
+    public void finishPasswordReset(@Valid @RequestBody KeyAndPasswordVM keyAndPassword) {
         if (isPasswordLengthInvalid(keyAndPassword.getNewPassword())) {
             throw new InvalidPasswordException();
         }
@@ -195,6 +196,12 @@ public class AccountResource {
         }
     }
 
+    /**
+     * Checks the length of a new password: the minimum in characters, the maximum in bytes, which is what BCrypt reads.
+     *
+     * @param password the password in clear text.
+     * @return true if it is null, empty, too short or too long.
+     */
     private static boolean isPasswordLengthInvalid(String password) {
         return (
             StringUtils.isEmpty(password) ||

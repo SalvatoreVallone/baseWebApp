@@ -70,6 +70,22 @@ class RestInferenceProviderTest {
     }
 
     @Test
+    void shouldKeepANullFieldInRaw() {
+        server.expect(requestTo(BASE_URL + "/infer")).andRespond(
+            withSuccess(
+                """
+                {"predictions":[],"model_version":null}""",
+                MediaType.APPLICATION_JSON
+            )
+        );
+
+        Map<String, Object> raw = provider().infer(InferenceRequest.of("image-classification", Map.of())).raw();
+
+        assertThat(raw).containsOnlyKeys("model_version").containsEntry("model_version", null);
+        assertThatThrownBy(() -> raw.put("altro", 1)).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
     void shouldCallTheConfiguredPathAndSendTheApiKey() {
         config.setPath("/v1/classify");
         config.setApiKeyHeader("X-Model-Key");

@@ -49,15 +49,9 @@
             <span>{{ userManagementRef.lastModifiedDate | formatMediumDatetime }}</span>
           </dd>
 
-          <dt><span jhiTranslate="userManagement.profiles">Profiles</span></dt>
+          <dt><span jhiTranslate="roles.title">Roles</span></dt>
           <dd>
-            <ul class="list-unstyled">
-              @for (authority of userManagementRef.authorities; track $index) {
-                <li>
-                  <span class="badge bg-info">{{ authority }}</span>
-                </li>
-              }
-            </ul>
+            <jhi-role-badges [codes]="userManagementRef.authorities ?? []" [roles]="roles()" />
           </dd>
         </dl>
 

@@ -131,7 +131,8 @@ dell'utente (`sviluppo-autonomo.md` §3.2).
       `Backend (unit + integration)` e `Frontend (prettier, lint, test, build)`.
 - [ ] Pacchetto GHCR: dopo la prima pubblicazione è **pubblico** (`deploy.md` §1); renderlo privato,
       se serve, dalle impostazioni del pacchetto.
-- [ ] Environment e segreti di deploy (`deploy.md`), mai nel repository.
+- [ ] Environment e segreti di deploy (`deploy.md`), mai nel repository. Al primo avvio in produzione serve anche
+      `INITIAL_ADMIN_PASSWORD`, in ogni ambiente con un proprio database (`deploy.md` §1.5).
 - [ ] Verifica locale: `npm ci`, poi `./mvnw -ntp -Dskip.installnodenpm -Dskip.npm verify` (con Docker).
 - [ ] Licenza del consumer: `LICENSE` non è copiata; il README riporta l'attribuzione alla base.
 - [ ] `.claude/`: compilare la sezione *Consumer* di `skills/leggi-docs/indice.md` e, se servono, le
@@ -176,6 +177,34 @@ nel manifest e cancella i file temporanei.
   `config/liquibase/` restano identici; se uno risulta modificato non va committato (`git restore`),
   e in ogni caso il controllo append-only della CI lo fermerebbe. Mai `--recreate-initial-changelog`
   (`guida-entita-jdl.md` §3.1).
+- **Primo aggiornamento con permessi e ruoli (B9b).** Senza un `PermissionContributor` non cambia nulla per gli utenti: la voce
+  *Authority* del menu diventa *Ruoli*. Un'authority creata a mano resta valida e si conserva nella gestione utenti. I form propri
+  che scrivono su `/api/authorities` ricevono `405`. `application.liquibase.async-start: true`, se impostato, va tolto
+  (`sicurezza.md` §4.3). Per usare i permessi: `guida-permessi-ruoli.md`.
+- **Primo aggiornamento con le regole del codice (B12), consumer con entità già generate.** Dopo il
+  merge si esegue `node tools/regole-java/completa-generato.mjs | xargs -r npx prettier --write`, poi
+  `./mvnw checkstyle:check@regole-java`: nel codice proprio i nomi qualificati rimasti si sostituiscono con
+  import e i Javadoc mancanti si scrivono, nella stessa PR. Se `SecurityRulesTest` fallisce si corregge il
+  codice, non la regola. Da qui in poi lo script si esegue dopo ogni `jhipster jdl` (`guida-entita-jdl.md`
+  §3).
+- **Pagine generate (B11).** Dopo ogni `jhipster jdl` si formattano anche quelle:
+  `npx prettier --write 'src/main/webapp/app/entities/**/*.html'` (`guida-entita-jdl.md` §3).
+- **Primo aggiornamento con le correzioni di B11.** Codice del consumer che usa le cache `usersByLogin` e
+  `usersByEmail`, le loro costanti in `UserRepository` o `findOneWithAuthoritiesByEmailIgnoreCase` non compila più: si
+  legge dal database. Un ruolo già salvato con spazi, barre o lettere accentate resta valido, ma non se ne creano altri. Se
+  `login-rate-limit.paths` contiene registrazione o reset, quelle voci si tolgono: hanno un limite proprio
+  (`sicurezza.md` §4.1). I test che chiamano molte volte quei percorsi usano `account-rate-limit.enabled: false`, già nel
+  `application.yml` dei test. Con il primo aggiornamento il controllo append-only copre tutta `config/liquibase/`.
+- **Primo aggiornamento con il controllo degli account predefiniti (B10).** Se l'app è già in produzione e `admin` ha
+  ancora la password predefinita, `INITIAL_ADMIN_PASSWORD` va impostata **prima** di installare la nuova versione, che
+  altrimenti non parte, e sul server va prima aggiornata la cartella `src/main/docker/prod/`: il `compose.yml` di prima non
+  passa la variabile all'app (`deploy.md` §1.5). Anche `src/main/docker/app.yml` la richiede. Sviluppo e test restano con
+  `admin`/`admin`. Il controllo usa codice di B9a: un consumer più vecchio riceve tutto nello stesso aggiornamento.
+  Un consumer che ha tolto o cambiato `admin` o `user` nei CSV di `config/liquibase/data/` deve adattare
+  `DefaultAccountsGuardIT`, che usa gli utenti 1 e 2 con le password predefinite.
+- **`/api/v1/admin/**` riservato agli admin (B12).** Una facciata del consumer sotto quel percorso che
+  serviva a utenti non admin riceve `403` finché un `ApiAuthorizationCustomizer` non apre la sua area
+  (`convenzioni-api.md` §7).
 
 ### 5.1 Conflitti ricorrenti
 
@@ -184,6 +213,8 @@ nel manifest e cancella i file temporanei.
 | `package-lock.json` | Si tiene la versione della base (`git checkout --theirs package-lock.json`) e si rigenera con `npm install` |
 | `.yo-rc.json` | Si tengono `entities` e `lastLiquibaseTimestamp` del consumer (cambiano a ogni entità e changelog incrementale) e il resto della base, compreso `"incrementalChangelog": true` (B8) |
 | `src/main/resources/config/liquibase/master.xml` | Changelog della base e del consumer, in coda: mai riscrivere quelli già applicati (append-only) |
+| `src/main/java/<package>/config/CacheConfiguration.java` | A ogni consumer con entità (B12 ha cambiato la struttura del file). Si tiene la versione della base (`git checkout --theirs <file>`), si riportano prima di `// jhipster-needle-ehcache-add-entry` le righe `createCache(cm, …)` delle proprie entità e collezioni, poi si esegue `completa-generato.mjs` (`guida-entita-jdl.md` §3), che sistema gli import |
+| `src/main/webapp/app/entities/entity.routes.ts` | Al primo aggiornamento con B9b, in un consumer con entità. Si tengono le rotte delle proprie entità e il commento `jhipster-needle-add-entity-route`; si toglie solo il blocco `path: 'authority'`, che la pagina *Ruoli* sostituisce. Se il blocco resta, `app.routes.spec.ts` fallisce |
 | File di framework modificati dal consumer | Meglio non modificarli: il consumer estende con i punti previsti (`ApiAuthorizationCustomizer`, `@ApiV1`, documenti propri). Se capita, si riporta la propria modifica sopra quella della base |
 
 ## 6. Agganciare un consumer copiato a mano
@@ -230,7 +261,7 @@ fallita*: per esempio lo script del ref nuovo si aspetta un file che il commit v
 | ---- | ---- | ------ |
 | `node --test tools/create-app/*.test.mjs` | Validazione, residui, segreti, determinismo, aggiornamento pulito e con conflitto, esclusioni, aggancio; nel consumer `incrementalChangelog`, lo script append-only e il suo passo in `ci.yml` (B8) | In locale e nel job leggero |
 | Job *Create-app (consumer di prova)* di `ci.yml` | Test degli script, creazione di `shopOnlineApp` con il controllo dei residui, compilazione e test unitari, i18n `--rigoroso`, lint del consumer | A ogni PR della base |
-| Workflow `create-app.yml` | `tools/create-app/verifica-consumer.sh`: verify completo con IT, frontend, immagine Jib con compose e smoke test, prima entità con `@EntityAuthority(ROLE_ADMIN)` | A mano, ogni lunedì, sulle PR che toccano `tools/create-app/**` |
+| Workflow `create-app.yml` | `tools/create-app/verifica-consumer.sh`: verify completo con IT, frontend, immagine Jib con compose e smoke test, prima entità con `@EntityAuthority(ROLE_ADMIN)` completata da `completa-generato.mjs` (B12) | A mano, ogni lunedì, sulle PR che toccano `tools/create-app/**` |
 
 In locale, con Docker: `bash tools/create-app/verifica-consumer.sh <cartella>` (fasi scelte con
-`FASI="ac8 ac9 ac11 ac10"`).
+`FASI="ac8 permessi ac9 ac11 ac10"`).

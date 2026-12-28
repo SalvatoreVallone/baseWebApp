@@ -4,6 +4,7 @@ import static org.springframework.security.config.Customizer.withDefaults;
 
 import com.basewebapp.management.SecurityMetersService;
 import com.basewebapp.security.*;
+import com.basewebapp.web.filter.AccountRateLimitFilter;
 import com.basewebapp.web.filter.LoginRateLimitFilter;
 import com.basewebapp.web.filter.SpaWebFilter;
 import com.basewebapp.web.rest.errors.ProblemAccessDeniedHandler;
@@ -37,6 +38,8 @@ public class SecurityConfiguration {
 
     private final LoginRateLimiter loginRateLimiter;
 
+    private final AccountRateLimiter accountRateLimiter;
+
     private final SecurityMetersService securityMetersService;
 
     private final ObjectProvider<ApiAuthorizationCustomizer> apiAuthorizationCustomizers;
@@ -46,22 +49,37 @@ public class SecurityConfiguration {
     public SecurityConfiguration(
         JHipsterProperties jHipsterProperties,
         LoginRateLimiter loginRateLimiter,
+        AccountRateLimiter accountRateLimiter,
         SecurityMetersService securityMetersService,
         ObjectProvider<ApiAuthorizationCustomizer> apiAuthorizationCustomizers,
         JwtAuthenticationConverter jwtAuthenticationConverter
     ) {
         this.jHipsterProperties = jHipsterProperties;
         this.loginRateLimiter = loginRateLimiter;
+        this.accountRateLimiter = accountRateLimiter;
         this.securityMetersService = securityMetersService;
         this.apiAuthorizationCustomizers = apiAuthorizationCustomizers;
         this.jwtAuthenticationConverter = jwtAuthenticationConverter;
     }
 
+    /**
+     * BCrypt encoder: it accepts at most 72 bytes, the reason for {@code ManagedUserVM.PASSWORD_MAX_LENGTH}.
+     *
+     * @return the encoder of the user passwords.
+     */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * Defines the only security chain: response headers, rate limits, access rules and JWT authentication, without
+     * session or cookies. The first matching rule wins: the framework ones come first, then the
+     * {@link ApiAuthorizationCustomizer} beans, then the defaults for {@code /api/v1/**} and {@code /api/**}.
+     *
+     * @param http the builder of the chain, provided by Spring Security.
+     * @return the security chain.
+     */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) {
         var authenticationEntryPoint = new ProblemAuthenticationEntryPoint();
@@ -71,6 +89,8 @@ public class SecurityConfiguration {
             // Hardening B2b: rate limit sui tentativi di autenticazione (brute-force /
             // credential stuffing). Vedi docs/sicurezza.md.
             .addFilterAfter(new LoginRateLimitFilter(loginRateLimiter, securityMetersService), BasicAuthenticationFilter.class)
+            // Hardening B11: registrazione, reset e cambio password, con un conteggio separato dal login.
+            .addFilterAfter(new AccountRateLimitFilter(accountRateLimiter, securityMetersService), BasicAuthenticationFilter.class)
             .headers(headers ->
                 headers
                     .contentSecurityPolicy(csp -> csp.policyDirectives(jHipsterProperties.getSecurity().getContentSecurityPolicy()))
@@ -106,6 +126,9 @@ public class SecurityConfiguration {
                     // Vedi docs/sicurezza.md.
                     .requestMatchers("/api/account/**").authenticated()
                     .requestMatchers(HttpMethod.GET, "/api/users").hasAuthority(AuthoritiesConstants.ADMIN)
+                    // B9b: ruoli e permessi li gestisce solo un amministratore; qui, e non fra i default, perché
+                    // un customizer di un consumer non possa aprirli. Vedi docs/sicurezza.md §4.3.
+                    .requestMatchers("/api/v1/roles/**", "/api/v1/permissions/**").hasAuthority(AuthoritiesConstants.ADMIN)
                     // Hardening B7: documentazione OpenAPI e actuator prima delle regole dei consumer,
                     // che quindi non possono aprirli. Vedi docs/sicurezza.md.
                     .requestMatchers("/v3/api-docs/**").hasAuthority(AuthoritiesConstants.ADMIN)
@@ -122,6 +145,9 @@ public class SecurityConfiguration {
                 // prettier-ignore
                 authz
                     .requestMatchers(HttpMethod.GET, "/api/v1/version").permitAll()
+                    // B12: una facciata admin senza @PreAuthorize nasce chiusa; un customizer può
+                    // aprirne una singola area. Vedi docs/convenzioni-api.md §7.
+                    .requestMatchers("/api/v1/admin/**").hasAuthority(AuthoritiesConstants.ADMIN)
                     .requestMatchers("/api/v1/**").authenticated()
                     // Hardening B7: default sicuro per i CRUD generati da JHipster (/api/<entità>):
                     // solo ADMIN, anche per un'entità senza @EntityAuthority. Vedi docs/sicurezza.md.
@@ -145,6 +171,9 @@ public class SecurityConfiguration {
      * B9: login, registrazione, attivazione e reset della password ignorano il token. Il frontend lo
      * allega a ogni richiesta: senza, un token non più valido (scaduto, utente disattivato o
      * cancellato) farebbe rispondere {@code 401} anche a chi sta facendo un nuovo login.
+     *
+     * @return il resolver, che per quei percorsi non trova mai un token e per gli altri legge l'header
+     *     {@code Authorization}
      */
     private static BearerTokenResolver bearerTokenResolver() {
         var paths = PathPatternRequestMatcher.withDefaults();

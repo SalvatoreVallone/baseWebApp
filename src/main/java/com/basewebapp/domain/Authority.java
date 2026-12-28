@@ -1,7 +1,13 @@
 package com.basewebapp.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
@@ -25,6 +31,8 @@ public class Authority implements Serializable, Persistable<String> {
 
     @NotNull
     @Size(max = 50)
+    // B11: il nome va nell'indirizzo dell'API: vuoto, con spazi, barre o di soli punti l'authority non si potrebbe più cancellare.
+    @Pattern(regexp = "^[_.-]*[A-Za-z0-9][A-Za-z0-9_.-]*$")
     @Id
     @Column(name = "name", length = 50, nullable = false)
     private String name;
@@ -48,6 +56,7 @@ public class Authority implements Serializable, Persistable<String> {
         this.name = name;
     }
 
+    /** Called by JPA after the authority is read or inserted: from now on it is no longer new. */
     @PostLoad
     @PostPersist
     public void updateEntityState() {
@@ -66,6 +75,12 @@ public class Authority implements Serializable, Persistable<String> {
         return !this.isPersisted;
     }
 
+    /**
+     * Marks the authority as already in the database, so that saving it again updates the row instead of inserting it: the
+     * id is the name, always present, and does not tell the two cases apart.
+     *
+     * @return this authority, to chain calls.
+     */
     public Authority setIsPersisted() {
         this.isPersisted = true;
         return this;

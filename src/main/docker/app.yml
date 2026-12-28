@@ -11,6 +11,7 @@ services:
       - SPRING_DATASOURCE_USERNAME=baseWebApp
       - SPRING_DATASOURCE_PASSWORD=
       - SPRING_LIQUIBASE_URL=jdbc:postgresql://postgresql:5432/baseWebApp
+      - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD:?set INITIAL_ADMIN_PASSWORD, at least 12 characters (docs/deploy.md)}
     ports:
       - 127.0.0.1:8080:8080
     healthcheck:

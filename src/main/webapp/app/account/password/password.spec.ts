@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { HttpResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { of, throwError } from 'rxjs';
@@ -101,5 +101,24 @@ describe('Password', () => {
     expect(comp.doNotMatch()).toBe(false);
     expect(comp.success()).toBe(false);
     expect(comp.error()).toBe(true);
+    expect(comp.rateLimited()).toBe(false);
+  });
+
+  it('should notify of the rate limit instead of the generic error', () => {
+    vi.spyOn(service, 'save').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+
+    comp.changePassword();
+
+    expect(comp.rateLimited()).toBe(true);
+    expect(comp.error()).toBe(false);
+  });
+
+  it.each(['newPassword', 'confirmPassword'] as const)('should limit %s to 72 bytes', field => {
+    const control = comp.passwordForm.controls[field];
+
+    control.setValue('a'.repeat(72));
+    expect(control.valid).toBe(true);
+    control.setValue('è'.repeat(40));
+    expect(control.hasError('maxlength')).toBe(true);
   });
 });

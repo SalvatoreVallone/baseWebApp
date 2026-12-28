@@ -7,6 +7,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class ConsumerCheckApplication {
 
+    /**
+     * Avvia l'applicazione.
+     *
+     * @param args argomenti della riga di comando, passati a Spring Boot
+     */
     public static void main(String[] args) {
         SpringApplication.run(ConsumerCheckApplication.class, args);
     }

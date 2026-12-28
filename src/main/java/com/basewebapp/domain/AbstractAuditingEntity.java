@@ -25,6 +25,11 @@ public abstract class AbstractAuditingEntity<T> implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /**
+     * Gets the primary key.
+     *
+     * @return the id, null if the entity has not been saved yet and the database assigns it.
+     */
     public abstract T getId();
 
     @CreatedBy

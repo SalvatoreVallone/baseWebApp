@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Controllo append-only dei changelog Liquibase (B8): fallisce se il ramo, rispetto al ref di
-// confronto, modifica, cancella o rinomina un changelog o un CSV già presente, o se toglie o cambia
-// righe di master.xml. I file nuovi e le righe aggiunte a master.xml, in qualunque punto, sono
+// confronto, modifica, cancella o rinomina un file già presente sotto config/liquibase/ (changelog, CSV e
+// qualunque altro, in ogni sottocartella), o se toglie o cambia righe di master.xml. I file nuovi e le righe aggiunte a master.xml, in qualunque punto, sono
 // ammessi. Solo moduli di Node.
 //
 //   node tools/liquibase/controlla-append-only.mjs --base <ref>
 //
 // Il confronto è col merge-base (diff a tre punti): un changelog aggiunto nel ramo e corretto dopo
-// è ammesso. Protetti anche i CSV di config/liquibase/data/, caricati dal changelog iniziale.
+// è ammesso. Si confronta il contenuto: un cambio dei soli permessi non conta. Un changelog incluso da
+// fuori config/liquibase/ non è controllato: tenerli tutti lì sotto.
 // Le deroghe stanno in tools/liquibase/eccezioni-append-only.json, con il motivo e il blob git del
 // file in HEAD: valgono solo per quella versione del file, e una voce che non deroga niente dà solo un avviso.
 // Uscita: 0 nessuna violazione, 1 violazioni, 2 errore d'uso o di git. Guida: docs/guida-entita-jdl.md §3.
@@ -17,7 +18,8 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const LIQUIBASE = 'src/main/resources/config/liquibase';
-export const CARTELLE_PROTETTE = [`${LIQUIBASE}/changelog/`, `${LIQUIBASE}/fake-data/`, `${LIQUIBASE}/data/`];
+export const CARTELLA_PROTETTA = `${LIQUIBASE}/`;
+/** L'unico file che si può modificare, aggiungendo righe. */
 export const MASTER = `${LIQUIBASE}/master.xml`;
 export const FILE_ECCEZIONI = 'tools/liquibase/eccezioni-append-only.json';
 
@@ -113,18 +115,24 @@ export function applicaEccezioni(radice, tutte, eccezioni) {
   return { violazioni, derogate, avvisi };
 }
 
-/** File protetti modificati, cancellati, rinominati o cambiati di tipo fra il merge-base e HEAD. */
+/**
+ * File protetti modificati, cancellati, rinominati o cambiati di tipo fra il merge-base e HEAD. Con --raw git dà anche
+ * i blob: uno stato M con lo stesso blob è un cambio dei soli permessi.
+ */
 function fileToccati(radice, base) {
-  const out = gitOk(radice, 'diff', '--name-status', '-z', '-M', '--diff-filter=MDRT', `${base}...HEAD`, '--', ...CARTELLE_PROTETTE);
+  const args = ['--raw', '--no-abbrev', '-z', '-M', '--diff-filter=MDRT', `${base}...HEAD`, '--', CARTELLA_PROTETTA, `:(exclude)${MASTER}`];
+  const out = gitOk(radice, 'diff', ...args);
   const campi = out.split('\0').filter(Boolean);
   const violazioni = [];
   for (let i = 0; i < campi.length;) {
-    const stato = campi[i++].charAt(0);
+    // ":<permessi> <permessi> <blob> <blob> <stato>"
+    const [, , blobPrima, blobDopo, codice] = campi[i++].split(' ');
+    const stato = codice.charAt(0);
     const file = campi[i++];
     if (stato === 'R') {
       const nuovo = campi[i++];
       violazioni.push({ file, motivo: `${MOTIVI.R} in ${nuovo}` });
-    } else {
+    } else if (stato !== 'M' || blobPrima !== blobDopo) {
       violazioni.push({ file, motivo: MOTIVI[stato] });
     }
   }

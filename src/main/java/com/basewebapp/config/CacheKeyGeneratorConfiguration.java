@@ -24,6 +24,12 @@ public class CacheKeyGeneratorConfiguration {
         this.buildProperties = buildProperties;
     }
 
+    /**
+     * Generator of cache keys that start with the git commit or the build data, so that different versions of the
+     * application do not share entries. It is not the default one: a cached method uses it only if it names it.
+     *
+     * @return the key generator; without git and build data the prefix is random.
+     */
     @Bean
     public KeyGenerator keyGenerator() {
         return new PrefixedKeyGenerator(this.gitProperties, this.buildProperties);

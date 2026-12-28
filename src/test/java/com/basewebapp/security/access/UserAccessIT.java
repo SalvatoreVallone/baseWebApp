@@ -69,8 +69,14 @@ import tools.jackson.databind.ObjectMapper;
  */
 @AutoConfigureMockMvc
 @IntegrationTest
-// Le prove di concorrenza tengono aperte più transazioni: il pool dei test ha una sola connessione.
-@TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=5")
+@TestPropertySource(
+    properties = {
+        // Le prove di concorrenza tengono aperte più transazioni: il pool dei test ha una sola connessione.
+        "spring.datasource.hikari.maximum-pool-size=5",
+        // B11: come in application.yml, che nei test non si legge: senza, i dati vecchi non si vedrebbero.
+        "spring.jpa.properties.hibernate.cache.use_second_level_cache=true",
+    }
+)
 class UserAccessIT {
 
     private static final String PREFIX = "b9-";
@@ -122,7 +128,7 @@ class UserAccessIT {
     @BeforeEach
     void init() {
         transaction = new TransactionTemplate(transactionManager);
-        initialAdmins = userAccessRepository.findActiveUserIdsByAuthority(AuthoritiesConstants.ADMIN);
+        initialAdmins = userAccessRepository.findActiveAdminIds();
     }
 
     @AfterEach
@@ -263,6 +269,26 @@ class UserAccessIT {
         call(AUTHENTICATED, token).andExpect(status().isUnauthorized());
     }
 
+    /** B11: la pulizia notturna ha già letto l'utente quando questi apre il link. */
+    @Test
+    void activationShouldWinOverConcurrentCleanup() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.USER);
+        setActivated(List.of(alice.getId()), false);
+        saveActivationKey(alice, ACTIVATION_KEY, Instant.now().minus(4, ChronoUnit.DAYS));
+
+        CompletableFuture<Void> cleanup = transaction.execute(status -> {
+            assertThat(userService.activateRegistration(ACTIVATION_KEY)).isPresent();
+            userRepository.flush();
+            return startBlocked(() -> {
+                userService.removeNotActivatedUsers();
+                return null;
+            });
+        });
+        cleanup.get(10, TimeUnit.SECONDS);
+
+        assertStored(alice, true, AuthoritiesConstants.USER);
+    }
+
     // --- Cache: numero di letture (AC4) e richieste durante la modifica (R3)
 
     @Test
@@ -303,14 +329,11 @@ class UserAccessIT {
     static Stream<Arguments> userWrites() {
         BiConsumer<UserService, User> changePassword = (service, user) -> service.changePassword(PASSWORD, "b9-new-password");
         BiConsumer<UserService, User> updateAccount = (service, user) -> service.updateUser("New", "Name", user.getEmail(), "it", null);
-        BiConsumer<UserService, User> requestReset = (service, user) ->
-            assertThat(service.requestPasswordReset(user.getEmail())).isPresent();
         BiConsumer<UserService, User> completeReset = (service, user) ->
             assertThat(service.completePasswordReset("b9-new-password", RESET_KEY)).isPresent();
         return Stream.of(
             Arguments.of("changePassword", changePassword),
             Arguments.of("updateUser", updateAccount),
-            Arguments.of("requestPasswordReset", requestReset),
             Arguments.of("completePasswordReset", completeReset)
         );
     }
@@ -345,6 +368,25 @@ class UserAccessIT {
             SecurityContextHolder.clearContext();
         }
 
+        assertStored(alice, false, AuthoritiesConstants.USER);
+        call(AUTHENTICATED, token).andExpect(status().isUnauthorized());
+    }
+
+    /** Come sopra, ma la richiesta di reset blocca la riga (B11): la disattivazione aspetta e poi vale. */
+    @Test
+    void resetRequestShouldNotUndoAConcurrentDeactivation() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER);
+        String token = login(ALICE);
+        AdminUserDTO deactivated = dto(alice);
+        deactivated.setActivated(false);
+        deactivated.setAuthorities(Set.of(AuthoritiesConstants.USER));
+
+        CompletableFuture<Optional<AdminUserDTO>> deactivation = transaction.execute(status -> {
+            assertThat(userService.requestPasswordReset(alice.getEmail())).isPresent();
+            return startBlocked(() -> userService.updateUser(deactivated));
+        });
+
+        assertThat(deactivation.get(10, TimeUnit.SECONDS)).isPresent();
         assertStored(alice, false, AuthoritiesConstants.USER);
         call(AUTHENTICATED, token).andExpect(status().isUnauthorized());
     }
@@ -417,39 +459,60 @@ class UserAccessIT {
         assertStored(alice, false, AuthoritiesConstants.USER);
     }
 
-    // --- Cache usersByLogin e usersByEmail
+    // --- Dati dell'account sempre dal database
 
     @Test
-    void readDuringTheUpdateShouldNotKeepTheOldUserInCache() throws Exception {
+    void readDuringTheUpdateShouldNotKeepTheOldUser() throws Exception {
         User alice = createUser(ALICE, AuthoritiesConstants.USER);
         String token = login(ALICE);
 
         transaction.executeWithoutResult(status -> {
             update(alice, dto -> dto.setFirstName("New"));
             userRepository.flush();
-            inAnotherTransaction(() -> {
-                assertThat(statusOf("/api/account", token)).isEqualTo(200);
-                assertThat(userRepository.findOneWithAuthoritiesByEmailIgnoreCase(alice.getEmail())).isPresent();
-            });
+            inAnotherTransaction(() -> assertThat(statusOf("/api/account", token)).isEqualTo(200));
         });
 
         call("/api/account", token).andExpect(jsonPath("$.firstName").value("New"));
-        assertThat(userRepository.findOneWithAuthoritiesByEmailIgnoreCase(alice.getEmail()).orElseThrow().getFirstName()).isEqualTo("New");
     }
 
-    /** Il login non legge le cache: nemmeno una voce vecchia fa passare password o stato precedenti. */
+    /** B11: una modifica fatta da un'altra istanza, o a mano nel database, si vede alla richiesta successiva. */
+    @Test
+    void accountShouldShowAChangeMadeOutsideTheApplication() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER);
+        String token = login(ALICE);
+        for (String path : List.of("/api/account", "/api/admin/users/" + ALICE)) {
+            call(path, token).andExpect(status().isOk()).andExpect(jsonPath("$.authorities.length()").value(2));
+        }
+
+        transaction.executeWithoutResult(status -> {
+            jdbcTemplate.update("update jhi_user set first_name = 'Outside' where id = ?", alice.getId());
+            jdbcTemplate.update(
+                "delete from jhi_user_authority where user_id = ? and authority_name = ?",
+                alice.getId(),
+                AuthoritiesConstants.USER
+            );
+        });
+
+        for (String path : List.of("/api/account", "/api/admin/users/" + ALICE)) {
+            call(path, token).andExpect(jsonPath("$.firstName").value("Outside")).andExpect(jsonPath("$.authorities.length()").value(1));
+        }
+    }
+
+    /** Il login non legge le cache: nemmeno quella di Hibernate fa passare password o stato precedenti. */
     @Test
     void staleCacheShouldNotAcceptOldCredentials() throws Exception {
         User alice = createUser(ALICE, AuthoritiesConstants.USER);
-        fillUserCaches(alice);
+        assertThat(userRepository.findById(alice.getId())).isPresent();
         transaction.executeWithoutResult(status ->
-            userRepository.findById(alice.getId()).orElseThrow().setPassword(passwordEncoder.encode("b9-new-password"))
+            jdbcTemplate.update(
+                "update jhi_user set password_hash = ? where id = ?",
+                passwordEncoder.encode("b9-new-password"),
+                alice.getId()
+            )
         );
 
-        // Scrittura diretta: le cache hanno ancora la password vecchia.
-        assertThat(
-            passwordEncoder.matches(PASSWORD, userRepository.findOneWithAuthoritiesByLogin(ALICE).orElseThrow().getPassword())
-        ).isTrue();
+        // Scrittura diretta: la cache di secondo livello ha ancora la password vecchia.
+        assertThat(passwordEncoder.matches(PASSWORD, userRepository.findById(alice.getId()).orElseThrow().getPassword())).isTrue();
         tryLogin(ALICE, PASSWORD).andExpect(status().isUnauthorized());
         tryLogin(alice.getEmail(), PASSWORD).andExpect(status().isUnauthorized());
         tryLogin(alice.getEmail(), "b9-new-password").andExpect(status().isOk());
@@ -480,10 +543,18 @@ class UserAccessIT {
         deactivated.setActivated(false);
         expectLastAdminProblem(putUser(deactivated, token));
 
+        // B11: senza ruoli nel corpo restano quelli attuali, quindi anche il controllo.
+        deactivated.setAuthorities(null);
+        expectLastAdminProblem(putUser(deactivated, token));
+
         expectLastAdminProblem(mvc.perform(delete("/api/admin/users/{login}", ALICE).header(AUTHORIZATION, BEARER + token)));
 
-        expectLastAdminProblem(
-            mvc.perform(delete("/api/authorities/{id}", AuthoritiesConstants.ADMIN).header(AUTHORIZATION, BEARER + token))
+        // B9b: le scritture sulle authority sono chiuse, ROLE_ADMIN non si elimina nemmeno da /api/v1/roles.
+        mvc.perform(delete("/api/authorities/{id}", AuthoritiesConstants.ADMIN).header(AUTHORIZATION, BEARER + token)).andExpect(
+            status().isMethodNotAllowed()
+        );
+        mvc.perform(delete("/api/v1/roles/{code}", AuthoritiesConstants.ADMIN).header(AUTHORIZATION, BEARER + token)).andExpect(
+            status().isConflict()
         );
 
         assertThat(activeAdmins()).containsExactly(alice.getId());
@@ -606,7 +677,7 @@ class UserAccessIT {
     }
 
     private List<Long> activeAdmins() {
-        return userAccessRepository.findActiveUserIdsByAuthority(AuthoritiesConstants.ADMIN);
+        return userAccessRepository.findActiveAdminIds();
     }
 
     private static LoginVM credentials(String login) {
@@ -680,11 +751,6 @@ class UserAccessIT {
         List<UserAccessRow> rows = userAccessRepository.findAccessRows(user.getId());
         assertThat(rows).extracting(UserAccessRow::getAuthority).containsExactlyInAnyOrder(authorities);
         assertThat(rows).extracting(UserAccessRow::getActivated).containsOnly(activated);
-    }
-
-    private void fillUserCaches(User user) {
-        assertThat(userRepository.findOneWithAuthoritiesByLogin(user.getLogin())).isPresent();
-        assertThat(userRepository.findOneWithAuthoritiesByEmailIgnoreCase(user.getEmail())).isPresent();
     }
 
     private ResultActions tryLogin(String username, String password) throws Exception {

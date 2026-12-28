@@ -10,6 +10,11 @@ import { serverApiUrl } from 'app/config';
 import { Account } from './account.model';
 import { StateStorageService } from './state-storage.service';
 
+function hasSameAccess(first: Account, second: Account): boolean {
+  const access = ({ authorities, permissions }: Account): string => [...authorities, '', ...(permissions ?? [])].sort().join(' ');
+  return access(first) === access(second);
+}
+
 @Service()
 export class AccountService {
   private readonly userIdentity = signal<Account | null>(null);
@@ -42,6 +47,34 @@ export class AccountService {
       authorities = [authorities];
     }
     return userIdentity.authorities.some((authority: string) => authorities.includes(authority));
+  }
+
+  /**
+   * B9b: se l'utente corrente ha almeno uno dei permessi (es. `invoices.read`). Un amministratore li ha tutti.
+   * Serve a mostrare o nascondere: l'accesso vero lo decide il backend.
+   */
+  hasPermission(permissions: string[] | string): boolean {
+    const granted = this.userIdentity()?.permissions ?? [];
+    return (Array.isArray(permissions) ? permissions : [permissions]).some(permission => granted.includes(permission));
+  }
+
+  /**
+   * B9b: rilegge ruoli e permessi, che un amministratore può cambiare mentre la sessione è aperta. L'account si sostituisce
+   * solo se sono cambiati: chi reagisce al suo cambio con una richiesta rifiutata non entra in un ciclo.
+   */
+  refreshAccess(): void {
+    this.fetch().subscribe({
+      next: account => {
+        const current = this.userIdentity();
+        if (current?.login === account.login && !hasSameAccess(current, account)) {
+          this.accountCache$ = of(account);
+          this.authenticate(account);
+        }
+      },
+      error() {
+        // Resta l'account di prima: un 401 lo gestisce la prossima richiesta.
+      },
+    });
   }
 
   identity(force?: boolean): Observable<Account | null> {

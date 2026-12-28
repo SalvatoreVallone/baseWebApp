@@ -1,0 +1,26 @@
+.role-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.role-text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+/* I ruoli sotto un altro: rientro e linea, stretti sul telefono perché restino leggibili anche i livelli profondi. */
+.role-tree .role-tree {
+  border-inline-start: 2px solid #adb5bd;
+  margin-inline-start: 0.25rem;
+  padding-inline-start: 0.5rem;
+}
+
+@media screen and (min-width: 768px) {
+  .role-tree .role-tree {
+    margin-inline-start: 1rem;
+    padding-inline-start: 1rem;
+  }
+}

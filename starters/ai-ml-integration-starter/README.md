@@ -16,7 +16,7 @@ deployment.
 | Coordinate    | `io.github.salvatorevallone.basewebapp:ai-ml-integration-starter:0.1.0`, su **Maven Central**                           |
 | Package Java  | `com.basewebapp.platform.ai` (indipendente dal groupId)                                                                 |
 | Java          | 21                                                                                                                      |
-| Spring Boot   | 4.2.1 dalla prossima versione; la 0.1.0 è compilata con la 4.1.3                                                        |
+| Spring Boot   | 4.2.1 dalla `0.1.1`; la 0.1.0 è compilata con la 4.1.3                                                                  |
 | Licenza       | [Apache-2.0](../../LICENSE)                                                                                             |
 | Versionamento | SemVer, ancora `0.x` (vedi [Versioni](#versioni-semver-0x)). Novità di ogni versione nel [`CHANGELOG.md`](CHANGELOG.md) |
 
@@ -79,6 +79,11 @@ platform:
         api-key: ${ML_API_KEY:} # mai committare la chiave
 ```
 
+**Tempi di attesa.** Dalla `0.1.1` `connect-timeout` e `read-timeout` valgono davvero (la `0.1.0` li ignorava): scaduto
+il tempo la chiamata fallisce con `InferenceException`. `read-timeout` va tarato sul modello: un'inferenza che dura più
+dei 30 secondi predefiniti fallisce finché non lo si alza. Per applicarli, gli adapter usano un proprio client HTTP: una
+request factory impostata sul `RestClient.Builder` dell'applicazione non vale per loro, mentre intercettori e header sì.
+
 Si possono configurare più provider REST contemporaneamente (uno per chiave sotto
 `platform.ai.rest`) e combinarli con provider propri dell'applicazione.
 
@@ -101,7 +106,7 @@ Risposta attesa: un array `predictions` di oggetti con `label` e `score`.
 { "predictions": [{ "label": "cat", "score": 0.93 }], "model_version": "1.2.0" }
 ```
 
-I campi fuori contratto (qui `model_version`) restano leggibili in `InferenceResponse.raw()`. Un
+I campi fuori contratto (qui `model_version`) restano leggibili in `InferenceResponse.raw()`, anche se null. Un
 servizio che non rispetta questa forma si integra con un `InferenceProvider` dedicato
 nell'applicazione, senza piegare l'adapter.
 
@@ -275,7 +280,8 @@ bypass vale per tutte le regole di un ruleset:
 
 ### Procedura di una release
 
-1. **PR di versione.** Nel pom la versione passa a `X.Y.Z` (senza `-SNAPSHOT`). Nel
+1. **PR di versione.** Nel pom la versione passa a `X.Y.Z` (senza `-SNAPSHOT`), e in questo README la
+   aggiornano anche la riga _Coordinate_ della tabella iniziale e l'esempio di [Uso](#uso). Nel
    [`CHANGELOG.md`](CHANGELOG.md) la sezione `Unreleased` diventa `[X.Y.Z] - <data>`, con il link al
    tag in fondo. La CI deve essere verde, compreso il job di prova della release. Poi merge su `main`.
    Per la `0.1.0` questa PR è quella di B4b.

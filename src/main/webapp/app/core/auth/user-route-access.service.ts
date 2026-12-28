@@ -13,14 +13,18 @@ export const userRouteAccessService: CanActivateFn = (next: ActivatedRouteSnapsh
   return accountService.identity().pipe(
     map(account => {
       if (account) {
-        const { authorities } = next.data;
+        // B9b: con `permissions` serve almeno uno di quei permessi; se ci sono anche `authorities`, servono entrambi.
+        const { authorities, permissions } = next.data;
 
-        if (!authorities?.length || accountService.hasAnyAuthority(authorities)) {
+        if (
+          (!authorities?.length || accountService.hasAnyAuthority(authorities)) &&
+          (!permissions?.length || accountService.hasPermission(permissions))
+        ) {
           return true;
         }
 
         if (isDevMode()) {
-          console.error('User does not have any of the required authorities:', authorities);
+          console.error('User does not have any of the required authorities or permissions:', authorities, permissions);
         }
         router.navigate(['accessdenied']);
         return false;

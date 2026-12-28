@@ -84,7 +84,12 @@ jhipster:
 # https://www.jhipster.tech/common-application-properties/
 # ===================================================================
 
-# application:
+application:
+  security:
+    # B11: spento, perché i test chiamano molte volte registrazione e reset dallo stesso indirizzo; lo accende
+    # AccountRateLimitIT.
+    account-rate-limit:
+      enabled: false
 management:
   health:
     mail:

@@ -35,6 +35,22 @@ const routes: Routes = [
     title: 'metrics.title',
     canActivate: [managementEndpointsGuard('metrics')],
   },
+  // B9b: sostituisce la pagina delle authority generata da JHipster, che poteva solo creare codici senza effetto.
+  {
+    path: 'roles',
+    loadComponent: () => import('./roles/list/roles'),
+    title: 'roles.title',
+  },
+  {
+    path: 'roles/new',
+    loadComponent: () => import('./roles/update/role-update'),
+    title: 'roles.create',
+  },
+  {
+    path: 'roles/:code/edit',
+    loadComponent: () => import('./roles/update/role-update'),
+    title: 'roles.editTitle',
+  },
   // jhipster-needle-add-admin-route - JHipster will add admin routes here
 ];
 

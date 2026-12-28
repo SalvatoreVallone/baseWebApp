@@ -1,4 +1,5 @@
 import { MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpErrorResponse } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
@@ -7,8 +8,10 @@ import { FaIconLibrary } from '@fortawesome/angular-fontawesome';
 import { faEye, faPencilAlt, faPlus, faSort, faSortDown, faSortUp, faSync, faTrash } from '@fortawesome/free-solid-svg-icons';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal';
 import { provideTranslateService } from '@ngx-translate/core';
-import { Subject, of } from 'rxjs';
+import { Subject, config, of, throwError } from 'rxjs';
 
+import { RoleService } from 'app/admin/roles/role.service';
+import { sampleRoles } from 'app/admin/roles/role.test-samples';
 import { UserManagementService } from '../service/user-management.service';
 import { sampleWithRequiredData } from '../user-management.test-samples';
 
@@ -27,6 +30,7 @@ describe('UserManagement Management Component', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
+        { provide: RoleService, useValue: { query: () => of(sampleRoles) } },
         provideHttpClientTesting(),
         {
           provide: ActivatedRoute,
@@ -79,6 +83,17 @@ describe('UserManagement Management Component', () => {
     // THEN
     expect(comp.isLoading()).toEqual(false);
     expect(comp.userManagements()[0]).toEqual(expect.objectContaining({ login: 'Ozella.Kertzmann' }));
+  });
+
+  it('should show the names of the roles, without links to the authority pages (B9b)', async () => {
+    fixture.detectChanges();
+    httpMock.expectOne({ method: 'GET' }).flush([{ login: 'Ozella.Kertzmann', authorities: ['ROLE_C_1', 'ROLE_OLD'] }]);
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+
+    const badges = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('jhi-role-badges .badge'));
+    expect(badges.map(badge => badge.textContent.trim())).toEqual(['Manager', 'ROLE_OLD']);
+    expect(fixture.nativeElement.querySelector('a[href^="/authority"]')).toBeNull();
   });
 
   it('should cancel previous requests when loading a new page', async () => {
@@ -162,6 +177,38 @@ describe('UserManagement Management Component', () => {
 
     // THEN
     expect(service.userManagementsParams()).toMatchObject({ sort: ['login,desc'] });
+  });
+
+  describe('setActive', () => {
+    it('should reload the list', () => {
+      vi.spyOn(service, 'update').mockReturnValue(of(sampleWithRequiredData));
+      vi.spyOn(comp, 'load');
+
+      comp.setActive(sampleWithRequiredData, false);
+
+      expect(service.update).toHaveBeenCalledWith({ ...sampleWithRequiredData, activated: false });
+      expect(comp.load).toHaveBeenCalled();
+    });
+
+    it('should not leave an unhandled error when the server refuses', () => {
+      TestBed.tick();
+      httpMock.expectOne({ method: 'GET' }).flush([]);
+      vi.runAllTimers();
+      const onUnhandledError = vi.fn();
+      config.onUnhandledError = onUnhandledError;
+      vi.spyOn(service, 'update').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+      vi.spyOn(comp, 'load');
+
+      try {
+        comp.setActive(sampleWithRequiredData, false);
+        vi.runAllTimers();
+      } finally {
+        config.onUnhandledError = null;
+      }
+
+      expect(onUnhandledError).not.toHaveBeenCalled();
+      expect(comp.load).not.toHaveBeenCalled();
+    });
   });
 
   describe('delete', () => {

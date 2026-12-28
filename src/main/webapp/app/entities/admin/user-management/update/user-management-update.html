@@ -76,8 +76,8 @@
                 >
               }
               @if (emailRef.errors?.maxlength) {
-                <small class="form-text text-danger" jhiTranslate="entity.validation.maxlength" [translateValues]="{ max: '191' }"
-                  >This field cannot be longer than 191 characters.</small
+                <small class="form-text text-danger" jhiTranslate="entity.validation.maxlength" [translateValues]="{ max: '254' }"
+                  >This field cannot be longer than 254 characters.</small
                 >
               }
               @if (emailRef.errors?.email) {
@@ -121,14 +121,42 @@
           }
         </div>
 
-        <div class="mb-3">
-          <label class="form-label" for="field_authority" jhiTranslate="userManagement.profiles">Profiles</label>
-          <select class="form-select" id="field_authority" multiple name="authority" formControlName="authorities">
-            @for (authority of authorities(); track $index) {
-              <option [value]="authority">{{ authority }}</option>
-            }
-          </select>
-        </div>
+        <!-- B9b: caselle al posto dell'elenco a scelta multipla, che perdeva i ruoli non più nell'elenco e mostrava i codici -->
+        <fieldset class="mb-3" data-cy="userRoles">
+          <legend class="form-label fs-6 mb-2" jhiTranslate="roles.title">Roles</legend>
+          @if (rolesUnavailable()) {
+            <div class="alert alert-warning" role="status" jhiTranslate="roles.unavailable">
+              The list of roles is not available right now. The user's roles stay as they are.
+            </div>
+          }
+          @for (choice of roleChoices(); track choice.code; let index = $index) {
+            <div class="form-check" [style.margin-inline-start.rem]="choice.depth">
+              <input
+                type="checkbox"
+                class="form-check-input"
+                data-cy="userRole"
+                [id]="'role_' + index"
+                [attr.data-role]="choice.code"
+                [attr.aria-describedby]="'role_admin_' + index + ' role_help_' + index"
+                [checked]="editForm.controls.authorities.value?.includes(choice.code)"
+                (change)="toggleRole(choice.code, roleBox.checked)"
+                #roleBox
+              />
+              <label class="form-check-label text-break" [for]="'role_' + index">{{ choice.code | roleName: roles() }}</label>
+              @if (choice.role?.administrator) {
+                <span class="badge bg-warning text-dark ms-1" [id]="'role_admin_' + index" jhiTranslate="roles.administratorBadge"
+                  >Can do everything</span
+                >
+              }
+              <div class="small text-body-secondary text-break" [id]="'role_help_' + index">
+                @if (!choice.role) {
+                  <span jhiTranslate="roles.technicalRole">Technical role, not listed on the Roles page</span>
+                }
+                {{ choice.role?.description }}
+              </div>
+            </div>
+          }
+        </fieldset>
       </div>
 
       <div>

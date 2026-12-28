@@ -51,6 +51,29 @@ describe('Alert Error Component', () => {
       expect(comp.alerts()[0].translationKey).toBe('error.url.not.found');
     });
 
+    // B9b: un ruolo che non esiste più
+    it('should display the message of a 404 problem that has its own', () => {
+      eventManager.broadcast({ name: 'baseWebApp.httpError', content: { status: 404, error: { message: 'error.roleNotFound' } } });
+
+      expect(comp.alerts()[0].translationKey).toBe('error.roleNotFound');
+    });
+
+    it.each([null, 'Not Found', { message: 'error.http.404' }])('should not talk about a page on a 404 with body %j', error => {
+      eventManager.broadcast({ name: 'baseWebApp.httpError', content: { status: 404, error } });
+
+      expect(comp.alerts()[0].translationKey).toBe('error.url.not.found');
+    });
+
+    it('should pass the params of a problem as text, never as HTML', () => {
+      const params = { roles: ['<b>Clerk</b>', '<img src=x onerror=alert(1)>', 'Bar & Co'], count: 2 };
+      eventManager.broadcast({ name: 'baseWebApp.httpError', content: { status: 409, error: { message: 'error.roleAssigned', params } } });
+
+      expect(comp.alerts()[0].translationParams).toEqual({
+        roles: ['&lt;b&gt;Clerk&lt;/b&gt;', '&lt;img src=x onerror=alert(1)&gt;', 'Bar &amp; Co'],
+        count: 2,
+      });
+    });
+
     it('should display an alert on generic error', () => {
       // GIVEN
       eventManager.broadcast({ name: 'baseWebApp.httpError', content: { error: { message: 'Error Message' } } });

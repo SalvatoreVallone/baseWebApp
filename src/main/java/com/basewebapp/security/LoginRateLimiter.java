@@ -3,13 +3,8 @@ package com.basewebapp.security;
 import com.basewebapp.config.ApplicationProperties;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -35,11 +30,13 @@ import org.springframework.stereotype.Service;
 @Service
 public class LoginRateLimiter {
 
+    private static final String PATHS_PROPERTY = "application.security.login-rate-limit.paths";
+
     private final ApplicationProperties.Security.LoginRateLimit config;
 
-    private final Clock clock;
+    private final ApplicationProperties.Security.AccountRateLimit accountConfig;
 
-    private final ConcurrentMap<String, AttemptWindow> windows = new ConcurrentHashMap<>();
+    private final RequestWindows windows;
 
     // @Autowired esplicito: la classe ha due costruttori (l'altro inietta il Clock nei test) e
     // senza annotazione Spring non saprebbe quale usare.
@@ -50,18 +47,33 @@ public class LoginRateLimiter {
 
     LoginRateLimiter(ApplicationProperties applicationProperties, Clock clock) {
         this.config = applicationProperties.getSecurity().getLoginRateLimit();
-        this.clock = clock;
+        this.accountConfig = applicationProperties.getSecurity().getAccountRateLimit();
+        this.windows = new RequestWindows(clock);
+        RateLimitPaths.validate(PATHS_PROPERTY, config.getPaths());
     }
 
-    /** Se il rate limit è attivo. */
+    /**
+     * Se il rate limit è attivo.
+     *
+     * @return vero se è attivo; se è spento nessun tentativo si conta e nessun client si blocca
+     */
     public boolean isEnabled() {
         return config.isEnabled();
     }
 
-    /** I percorsi (metodo POST) da sottoporre a rate limit. */
+    /**
+     * I percorsi (metodo POST) da sottoporre a rate limit. Quelli di {@link AccountRateLimiter} sono esclusi, anche
+     * se quel limite è spento (B11): il reset della password risponde sempre {@code 200} e azzererebbe il
+     * conteggio dei login falliti.
+     *
+     * @return i percorsi configurati, vuoto se non ce ne sono
+     */
     public List<String> protectedPaths() {
-        List<String> paths = config.getPaths();
-        return paths == null ? List.of() : List.copyOf(paths);
+        List<String> accountPaths = RateLimitPaths.orEmpty(accountConfig.getPaths());
+        return RateLimitPaths.orEmpty(config.getPaths())
+            .stream()
+            .filter(path -> !accountPaths.contains(path))
+            .toList();
     }
 
     /**
@@ -72,75 +84,36 @@ public class LoginRateLimiter {
      *         della finestra da esporre come {@code Retry-After}
      */
     public Optional<Duration> retryAfter(String clientId) {
-        if (!config.isEnabled()) {
-            return Optional.empty();
-        }
-        AttemptWindow window = windows.get(clientId);
-        if (window == null) {
-            return Optional.empty();
-        }
-        Instant now = clock.instant();
-        if (isExpired(window, now)) {
-            windows.remove(clientId, window);
-            return Optional.empty();
-        }
-        if (window.count() < config.getMaxAttempts()) {
-            return Optional.empty();
-        }
-        Duration remaining = config.getWindow().minus(Duration.between(window.startedAt(), now));
-        return Optional.of(remaining.isNegative() ? Duration.ZERO : remaining);
-    }
-
-    /** Registra un tentativo di autenticazione fallito per il client. */
-    public void recordFailure(String clientId) {
-        if (!config.isEnabled()) {
-            return;
-        }
-        Instant now = clock.instant();
-        windows.compute(clientId, (key, window) ->
-            window == null || isExpired(window, now) ? new AttemptWindow(now, 1) : new AttemptWindow(window.startedAt(), window.count() + 1)
-        );
-        evictIfNeeded(now);
-    }
-
-    /** Azzera il conteggio del client, dopo un'autenticazione riuscita. */
-    public void reset(String clientId) {
-        windows.remove(clientId);
-    }
-
-    /** Numero di client attualmente tracciati (diagnostica e test). */
-    int trackedClients() {
-        return windows.size();
-    }
-
-    private boolean isExpired(AttemptWindow window, Instant now) {
-        return !now.isBefore(window.startedAt().plus(config.getWindow()));
+        return config.isEnabled() ? windows.retryAfter(clientId, config.getMaxAttempts(), config.getWindow()) : Optional.empty();
     }
 
     /**
-     * Mantiene la mappa sotto il tetto configurato: prima scarta le finestre scadute, poi, se non
-     * basta, quelle iniziate da più tempo (le più vicine alla scadenza).
+     * Registra un tentativo di autenticazione fallito per il client. Il primo, o il primo dopo la scadenza,
+     * apre una finestra nuova; i successivi non la prolungano. Se il rate limit è spento non fa nulla.
+     *
+     * @param clientId chiave del client, la stessa di {@link #retryAfter}
      */
-    private void evictIfNeeded(Instant now) {
-        int maxTracked = config.getMaxTrackedClients();
-        if (maxTracked <= 0 || windows.size() <= maxTracked) {
-            return;
+    public void recordFailure(String clientId) {
+        if (config.isEnabled()) {
+            windows.increment(clientId, config.getWindow(), config.getMaxTrackedClients());
         }
-        windows.entrySet().removeIf(entry -> isExpired(entry.getValue(), now));
-        int excess = windows.size() - maxTracked;
-        if (excess <= 0) {
-            return;
-        }
-        windows
-            .entrySet()
-            .stream()
-            .sorted(Comparator.comparing(entry -> entry.getValue().startedAt()))
-            .limit(excess)
-            .map(Map.Entry::getKey)
-            .toList()
-            .forEach(windows::remove);
     }
 
-    /** Finestra di conteggio immutabile: istante di inizio e tentativi falliti accumulati. */
-    private record AttemptWindow(Instant startedAt, int count) {}
+    /**
+     * Azzera il conteggio del client, dopo un'autenticazione riuscita.
+     *
+     * @param clientId chiave del client, la stessa di {@link #retryAfter}
+     */
+    public void reset(String clientId) {
+        windows.reset(clientId);
+    }
+
+    /**
+     * Numero di client attualmente tracciati (diagnostica e test).
+     *
+     * @return il numero, comprese le finestre scadute e non ancora rimosse
+     */
+    int trackedClients() {
+        return windows.size();
+    }
 }

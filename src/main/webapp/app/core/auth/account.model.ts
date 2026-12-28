@@ -8,5 +8,7 @@ export class Account {
     public lastName: string | null,
     public login: string,
     public imageUrl: string | null,
+    /** B9b: permessi effettivi, tutti quelli del catalogo per un amministratore. */
+    public permissions?: string[],
   ) {}
 }

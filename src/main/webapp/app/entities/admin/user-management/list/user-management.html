@@ -72,7 +72,7 @@
             </th>
             <th scope="col">
               <div class="d-flex">
-                <span jhiTranslate="userManagement.profiles">Profiles</span>
+                <span jhiTranslate="roles.title">Roles</span>
               </div>
             </th>
             <th scope="col"></th>
@@ -106,11 +106,7 @@
               <td>{{ userManagement.lastModifiedBy }}</td>
               <td>{{ userManagement.lastModifiedDate | formatMediumDatetime }}</td>
               <td>
-                @for (authority of userManagement.authorities; track $index; let last = $last) {
-                  <span>
-                    <a class="badge bg-info" [routerLink]="['/authority', authority, 'view']">{{ authority }}</a>{{ last ? '' : ', ' }}
-                  </span>
-                }
+                <jhi-role-badges [codes]="userManagement.authorities ?? []" [roles]="roles()" />
               </td>
               <td class="text-end">
                 <div class="btn-group">
