@@ -2,6 +2,7 @@ package com.basewebapp.security;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.basewebapp.security.access.PermissionContributor;
 import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,109 @@ class ApiAuthorizationMatrixSelfTestIT {
             assertThatThrownBy(super::apiEndpointsRespectTheAuthorizationMatrix)
                 .isInstanceOf(AssertionError.class)
                 .hasMessageContaining("GET /api/v1/admin/test-area as ROLE_USER: expected 403, got 200");
+        }
+    }
+
+    /** Aperture per permesso (B9b, AC11): dichiarate passano, e l'altro permesso del catalogo non basta. */
+    @Nested
+    @ApiAuthorizationSliceTest
+    @Import(PermissionCustomizer.class)
+    class DeclaredPermission extends AbstractApiAuthorizationMatrixIT {
+
+        @Override
+        protected List<AccessRule> exceptions() {
+            return List.of(
+                AccessRule.withPermission(HttpMethod.GET, "/api/test-entities/**", "test.read"),
+                AccessRule.withPermission(HttpMethod.GET, "/api/v1/admin/test-area", "test.write")
+            );
+        }
+    }
+
+    @Nested
+    @ApiAuthorizationSliceTest
+    @Import(PermissionCustomizer.class)
+    class UndeclaredPermission extends AbstractApiAuthorizationMatrixIT {
+
+        @Override
+        @Test
+        protected void apiEndpointsRespectTheAuthorizationMatrix() {
+            assertThatThrownBy(super::apiEndpointsRespectTheAuthorizationMatrix)
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("GET /api/test-entities as user with every permission: expected 403, got 200")
+                .hasMessageContaining("GET /api/v1/admin/test-area as user with every permission: expected 403, got 200")
+                .message()
+                .doesNotContain("POST /api/test-entities")
+                .doesNotContain("test-other-area");
+        }
+    }
+
+    /** Dichiarato con il permesso sbagliato: chi lo ha non entra, chi ha l'altro sì. */
+    @Nested
+    @ApiAuthorizationSliceTest
+    @Import(PermissionCustomizer.class)
+    class WrongPermission extends AbstractApiAuthorizationMatrixIT {
+
+        @Override
+        protected List<AccessRule> exceptions() {
+            return List.of(
+                AccessRule.withPermission(HttpMethod.GET, "/api/test-entities/**", "test.write"),
+                AccessRule.withPermission(HttpMethod.GET, "/api/v1/admin/test-area", "test.write")
+            );
+        }
+
+        @Override
+        @Test
+        protected void apiEndpointsRespectTheAuthorizationMatrix() {
+            assertThatThrownBy(super::apiEndpointsRespectTheAuthorizationMatrix)
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("GET /api/test-entities as user with every permission but test.write: expected 403, got 200")
+                .hasMessageContaining("GET /api/test-entities as user with test.write: expected access, got 403")
+                .message()
+                .doesNotContain("test-area");
+        }
+    }
+
+    /** Un refuso nel nome del permesso, che nessun ruolo potrebbe avere. */
+    @Nested
+    @ApiAuthorizationSliceTest
+    @Import(PermissionCustomizer.class)
+    class UnknownPermission extends AbstractApiAuthorizationMatrixIT {
+
+        @Override
+        protected List<AccessRule> exceptions() {
+            return List.of(AccessRule.withPermission(HttpMethod.GET, "/api/test-entities/**", "test.raed"));
+        }
+
+        @Override
+        @Test
+        protected void apiEndpointsRespectTheAuthorizationMatrix() {
+            assertThatThrownBy(super::apiEndpointsRespectTheAuthorizationMatrix)
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("test.raed");
+        }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class PermissionCustomizer {
+
+        @Bean
+        PermissionContributor testPermissions() {
+            return registry -> registry.area("test").permission("read").permission("write");
+        }
+
+        @Bean
+        ApiAuthorizationCustomizer openToPermissions() {
+            return authz ->
+                authz
+                    .requestMatchers(HttpMethod.GET, "/api/test-entities/**")
+                    .hasAuthority("test.read")
+                    .requestMatchers(HttpMethod.GET, "/api/v1/admin/test-area")
+                    .hasAuthority("test.write");
+        }
+
+        @Bean
+        PlatformTransactionManager transactionManagerWithoutDatabase() {
+            return new NoOpTransactionManager();
         }
     }
 

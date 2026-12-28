@@ -3,8 +3,10 @@ package com.basewebapp.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
+import com.basewebapp.security.access.PermissionCatalog;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
@@ -50,6 +52,12 @@ import org.springframework.web.util.pattern.PathPatternParser;
  *   di {@code GET /api/authenticate} senza token, non è un rifiuto della sicurezza.</li>
  * </ul>
  *
+ * <p>Permessi (B9b). Un endpoint aperto con {@code hasAuthority("invoices.read")} si dichiara con
+ * {@link AccessRule#withPermission}: la matrice lo chiama con un utente che ha solo quel permesso, che
+ * deve entrare, e con uno che ha tutti gli altri del catalogo, che deve ricevere {@code 403}. Gli
+ * endpoint solo admin si provano anche con un utente che ha tutti i permessi ma non {@code ROLE_ADMIN}:
+ * così un'apertura per permesso non dichiarata fa fallire il test.</p>
+ *
  * <p>Uso: la sottoclasse concreta dà il contesto (di solito {@code @IntegrationTest} e
  * {@code @AutoConfigureMockMvc}) e dichiara solo le eccezioni. Le chiamate come admin arrivano ai
  * servizi, {@code DELETE} comprese: {@code @Transactional} sta su questa classe, e non sulla
@@ -67,17 +75,35 @@ public abstract class AbstractApiAuthorizationMatrixIT {
         PUBLIC,
         /** Qualsiasi utente autenticato. */
         AUTHENTICATED,
+        /** Chi ha il permesso della regola, quindi anche ogni amministratore (B9b). */
+        PERMISSION,
         /** Solo {@code ROLE_ADMIN}. */
         ADMIN,
     }
 
     /**
      * Regola della matrice: metodo HTTP ({@code null} = tutti), pattern di percorso nella sintassi di
-     * Spring (es. {@code /api/menu-items/**}) e accesso minimo.
+     * Spring (es. {@code /api/menu-items/**}) e accesso minimo, con il permesso solo se l'accesso è
+     * {@link Access#PERMISSION}.
      */
-    protected record AccessRule(HttpMethod method, String pattern, Access access) {
+    protected record AccessRule(HttpMethod method, String pattern, Access access, String permission) {
+        public AccessRule {
+            if ((access == Access.PERMISSION) != (permission != null)) {
+                throw new IllegalArgumentException("Use withPermission for " + pattern);
+            }
+        }
+
+        public AccessRule(HttpMethod method, String pattern, Access access) {
+            this(method, pattern, access, null);
+        }
+
         public static AccessRule of(HttpMethod method, String pattern, Access access) {
             return new AccessRule(method, pattern, access);
+        }
+
+        /** Endpoint aperto a chi ha un permesso; il metodo {@code null} vale per tutti. */
+        public static AccessRule withPermission(HttpMethod method, String pattern, String permission) {
+            return new AccessRule(method, pattern, Access.PERMISSION, permission);
         }
 
         public static AccessRule anyMethod(String pattern, Access access) {
@@ -116,7 +142,9 @@ public abstract class AbstractApiAuthorizationMatrixIT {
         AccessRule.anyMethod("/api/account/reset-password/finish", Access.PUBLIC),
         AccessRule.anyMethod("/api/admin/**", Access.ADMIN),
         AccessRule.anyMethod("/api/account/**", Access.AUTHENTICATED),
-        AccessRule.of(HttpMethod.GET, "/api/users", Access.ADMIN)
+        AccessRule.of(HttpMethod.GET, "/api/users", Access.ADMIN),
+        AccessRule.anyMethod("/api/v1/roles/**", Access.ADMIN),
+        AccessRule.anyMethod("/api/v1/permissions/**", Access.ADMIN)
     );
 
     /** Default di {@code SecurityConfiguration}, valutati dopo le eccezioni. */
@@ -136,6 +164,9 @@ public abstract class AbstractApiAuthorizationMatrixIT {
 
     @Autowired
     private LoginRateLimiter loginRateLimiter;
+
+    @Autowired
+    private PermissionCatalog permissionCatalog;
 
     /**
      * Eccezioni del consumer: gli endpoint aperti con un {@link ApiAuthorizationCustomizer} (o
@@ -167,6 +198,12 @@ public abstract class AbstractApiAuthorizationMatrixIT {
     @Test
     protected void apiEndpointsRespectTheAuthorizationMatrix() throws Exception {
         assertThat(TestTransaction.isActive()).as("test-managed transaction, needed to roll back the calls made as admin").isTrue();
+
+        assertThat(exceptions())
+            .extracting(AccessRule::permission)
+            .filteredOn(Objects::nonNull)
+            .as("permissions of exceptions(), all declared by a PermissionContributor")
+            .isSubsetOf(permissionCatalog.codes());
 
         Set<String> endpoints = apiEndpoints();
         List<String> violations = new ArrayList<>();
@@ -200,7 +237,8 @@ public abstract class AbstractApiAuthorizationMatrixIT {
 
     private List<String> check(HttpMethod method, String pattern) throws Exception {
         String path = concretePath(pattern);
-        Access expected = expectedAccess(method, path);
+        AccessRule rule = expectedRule(method, path);
+        Access expected = rule.access();
         String endpoint = method.name() + " " + pattern;
         List<String> violations = new ArrayList<>();
 
@@ -212,24 +250,56 @@ public abstract class AbstractApiAuthorizationMatrixIT {
         }
 
         MockHttpServletResponse asUser = perform(method, path, AuthoritiesConstants.USER);
-        if (expected == Access.ADMIN) {
+        if (expected == Access.ADMIN || expected == Access.PERMISSION) {
             expectStatus(violations, endpoint, AuthoritiesConstants.USER, asUser, HttpStatus.FORBIDDEN);
+            checkPermissions(violations, endpoint, method, path, rule.permission());
         } else {
             expectAllowed(violations, endpoint, AuthoritiesConstants.USER, asUser);
         }
 
-        // Come l'utente admin dei dati iniziali, che ha entrambi i ruoli.
-        MockHttpServletResponse asAdmin = perform(method, path, AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER);
+        // Come l'utente admin dei dati iniziali, che ha entrambi i ruoli e quindi tutti i permessi.
+        MockHttpServletResponse asAdmin = perform(
+            method,
+            path,
+            withPermissions(permissionCatalog.codes(), AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER)
+        );
         expectAllowed(violations, endpoint, AuthoritiesConstants.ADMIN, asAdmin);
         return violations;
     }
 
-    private Access expectedAccess(HttpMethod method, String path) {
+    /**
+     * Un utente con tutti i permessi tranne quello richiesto non deve entrare; uno con il solo permesso richiesto sì. Per
+     * un endpoint solo admin {@code required} è nullo: nessun permesso deve bastare.
+     */
+    private void checkPermissions(
+        List<String> violations,
+        String endpoint,
+        HttpMethod method,
+        String path,
+        String required
+    ) throws Exception {
+        Set<String> others = new TreeSet<>(permissionCatalog.codes());
+        others.removeIf(permission -> permission.equals(required));
+        if (!others.isEmpty()) {
+            MockHttpServletResponse asOthers = perform(method, path, withPermissions(others, AuthoritiesConstants.USER));
+            String caller = required == null ? "user with every permission" : "user with every permission but " + required;
+            expectStatus(violations, endpoint, caller, asOthers, HttpStatus.FORBIDDEN);
+        }
+        if (required != null) {
+            MockHttpServletResponse asHolder = perform(method, path, withPermissions(Set.of(required), AuthoritiesConstants.USER));
+            expectAllowed(violations, endpoint, "user with " + required, asHolder);
+        }
+    }
+
+    private static String[] withPermissions(Set<String> permissions, String... roles) {
+        return Stream.concat(Stream.of(roles), permissions.stream()).toArray(String[]::new);
+    }
+
+    private AccessRule expectedRule(HttpMethod method, String path) {
         return Stream.of(FRAMEWORK_RULES, exceptions(), DEFAULT_RULES)
             .flatMap(List::stream)
             .filter(rule -> rule.matches(method, path))
             .findFirst()
-            .map(AccessRule::access)
             .orElseThrow(() -> new IllegalStateException("No matrix rule for " + method + " " + path));
     }
 

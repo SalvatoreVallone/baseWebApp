@@ -16,6 +16,7 @@ import org.springframework.security.config.annotation.web.configurers.AuthorizeH
  * <p><strong>Posizione delle regole.</strong> {@code SecurityConfiguration} applica i customizer,
  * nell'ordine dato da {@code @Order}, <em>dopo</em> le regole di framework (risorse statiche ed
  * endpoint pubblici, {@code /api/admin/**}, {@code /api/account/**}, {@code GET /api/users},
+ * {@code /api/v1/roles/**} e {@code /api/v1/permissions/**} (B9b),
  * {@code /v3/api-docs/**}, {@code /management/**}) e <em>prima</em> dei default
  * ({@code GET /api/v1/version} pubblico, {@code /api/v1/admin/**} {@code ROLE_ADMIN},
  * {@code /api/v1/**} autenticato, {@code /api/**} {@code ROLE_ADMIN}). Poiché vince la prima regola che corrisponde, un customizer non può
@@ -46,6 +47,9 @@ import org.springframework.security.config.annotation.web.configurers.AuthorizeH
  *         .requestMatchers(HttpMethod.GET, "/api/menu-items/**").hasAuthority(AuthoritiesConstants.USER);
  * }
  * }</pre>
+ *
+ * <p>Per aprire un'area a un permesso (B9b) si usa {@code hasAuthority("invoices.read")}, con il permesso dichiarato in
+ * un {@link com.basewebapp.security.access.PermissionContributor}: gli amministratori lo hanno sempre.</p>
  *
  * <p>Vedi {@code docs/convenzioni-api.md} §7 e {@code docs/sicurezza.md} §2.</p>
  */
