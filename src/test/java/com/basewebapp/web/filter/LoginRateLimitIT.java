@@ -62,6 +62,7 @@ class LoginRateLimitIT {
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.status").value(429))
             .andExpect(jsonPath("$.path").value("/api/authenticate"))
+            .andExpect(jsonPath("$.message").value("error.http.429"))
             .andExpect(jsonPath("$.id_token").doesNotExist());
 
         // La forma codificata raggiunge lo stesso endpoint: non deve aggirare il limite.

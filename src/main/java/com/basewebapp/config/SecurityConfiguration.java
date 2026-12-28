@@ -4,6 +4,7 @@ import static org.springframework.security.config.Customizer.withDefaults;
 
 import com.basewebapp.management.SecurityMetersService;
 import com.basewebapp.security.*;
+import com.basewebapp.web.filter.AccountRateLimitFilter;
 import com.basewebapp.web.filter.LoginRateLimitFilter;
 import com.basewebapp.web.filter.SpaWebFilter;
 import com.basewebapp.web.rest.errors.ProblemAccessDeniedHandler;
@@ -37,6 +38,8 @@ public class SecurityConfiguration {
 
     private final LoginRateLimiter loginRateLimiter;
 
+    private final AccountRateLimiter accountRateLimiter;
+
     private final SecurityMetersService securityMetersService;
 
     private final ObjectProvider<ApiAuthorizationCustomizer> apiAuthorizationCustomizers;
@@ -46,12 +49,14 @@ public class SecurityConfiguration {
     public SecurityConfiguration(
         JHipsterProperties jHipsterProperties,
         LoginRateLimiter loginRateLimiter,
+        AccountRateLimiter accountRateLimiter,
         SecurityMetersService securityMetersService,
         ObjectProvider<ApiAuthorizationCustomizer> apiAuthorizationCustomizers,
         JwtAuthenticationConverter jwtAuthenticationConverter
     ) {
         this.jHipsterProperties = jHipsterProperties;
         this.loginRateLimiter = loginRateLimiter;
+        this.accountRateLimiter = accountRateLimiter;
         this.securityMetersService = securityMetersService;
         this.apiAuthorizationCustomizers = apiAuthorizationCustomizers;
         this.jwtAuthenticationConverter = jwtAuthenticationConverter;
@@ -68,7 +73,7 @@ public class SecurityConfiguration {
     }
 
     /**
-     * Defines the only security chain: response headers, login rate limit, access rules and JWT authentication, without
+     * Defines the only security chain: response headers, rate limits, access rules and JWT authentication, without
      * session or cookies. The first matching rule wins: the framework ones come first, then the
      * {@link ApiAuthorizationCustomizer} beans, then the defaults for {@code /api/v1/**} and {@code /api/**}.
      *
@@ -84,6 +89,8 @@ public class SecurityConfiguration {
             // Hardening B2b: rate limit sui tentativi di autenticazione (brute-force /
             // credential stuffing). Vedi docs/sicurezza.md.
             .addFilterAfter(new LoginRateLimitFilter(loginRateLimiter, securityMetersService), BasicAuthenticationFilter.class)
+            // Hardening B11: registrazione, reset e cambio password, con un conteggio separato dal login.
+            .addFilterAfter(new AccountRateLimitFilter(accountRateLimiter, securityMetersService), BasicAuthenticationFilter.class)
             .headers(headers ->
                 headers
                     .contentSecurityPolicy(csp -> csp.policyDirectives(jHipsterProperties.getSecurity().getContentSecurityPolicy()))

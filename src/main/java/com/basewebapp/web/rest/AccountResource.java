@@ -159,7 +159,7 @@ public class AccountResource {
 
     /**
      * {@code POST   /account/reset-password/init} : Send an email to reset the password of the user. The response is the same if
-     * nobody has that email, so it does not tell which ones are registered.
+     * nobody has that email, or if another one was sent a short time ago, so it does not tell which ones are registered.
      *
      * @param mail the mail of the user.
      */
@@ -172,7 +172,7 @@ public class AccountResource {
         } else {
             // Pretend the request has been successful to prevent checking which emails really exist
             // but log that an invalid attempt has been made
-            LOG.warn("Password reset requested for non existing mail");
+            LOG.warn("Password reset requested for non existing mail, or again too early");
         }
     }
 

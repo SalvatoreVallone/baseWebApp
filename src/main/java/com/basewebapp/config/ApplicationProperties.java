@@ -51,8 +51,25 @@ public class ApplicationProperties {
 
         private final LoginRateLimit loginRateLimit = new LoginRateLimit();
 
+        private final AccountRateLimit accountRateLimit = new AccountRateLimit();
+
+        /** Attesa minima fra due email di reset della password allo stesso account (B11); zero per non averne. */
+        private Duration passwordResetInterval = Duration.ofMinutes(2);
+
         public LoginRateLimit getLoginRateLimit() {
             return loginRateLimit;
+        }
+
+        public AccountRateLimit getAccountRateLimit() {
+            return accountRateLimit;
+        }
+
+        public Duration getPasswordResetInterval() {
+            return passwordResetInterval;
+        }
+
+        public void setPasswordResetInterval(Duration passwordResetInterval) {
+            this.passwordResetInterval = passwordResetInterval;
         }
 
         /**
@@ -90,6 +107,75 @@ public class ApplicationProperties {
 
             public void setMaxAttempts(int maxAttempts) {
                 this.maxAttempts = maxAttempts;
+            }
+
+            public Duration getWindow() {
+                return window;
+            }
+
+            public void setWindow(Duration window) {
+                this.window = window;
+            }
+
+            public int getMaxTrackedClients() {
+                return maxTrackedClients;
+            }
+
+            public void setMaxTrackedClients(int maxTrackedClients) {
+                this.maxTrackedClients = maxTrackedClients;
+            }
+
+            public List<String> getPaths() {
+                return paths;
+            }
+
+            public void setPaths(List<String> paths) {
+                this.paths = paths;
+            }
+        }
+
+        /**
+         * Rate limit su registrazione, reset e cambio della password (B11): conta ogni richiesta, anche
+         * riuscita, per client in una finestra temporale, separatamente dal login.
+         */
+        public static class AccountRateLimit {
+
+            /** Attiva o disattiva il rate limit (utile per test e ambienti di sviluppo). */
+            private boolean enabled = true;
+
+            /** Richieste consentite per client nella finestra, prima del 429. */
+            private int maxRequests = 10;
+
+            /** Ampiezza della finestra di conteggio. */
+            private Duration window = Duration.ofMinutes(10);
+
+            /** Tetto ai client tracciati in memoria, a protezione dell'occupazione di heap. */
+            private int maxTrackedClients = 10_000;
+
+            /** Percorsi (metodo POST) protetti dal rate limit; un'app può aggiungere i propri POST pubblici. */
+            private List<String> paths = new ArrayList<>(
+                List.of(
+                    "/api/register",
+                    "/api/account/reset-password/init",
+                    "/api/account/reset-password/finish",
+                    "/api/account/change-password"
+                )
+            );
+
+            public boolean isEnabled() {
+                return enabled;
+            }
+
+            public void setEnabled(boolean enabled) {
+                this.enabled = enabled;
+            }
+
+            public int getMaxRequests() {
+                return maxRequests;
+            }
+
+            public void setMaxRequests(int maxRequests) {
+                this.maxRequests = maxRequests;
             }
 
             public Duration getWindow() {

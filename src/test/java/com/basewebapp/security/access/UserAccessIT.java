@@ -329,14 +329,11 @@ class UserAccessIT {
     static Stream<Arguments> userWrites() {
         BiConsumer<UserService, User> changePassword = (service, user) -> service.changePassword(PASSWORD, "b9-new-password");
         BiConsumer<UserService, User> updateAccount = (service, user) -> service.updateUser("New", "Name", user.getEmail(), "it", null);
-        BiConsumer<UserService, User> requestReset = (service, user) ->
-            assertThat(service.requestPasswordReset(user.getEmail())).isPresent();
         BiConsumer<UserService, User> completeReset = (service, user) ->
             assertThat(service.completePasswordReset("b9-new-password", RESET_KEY)).isPresent();
         return Stream.of(
             Arguments.of("changePassword", changePassword),
             Arguments.of("updateUser", updateAccount),
-            Arguments.of("requestPasswordReset", requestReset),
             Arguments.of("completePasswordReset", completeReset)
         );
     }
@@ -371,6 +368,25 @@ class UserAccessIT {
             SecurityContextHolder.clearContext();
         }
 
+        assertStored(alice, false, AuthoritiesConstants.USER);
+        call(AUTHENTICATED, token).andExpect(status().isUnauthorized());
+    }
+
+    /** Come sopra, ma la richiesta di reset blocca la riga (B11): la disattivazione aspetta e poi vale. */
+    @Test
+    void resetRequestShouldNotUndoAConcurrentDeactivation() throws Exception {
+        User alice = createUser(ALICE, AuthoritiesConstants.ADMIN, AuthoritiesConstants.USER);
+        String token = login(ALICE);
+        AdminUserDTO deactivated = dto(alice);
+        deactivated.setActivated(false);
+        deactivated.setAuthorities(Set.of(AuthoritiesConstants.USER));
+
+        CompletableFuture<Optional<AdminUserDTO>> deactivation = transaction.execute(status -> {
+            assertThat(userService.requestPasswordReset(alice.getEmail())).isPresent();
+            return startBlocked(() -> userService.updateUser(deactivated));
+        });
+
+        assertThat(deactivation.get(10, TimeUnit.SECONDS)).isPresent();
         assertStored(alice, false, AuthoritiesConstants.USER);
         call(AUTHENTICATED, token).andExpect(status().isUnauthorized());
     }

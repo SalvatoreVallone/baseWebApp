@@ -15,7 +15,7 @@ public class SecurityMetersService {
 
     public static final String RATE_LIMITED_LOGINS_METER_NAME = "security.authentication.rate-limited";
     public static final String RATE_LIMITED_LOGINS_METER_DESCRIPTION =
-        "Indicates the count of authentication requests rejected by the login rate limiter.";
+        "Indicates the count of login, registration and password requests rejected by the rate limiters.";
     public static final String RATE_LIMITED_LOGINS_METER_BASE_UNIT = "requests";
 
     private final Counter tokenInvalidSignatureCounter;
@@ -68,7 +68,7 @@ public class SecurityMetersService {
         this.tokenMalformedCounter.increment();
     }
 
-    /** Una richiesta di autenticazione respinta dal rate limit (hardening B2b). */
+    /** Una richiesta di login (hardening B2b), di registrazione o sulla password (B11) respinta dal rate limit. */
     public void trackLoginRateLimited() {
         this.rateLimitedLoginsCounter.increment();
     }

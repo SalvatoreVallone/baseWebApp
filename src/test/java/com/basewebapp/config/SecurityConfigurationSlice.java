@@ -1,6 +1,7 @@
 package com.basewebapp.config;
 
 import com.basewebapp.management.SecurityMetersService;
+import com.basewebapp.security.AccountRateLimiter;
 import com.basewebapp.security.LoginRateLimiter;
 import com.basewebapp.security.access.TestUserAccessService;
 import com.basewebapp.web.rest.AuthenticateController;
@@ -25,6 +26,7 @@ import tech.jhipster.config.JHipsterProperties;
     SecurityJwtConfiguration.class,
     SecurityMetersService.class,
     LoginRateLimiter.class,
+    AccountRateLimiter.class,
     // B9: ruoli e stato degli utenti; senza database li dà un elenco fisso.
     TestUserAccessService.class,
     AuthenticateController.class,

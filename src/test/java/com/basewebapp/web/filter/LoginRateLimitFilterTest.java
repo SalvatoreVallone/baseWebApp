@@ -75,6 +75,7 @@ class LoginRateLimitFilterTest {
         assertThat(response.getContentAsString())
             .contains("\"status\":429")
             .contains("/problem/too-many-requests")
+            .contains("\"message\":\"error.http.429\"")
             .contains("\"path\":\"" + LOGIN_PATH + "\"");
         assertThat(meterRegistry.get(SecurityMetersService.RATE_LIMITED_LOGINS_METER_NAME).counter().count()).isEqualTo(1);
     }
@@ -134,7 +135,7 @@ class LoginRateLimitFilterTest {
 
     @Test
     void shouldHonourConfiguredPaths() throws Exception {
-        config.setPaths(List.of("/api/account/reset-password/init"));
+        config.setPaths(List.of("/api/partner-login"));
 
         for (int i = 0; i < MAX_ATTEMPTS * 2; i++) {
             assertThat(failingLogin().getStatus())
@@ -145,12 +146,27 @@ class LoginRateLimitFilterTest {
         MockHttpServletResponse response = null;
         for (int i = 0; i <= MAX_ATTEMPTS; i++) {
             MockHttpServletRequest request = loginRequest();
-            request.setRequestURI("/api/account/reset-password/init");
+            request.setRequestURI("/api/partner-login");
             response = new MockHttpServletResponse();
             filter.doFilter(request, response, new RecordingFilterChain(HttpStatus.BAD_REQUEST));
         }
 
         assertThat(response.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
+    }
+
+    /** B11: il reset risponde sempre 200; contato qui, azzererebbe i login falliti. */
+    @Test
+    void shouldIgnoreThePathsOfTheAccountLimit() throws Exception {
+        config.setPaths(List.of(LOGIN_PATH, "/api/account/reset-password/init"));
+
+        for (int i = 0; i < MAX_ATTEMPTS; i++) {
+            assertThat(failingLogin().getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
+            MockHttpServletRequest reset = loginRequest();
+            reset.setRequestURI("/api/account/reset-password/init");
+            filter.doFilter(reset, new MockHttpServletResponse(), new RecordingFilterChain(HttpStatus.OK));
+        }
+
+        assertThat(failingLogin().getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
     }
 
     private MockHttpServletResponse failingLogin() throws ServletException, IOException {

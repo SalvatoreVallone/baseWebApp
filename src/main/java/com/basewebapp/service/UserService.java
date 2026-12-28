@@ -1,5 +1,6 @@
 package com.basewebapp.service;
 
+import com.basewebapp.config.ApplicationProperties;
 import com.basewebapp.domain.Authority;
 import com.basewebapp.domain.User;
 import com.basewebapp.repository.AuthorityRepository;
@@ -10,6 +11,7 @@ import com.basewebapp.security.SecurityUtils;
 import com.basewebapp.security.access.UserAccessService;
 import com.basewebapp.service.dto.AdminUserDTO;
 import com.basewebapp.service.dto.UserDTO;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -45,13 +47,16 @@ public class UserService {
 
     private final SupportedLanguages supportedLanguages;
 
+    private final ApplicationProperties applicationProperties;
+
     public UserService(
         UserRepository userRepository,
         PasswordEncoder passwordEncoder,
         AuthorityRepository authorityRepository,
         UserAccessRepository userAccessRepository,
         UserAccessService userAccessService,
-        SupportedLanguages supportedLanguages
+        SupportedLanguages supportedLanguages,
+        ApplicationProperties applicationProperties
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -59,6 +64,7 @@ public class UserService {
         this.userAccessRepository = userAccessRepository;
         this.userAccessService = userAccessService;
         this.supportedLanguages = supportedLanguages;
+        this.applicationProperties = applicationProperties;
     }
 
     /**
@@ -106,21 +112,36 @@ public class UserService {
     }
 
     /**
-     * Creates a new reset key, which replaces the previous one. Sending it by email is up to the caller.
+     * Creates a new reset key, which replaces the previous one. Sending it by email is up to the caller. If a key was created a
+     * short time ago (see {@code application.security.password-reset-interval}) nothing changes: the link already sent stays
+     * valid.
      *
      * @param mail the email of the user, not null; upper and lower case make no difference.
-     * @return the user with the key, empty if there is no activated user with this email.
+     * @return the user with the new key, empty if there is no activated user with this email or it is too early for another one.
      */
     public Optional<User> requestPasswordReset(String mail) {
-        return userRepository
-            .findOneByEmailIgnoreCase(mail)
+        // B11: con lock, altrimenti due richieste insieme manderebbero due email e varrebbe solo l'ultimo link.
+        return userAccessRepository
+            .lockUserByEmail(mail)
             .filter(User::isActivated)
+            .filter(user -> !hasRecentResetKey(user))
             .map(user -> {
                 user.setResetKey(RandomUtil.generateResetKey());
                 user.setResetDate(Instant.now());
                 this.clearUserCaches(user);
                 return user;
             });
+    }
+
+    /**
+     * Tells if the last reset key, not used yet, is more recent than the minimum interval between two emails.
+     *
+     * @param user the user who asks for the reset, locked by the caller.
+     * @return true if another email must not be sent yet.
+     */
+    private boolean hasRecentResetKey(User user) {
+        Duration interval = applicationProperties.getSecurity().getPasswordResetInterval();
+        return user.getResetKey() != null && user.getResetDate() != null && user.getResetDate().plus(interval).isAfter(Instant.now());
     }
 
     /**
