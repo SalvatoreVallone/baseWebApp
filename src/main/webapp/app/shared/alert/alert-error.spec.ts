@@ -65,10 +65,13 @@ describe('Alert Error Component', () => {
     });
 
     it('should pass the params of a problem as text, never as HTML', () => {
-      const params = { roles: ['<b>Clerk</b>'], count: 2 };
+      const params = { roles: ['<b>Clerk</b>', '<img src=x onerror=alert(1)>', 'Bar & Co'], count: 2 };
       eventManager.broadcast({ name: 'baseWebApp.httpError', content: { status: 409, error: { message: 'error.roleAssigned', params } } });
 
-      expect(comp.alerts()[0].translationParams).toEqual({ roles: ['&lt;b&gt;Clerk&lt;/b&gt;'], count: 2 });
+      expect(comp.alerts()[0].translationParams).toEqual({
+        roles: ['&lt;b&gt;Clerk&lt;/b&gt;', '&lt;img src=x onerror=alert(1)&gt;', 'Bar &amp; Co'],
+        count: 2,
+      });
     });
 
     it('should display an alert on generic error', () => {

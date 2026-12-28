@@ -248,8 +248,34 @@ describe('Role editor (B9b)', () => {
       );
       render({ code: 'ROLE_C_9' });
 
-      expect(shown('roleUnknownPermissions')).not.toBeNull();
+      expect(shown('roleUnknownPermissions')!.textContent).toContain('roles.unknownPermissionsHelp');
+      expect(comp.unknown()).toEqual(['old.one']);
       expect(shown('roleInUse')).not.toBeNull();
+    });
+
+    it('should warn when only a role below has permissions that no longer exist, and not for the ones elsewhere', () => {
+      service.query.mockReturnValue(
+        of([
+          sampleRoles[0],
+          aRole({ code: 'ROLE_C_8', parentCode: 'ROLE_ADMIN' }),
+          aRole({ code: 'ROLE_C_9', parentCode: 'ROLE_C_8', unknownPermissions: ['old.below'] }),
+          aRole({ code: 'ROLE_C_10', parentCode: 'ROLE_ADMIN', unknownPermissions: ['old.elsewhere'] }),
+        ]),
+      );
+      render({ code: 'ROLE_C_8' });
+
+      expect(comp.unknown()).toEqual(['old.below']);
+      expect(shown('roleUnknownPermissions')).not.toBeNull();
+    });
+
+    it('should ask for a letter or a number in the name', () => {
+      render({ code: 'ROLE_C_1' });
+      comp.editForm.controls.name.setValue('---');
+      comp.save();
+      fixture.detectChanges();
+
+      expect(page.querySelector('#name-help')!.textContent).toContain('roles.nameInvalid');
+      expect(service.update).not.toHaveBeenCalled();
     });
 
     it.each([

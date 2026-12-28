@@ -20,10 +20,13 @@
               }
             </div>
           }
-          @if (current.unknownPermissions.length > 0) {
+          @if (unknown().length > 0) {
             <div class="alert alert-warning text-break" data-cy="roleUnknownPermissions">
-              {{ 'roles.unknownPermissions' | translate }}
-              {{ 'roles.unknownPermissionsList' | translate: { permissions: current.unknownPermissions.join(', ') } }}
+              <p class="mb-1">{{ 'roles.unknownPermissionsList' | translate: { permissions: unknown().join(', ') } }}</p>
+              <p class="mb-0" jhiTranslate="roles.unknownPermissionsHelp">
+                If you save, they are removed from this role and from the ones below it. If the app has them again one day, you will have to
+                choose them again.
+              </p>
             </div>
           }
         }
@@ -45,7 +48,11 @@
           />
           <div id="name-help">
             @if (nameRef.invalid && (nameRef.dirty || nameRef.touched)) {
-              <small class="form-text text-danger" jhiTranslate="entity.validation.required">This field is required.</small>
+              @if (nameRef.value.trim()) {
+                <small class="form-text text-danger" jhiTranslate="roles.nameInvalid">Use at least one letter or number.</small>
+              } @else {
+                <small class="form-text text-danger" jhiTranslate="entity.validation.required">This field is required.</small>
+              }
             }
           </div>
         </div>

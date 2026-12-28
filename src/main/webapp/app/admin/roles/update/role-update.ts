@@ -17,7 +17,7 @@ import { TranslateDirective } from 'app/shared/language';
 import { confirmRoleChange } from '../confirm/role-confirm-dialog';
 import { RoleNamePipe } from '../role-name.pipe';
 import { RoleProblem, toRoleProblem } from '../role-problem';
-import { possibleParents } from '../role-tree';
+import { buildRoleTree, flattenRoleTree, possibleParents } from '../role-tree';
 import { ADMINISTRATOR_ROLE, IPermission, IRole, IRoleChange } from '../role.model';
 import { RoleService } from '../role.service';
 
@@ -57,7 +57,7 @@ export default class RoleUpdate implements OnInit {
   readonly nameMaxLength = NAME_MAX_LENGTH;
   readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
   readonly editForm = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/\S/)] }),
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/[\p{L}\p{N}]/u)] }),
     description: new FormControl('', { nonNullable: true }),
     parentCode: new FormControl<string | null>(ADMINISTRATOR_ROLE),
   });
@@ -79,6 +79,17 @@ export default class RoleUpdate implements OnInit {
   readonly areas = computed(() => this.groupByArea(this.catalog().filter(({ code }) => this.allowed().has(code))));
   /** Permessi scelti che il padre non ha: salvando si perdono. */
   readonly lost = computed(() => this.catalog().filter(({ code }) => this.selected().has(code) && !this.allowed().has(code)));
+
+  /** Permessi spariti dal codice in questo ruolo e in quelli sotto: salvando, il server li toglie da tutti. */
+  readonly unknown = computed(() => {
+    const role = this.role();
+    if (!role) {
+      return [];
+    }
+    const above = new Set(possibleParents(this.roles(), role.code).map(level => level.role.code));
+    const affected = flattenRoleTree(buildRoleTree(this.roles())).filter(level => !above.has(level.role.code));
+    return [...new Set(affected.flatMap(level => level.role.unknownPermissions))].sort((first, second) => first.localeCompare(second));
+  });
 
   private readonly nameField = viewChild<ElementRef<HTMLInputElement>>('nameField');
 

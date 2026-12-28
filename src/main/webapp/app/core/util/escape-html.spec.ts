@@ -11,4 +11,12 @@ describe('escapeHtmlParams (B9b)', () => {
     });
     expect(escapeHtmlParams(undefined)).toBeUndefined();
   });
+
+  it.each(['<b>Capo</b>', '<img src=x onerror=alert(1)>', 'Sala & bar', '&lt;b&gt;'])('should show %s as it was written', name => {
+    const alert = document.createElement('pre');
+    alert.innerHTML = escapeHtmlParams({ name })!.name as string;
+
+    expect(alert.textContent).toBe(name);
+    expect(alert.children).toHaveLength(0);
+  });
 });
