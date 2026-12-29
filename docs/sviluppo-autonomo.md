@@ -136,7 +136,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    con le forme del nome di JHipster, esclusioni delle parti della sola base, segreto JWT nuovo,
    manifest `.basewebapp.json`, `entities.jdl` con l'obbligo di `@EntityAuthority(ROLE_ADMIN)`, copia
    della `.claude` con la sezione *Consumer* dell'indice pronta), `update-from-base.mjs` lo aggiorna
-   con un merge a 3 vie. La base dichiara lo starter `0.1.0` con il mock spento in `prod`. Guida:
+   con un merge a 3 vie. La base dichiara lo starter `0.1.1` con il mock spento in `prod`. Guida:
    [`create-app.md`](create-app.md). Dopo il merge: valutare il job *Create-app (consumer di prova)*
    fra i check richiesti di `main` e agganciare ristoWebApp con la procedura di `create-app.md` §6
    (azioni dell'utente).
@@ -164,8 +164,7 @@ Deliverable di dettaglio di ogni step: [`piattaforma-base.md`](piattaforma-base.
    su un ordinamento sbagliato, password di 50 caratteri nei form contro 72 byte nel backend, nessun limite su
    registrazione, reset e cambio password, segreti nei log di `dev`, dati vecchi dalle cache degli utenti,
    corsa nella pulizia notturna, casi limite del controllo append-only, timeout dello starter ignorati.
-   **Dopo il merge** l'utente pubblica lo starter `0.1.1` (README dello starter), poi una PR porta
-   `ai-ml-integration-starter.version` a `0.1.1` nel `pom.xml`.
+   Lo starter `0.1.1` è su Maven Central dal 2026-12-29 e l'app lo usa (`ai-ml-integration-starter.version`).
 14. **B10 — Utenti predefiniti in produzione** (spec `specs/B10-utenti-predefiniti/`, approvata dall'utente il
    2026-12-28 con D1, D2 e D3 = A). `data/user.csv` crea `admin`/`admin` e `user`/`user` anche in prod. Ora un
    controllo all'avvio, solo in `prod`, dà ad `admin` la password di `INITIAL_ADMIN_PASSWORD` e disattiva `user`; se la
@@ -379,7 +378,8 @@ branch, esito.
 
 | Data | Fase | Branch | Stato | Note |
 |------|------|--------|-------|------|
-| 2026-12-28 | Starter 0.1.1 e fix | `claude/starter-0.1.1` | PR da aprire | Versione `0.1.1` dello starter (B11), da pubblicare con il tag dopo il merge. Tre difetti segnalati da ristoWebApp: in `prod` i file JavaScript (`text/javascript`) partivano non compressi; due test del frontend lasciavano attivi i timer finti; `smoke-test.sh` scambiava i dati strutturati `application/ld+json` per script inline e non vedeva un tag scritto su più righe. B9b e B9c sono in `main` con le PR #52 e #53. |
+| 2026-12-29 | B11, starter 0.1.1 nell'app | `claude/starter-0.1.1-nell-app` | PR da aprire | Release `0.1.1` su Maven Central: tag `starter-v0.1.1` su `bb8d1a3`, run `starter-release` 52612010130. L'app e il `consumer-check` passano alla `0.1.1`; lo starter torna in sviluppo come `0.1.2-SNAPSHOT`. |
+| 2026-12-28 | Starter 0.1.1 e fix | `claude/starter-0.1.1` | ✅ mergiata, PR #54 | Versione `0.1.1` dello starter (B11). Tre difetti segnalati da ristoWebApp: in `prod` i file JavaScript (`text/javascript`) partivano non compressi; due test del frontend lasciavano attivi i timer finti; `smoke-test.sh` scambiava i dati strutturati `application/ld+json` per script inline e non vedeva un tag scritto su più righe. B9b e B9c sono in `main` con le PR #52 e #53. |
 | 2026-12-28 | B10 | `claude/B10-utenti-predefiniti` | ✅ mergiata, PR #52 | Spec `specs/B10-utenti-predefiniti/` approvata con D1, D2, D3 = A. `DefaultAccountsGuard` (solo `prod`, dopo Liquibase e prima di aprire la porta), variabile `INITIAL_ADMIN_PASSWORD` anche da file, recupero con `RESET`; `image.yml` e `verifica-consumer.sh` verificano l'avvio rifiutato e i login predefiniti. Durante lo sviluppo aggiunto T6: home e registrazione non suggeriscono più gli account predefiniti in produzione. Esiti delle prove in `tasks.md`, *Esiti di T5*. Il branch parte da B11. |
 | 2026-12-28 | B11 | `claude/B11-correzioni-audit` | ✅ mergiata, PR #52 | Spec `specs/B11-correzioni-audit/` approvata con D1 = C (10 richieste ogni 10 minuti per indirizzo, più una email di reset ogni 2 minuti per account) e D2 = A (release `0.1.1` dello starter dopo il merge). Ogni correzione ha un test che senza di essa fallisce. Il branch parte da B12b. |
 | 2026-12-27 | B12b | `claude/B12b-javadoc` | ✅ mergiata, PR #52 | Javadoc completi su tutti i metodi di produzione, starter e `consumer-check` compresi (183 violazioni → 0), con le condizioni reali delle eccezioni; controllo Javadoc attivo in `checkstyle-java.xml`, quindi in `verify` e nel passo *Regole Java* della CI. Solo commenti: le classi compilate con `-g:none` sono identiche a prima, nessuna release dello starter. Il branch parte da B12a. |

@@ -103,7 +103,7 @@ Riscritti per il consumer:
 - `entities.jdl`: solo commenti, con il rimando a `guida-entita-jdl.md` §2 e all'obbligo di
   `@EntityAuthority(ROLE_ADMIN)`.
 
-La base dichiara già la dipendenza dallo starter AI/ML (`0.1.0` da Maven Central, mock spento in
+La base dichiara già la dipendenza dallo starter AI/ML (`0.1.1` da Maven Central, mock spento in
 `prod`): il consumer la riceve con il pom.
 
 ### 3.3 Controllo dei residui
