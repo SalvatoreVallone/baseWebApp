@@ -39,7 +39,7 @@
         <run.addResources>false</run.addResources>
         <spring-boot.version>${project.parent.version}</spring-boot.version>
         <!-- B5 (D7-B): la base è il primo consumer del proprio starter, nella versione pubblicata su Maven Central -->
-        <ai-ml-integration-starter.version>0.1.0</ai-ml-integration-starter.version>
+        <ai-ml-integration-starter.version>0.1.1</ai-ml-integration-starter.version>
         <archunit-junit5.version>1.5.1</archunit-junit5.version>
         <checkstyle.version>14.5.0</checkstyle.version>
         <checksum-maven-plugin.version>1.11</checksum-maven-plugin.version>
