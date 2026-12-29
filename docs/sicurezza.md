@@ -680,6 +680,19 @@ Tre alert, nessuna modifica al codice. Si chiudono a mano, con queste motivazion
   `logback-spring.xml` neutralizza CR/LF. Riappare perché B11 ha cambiato quella riga. Vedi `docs/sicurezza.md` §5.2."
   → motivo GitHub: *Won't fix*.
 
+#### Alert aperti su `main` (2026-12-29)
+
+Dodici alert, riletti sul codice di `main`: nessuno richiede una modifica al codice.
+
+| Alert | Esito | Motivo GitHub |
+|-------|-------|---------------|
+| #46, #47 *User-controlled bypass* (`UserService`) | Falso positivo, motivazione qui sopra | *False positive* |
+| #48, #49 (`MailService`), #50 (`UserResource`) *Log Injection* | Mitigato da `%crlf(%m)`, come i 12 già valutati | *Won't fix* |
+| #18 *Disabled Spring CSRF* | Corretto by design (§3.3) | *False positive* |
+| #16, #17 *Empty password* | Nessun segreto: template e monitoraggio locale | *Used in tests* |
+| #2 *Sensitive information into log files*, #15 *Overly permissive regular expression range* | **Residui**: indicano le righe del codice del 2026-10-03, corretto in B3b | *False positive* |
+| #41, #42 `login`/`passwd`, CVE-2026-150246 (Trivy) | Immagine base Temurin (B2d2): **non** si chiudono, spariscono con l'immagine corretta | — |
+
 ## 6. Raccomandazioni aperte (non ancora implementate)
 
 - **Rate limit distribuito**: quello di B2b (§4.1) è in-memory e per-istanza. Prima di scalare a
