@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
@@ -29,6 +29,10 @@ describe('Alert Service Test', () => {
     translateService.setFallbackLang('en');
     vi.useFakeTimers();
     extAlerts = signal([]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('should produce a proper alert object and fetch it', () => {

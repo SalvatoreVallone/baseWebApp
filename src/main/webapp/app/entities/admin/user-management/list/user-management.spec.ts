@@ -17,8 +17,6 @@ import { sampleWithRequiredData } from '../user-management.test-samples';
 
 import { UserManagement } from './user-management';
 
-vi.useFakeTimers();
-
 describe('UserManagement Management Component', () => {
   let httpMock: HttpTestingController;
   let comp: UserManagement;
@@ -27,6 +25,7 @@ describe('UserManagement Management Component', () => {
   let routerNavigateSpy: MockInstance;
 
   beforeEach(() => {
+    vi.useFakeTimers();
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
@@ -69,6 +68,7 @@ describe('UserManagement Management Component', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     TestBed.resetTestingModule();
     httpMock.verify();
   });

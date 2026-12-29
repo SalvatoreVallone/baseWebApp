@@ -6,9 +6,7 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/) e i
 [Versionamento Semantico](https://semver.org/lang/it/). Finché la versione è `0.x` l'API non è ancora
 stabile: anche una versione minor può contenere modifiche incompatibili, sempre segnalate qui.
 
-## [Unreleased]
-
-La prossima versione è la `0.1.1`.
+## [0.1.1] - 2026-12-28
 
 ### Corretto
 
@@ -45,5 +43,5 @@ Prima release pubblicata su Maven Central, con coordinate
 - Auto-configuration di Spring Boot con le proprietà `platform.ai.*` e i relativi metadati per gli IDE.
 - Jar dei sorgenti e del javadoc, artefatti firmati con GPG, licenza Apache-2.0.
 
-[Unreleased]: https://github.com/SalvatoreVallone/baseWebApp/compare/starter-v0.1.0...main
+[0.1.1]: https://github.com/SalvatoreVallone/baseWebApp/compare/starter-v0.1.0...starter-v0.1.1
 [0.1.0]: https://github.com/SalvatoreVallone/baseWebApp/tree/starter-v0.1.0

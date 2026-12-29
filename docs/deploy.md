@@ -219,7 +219,8 @@ Controlla, una riga per controllo, fermandosi al primo fallimento (exit code ≠
   duplicata: lo script va lanciato da una copia del repository, oppure con `--csp-file`);
 - `Strict-Transport-Security` uguale a `max-age=31536000 ; includeSubDomains` (niente `preload`);
 - redirect `http://` → `https://` (salvo `--no-http-redirect`, per `run.app`);
-- `index.html` e `swagger-ui/index.html` senza script inline (la CSP li bloccherebbe);
+- `index.html` e `swagger-ui/index.html` senza script inline (la CSP li bloccherebbe); i blocchi di dati JSON, per esempio i
+  dati strutturati `application/ld+json` di una pagina SEO, sono ammessi;
 - `/management/health` 200, `UP`, senza dettagli;
 - `/management/info` 200 senza token, con `activeProfiles` e senza `git` né `build` (B4f);
 - `/management/prometheus` 401;
