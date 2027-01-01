@@ -2,8 +2,7 @@
 
 Legenda stato: `[ ]` da fare · `[~]` in corso · `[x]` fatto · `[!]` bloccato (motivo nella nota)
 
-Spec in **bozza**: nessun task parte prima dell'approvazione e delle risposte a D1–D3. I task seguono le raccomandazioni; se D2 o
-D3 cambiano, l'analista rivede T5–T8 e T14. Due PR, entrambe innocue a funzione spenta: **backend** (T1–T11) e **frontend** (T12–T18).
+Spec **approvata** il 2027-01-01 con D1 = B (chiunque, di partenza), D2 = A, D3 = A. Due PR, entrambe innocue a funzione spenta: **backend** (T1–T11) e **frontend** (T12–T18).
 
 ## B13a — Google e struttura comune
 

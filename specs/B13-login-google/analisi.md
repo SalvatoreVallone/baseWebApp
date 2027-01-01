@@ -1,6 +1,6 @@
 # B13 — Login con Google (poi Apple)
 
-**Stato:** bozza · **Ambito:** framework · **Autore:** analista · **Data:** 2027-01-01
+**Stato:** approvata (2027-01-01: D1 = B, D2 = A, D3 = A) · **Ambito:** framework · **Autore:** analista · **Data:** 2027-01-01
 
 ## Contesto e obiettivo
 
@@ -13,18 +13,16 @@ restano i nostri, e il login con password resta.
 
 Già deciso con l'utente: si parte da Google; flusso lato server (Authorization Code); nessuno script di Google nelle pagine;
 CSP di produzione invariata; credenziali per app in variabili d'ambiente; senza credenziali la funzione è spenta e il pulsante
-non si vede. Le tre decisioni ancora da prendere (D1–D3) sono in _Domande aperte_: il testo segue le raccomandazioni.
+non si vede. Le tre decisioni (D1–D3) sono in _Decisioni dell'utente_.
 
 ### Come funziona, in breve
 
-Con le impostazioni predefinite Google **non crea utenti** e **non riconosce nessuno dall'email**. Quindi:
+Con le credenziali impostate può entrare **chiunque abbia un account Google** (D1 = B), e nessuno viene riconosciuto dall'email:
 
-1. **La prima volta** si entra con la password, si apre _Impostazioni_, si preme _Collega Google_, si riscrive la password e si
-   sceglie l'account Google.
-2. **Da lì in poi** si entra con _Accedi con Google_.
-
-Chi preme _Accedi con Google_ senza avere collegato l'account legge un messaggio che spiega proprio questo. È la risposta
-all'apparente contraddizione fra "solo utenti esistenti" e "nessuna unione automatica".
+1. **Persona nuova**: preme _Accedi con Google_ e nasce un utente attivo con il ruolo base. Dalla volta dopo ritrova lo stesso utente.
+2. **Persona che ha già un utente**: entra una volta con la password, apre _Impostazioni_, preme _Collega Google_ e riscrive la password.
+   Da lì in poi basta Google. Se prova prima, legge un messaggio che spiega proprio questo.
+3. **App riservata** (per esempio un gestionale interno): con `EXTERNAL_LOGIN_SIGN_UP=false` Google non crea utenti, e vale solo il punto 2.
 
 ## Stato attuale
 
@@ -61,7 +59,8 @@ all'apparente contraddizione fra "solo utenti esistenti" e "nessuna unione autom
   senza scrivere valori.
 - **R2** `GET /api/v1/external-login/providers`, pubblico, elenca i provider attivi (`[{"id":"google"}]`, `[]` se spento). Il
   frontend mostra pulsanti e sezione solo in base a questo elenco; se la chiamata fallisce resta il login con password, senza avvisi.
-- **R3** Chi può entrare: `EXTERNAL_LOGIN_SIGN_UP=false` (default, solo utenti esistenti) o `true` (anche nuovi utenti). D1.
+- **R3** Chi può entrare: `EXTERNAL_LOGIN_SIGN_UP=true` (default, anche nuovi utenti) o `false` (solo utenti esistenti). D1. Una variabile
+  vuota vale il default. Senza le credenziali di R1 non ha effetto.
 
 **Andata e ritorno**
 
@@ -155,11 +154,11 @@ all'apparente contraddizione fra "solo utenti esistenti" e "nessuna unione autom
 
 **Utenti**
 
-- **AC12** — Dato il default, quando entra un'identità non collegata, anche con la stessa email di un utente, allora `403`
+- **AC12** — Dato `EXTERNAL_LOGIN_SIGN_UP=false`, quando entra un'identità non collegata, anche con la stessa email di un utente, allora `403`
   `error.externalLoginNotAllowed`, nessun utente creato e nessun collegamento.
 - **AC13** — Dato un utente collegato ma disattivato, o amministratore (qualsiasi ruolo in radice), allora la stessa risposta di AC12. Un utente
   disattivato, declassato o promosso **fra** ritorno e completamento è valutato con lo stato nuovo.
-- **AC14** — Dato `EXTERNAL_LOGIN_SIGN_UP=true` e un'identità nuova con email verificata e libera, allora nasce un utente attivo con solo
+- **AC14** — Dato il default (`EXTERNAL_LOGIN_SIGN_UP` assente, vuota o `true`) e un'identità nuova con email verificata e libera, allora nasce un utente attivo con solo
   `ROLE_USER` e login valido per la regex e i 50 caratteri, anche con email lunga, con accenti o con un nome già usato. Al secondo accesso si
   ritrova lo stesso utente, anche se l'email su Google è cambiata.
 - **AC15** — Dato la stessa impostazione, con email assente, non verificata o già di un utente (anche disattivato), allora la risposta di AC12 e
@@ -278,7 +277,7 @@ Dettagli verificati sui sorgenti di Spring Security 7.2.1, facili da sbagliare:
 
 L'avvio non usa il filtro di Spring (`GET`): un controller chiama `DefaultOAuth2AuthorizationRequestResolver` e salva il tentativo.
 
-Dati richiesti a Google: solo `openid` con il default, perché basta il `sub`; `openid email profile` solo con `EXTERNAL_LOGIN_SIGN_UP=true`. Non si
+Dati richiesti a Google: `openid email profile` con il default; solo `openid` con `EXTERNAL_LOGIN_SIGN_UP=false`, perché basta il `sub`. Non si
 chiama l'endpoint _userinfo_: bastano i dati del token d'identità.
 
 ### S4 — Modello dati
@@ -300,7 +299,7 @@ risponde "scaduto" ma non cancella né riga né cookie (AC6).
 
 ### S5 — Utenti senza password conosciuta
 
-Esistono solo con `EXTERNAL_LOGIN_SIGN_UP=true`. Non serve una colonna "ha la password": chiedere la password per scollegare impedisce da solo di restare
+Esistono con il default, non con `EXTERNAL_LOGIN_SIGN_UP=false`. Non serve una colonna "ha la password": chiedere la password per scollegare impedisce da solo di restare
 senza modo di entrare, perché chi la conosce può ancora usarla.
 
 - **Impostare una password**: con _Password dimenticata_, che usa l'email verificata da Google. Richiede un server SMTP.
@@ -347,10 +346,10 @@ prova che Google accetti davvero la configurazione: serve la prova manuale U4.
 | ---------------------------------------------------------------------------- | ----------- | ------- | --------------------------------------------------------- |
 | `GOOGLE_LOGIN_CLIENT_ID`                                                     | vuota       | No      | Identificatore dell'app su Google                         |
 | `GOOGLE_LOGIN_CLIENT_SECRET`                                                 | vuota       | **Sì**  | Segreto dell'app. Su Cloud Run va in Secret Manager       |
-| `EXTERNAL_LOGIN_SIGN_UP`                                                     | `false`     | No      | `true`: può entrare chiunque abbia un account Google (D1) |
+| `EXTERNAL_LOGIN_SIGN_UP`                                                     | `true`      | No      | `false`: entra solo chi ha già un utente collegato (D1)   |
 | `EXTERNAL_LOGIN_RATE_LIMIT_MAX_REQUESTS`, `EXTERNAL_LOGIN_RATE_LIMIT_WINDOW` | `30`, `10m` | No      | Limite degli avvii                                        |
 
-Il compose passa le prime tre all'app; `EXTERNAL_LOGIN_SIGN_UP` con il default esplicito `false`.
+Il compose passa le prime tre all'app; `EXTERNAL_LOGIN_SIGN_UP` con il default esplicito `true`.
 
 ## Impatti
 
@@ -440,7 +439,9 @@ Chiavi dinamiche: `externalLogin.button.<provider>` (oggi solo `google`) e `erro
 - **Due schede insieme**: il secondo avvio sostituisce il cookie del primo, che risponde "scaduto". Accettato.
 - **Codice di Google nei log del front end** (Cloud Run registra gli indirizzi): vale una volta e non serve senza segreto e verificatore PKCE. Accettato.
 - **Persona che perde l'account Google**: entra con la password. Chi è nato da Google e non ha SMTP disponibile resta fuori: con
-  `EXTERNAL_LOGIN_SIGN_UP=true` serve la posta. Lo scrive `deploy.md`.
+  il default serve la posta. In produzione oggi non c'è: `deploy.md` lo scrive fra i passi per accendere la funzione.
+- **App interna accesa senza pensarci** (D1 = B): chi imposta le credenziali in un gestionale apre a chiunque. Gli utenti nuovi hanno solo
+  `ROLE_USER`; `deploy.md` e `.env.example` chiedono di scegliere `EXTERNAL_LOGIN_SIGN_UP` insieme alle credenziali.
 - **Enumerazione**: la risposta unica di R10 non distingue i casi. "Già collegato a un altro utente" lo legge solo chi controlla quell'account Google e
   conosce la password di un utente.
 - **Cookie in sviluppo**: su `http://localhost` senza `Secure` né prefisso, perché non tutti i browser accettano lì i cookie `Secure`.
@@ -455,17 +456,17 @@ Non raggiungibili da qui: `developers.google.com` e `docs.spring.io`. I fatti su
 - regole di Google su app in prova, pubblicazione, domini autorizzati e indirizzi `localhost` (U1–U3);
 - comportamento dei cookie su `localhost` in Safari (T12).
 
-## Domande aperte
+## Decisioni dell'utente (2027-01-01)
 
-- [ ] **D1 — Chi può entrare con Google?** È un'impostazione di ogni app; qui si decide il valore di partenza.
-  - **A (raccomandata)** — Solo chi ha già un utente. Nessuno sconosciuto entra per sbaglio, e si può aprire a tutti app per app.
+- [x] **D1 = B — Chi può entrare con Google?** È un'impostazione di ogni app; qui si decide il valore di partenza.
+  - **A** — Solo chi ha già un utente. Nessuno sconosciuto entra per sbaglio, e si può aprire a tutti app per app.
   - **B** — Chiunque abbia un account Google, con il ruolo base. Comodo per un'app aperta al pubblico; in un gestionale interno
     chiunque avrebbe un utente. Richiede anche un server di posta.
-- [ ] **D2 — Se l'email di Google è già di un nostro utente, cosa succede?**
+- [x] **D2 = A — Se l'email di Google è già di un nostro utente, cosa succede?**
   - **A (raccomandata)** — Niente di automatico: la persona entra con la password e collega Google dal profilo, una volta sola.
   - **B** — Collegamento automatico se Google dice che l'email è verificata. Un passaggio in meno, ma chi controlla quella casella prende
     l'utente senza conoscere la password, e le nostre email inserite da un amministratore non sono verificate.
-- [ ] **D3 — Gli amministratori possono entrare con Google?**
+- [x] **D3 = A — Gli amministratori possono entrare con Google?**
   - **A (raccomandata, per iniziare)** — No, solo con la password: se un account Google viene rubato, non apre l'amministrazione.
   - **B** — Sì, dopo averlo collegato. Più comodo, e un account Google con la verifica in due passaggi può essere più protetto della sola password;
     però la sicurezza dell'amministrazione dipende da come ognuno protegge il proprio account Google.
