@@ -1,13 +1,17 @@
 package com.basewebapp.service.externallogin;
 
+import com.basewebapp.domain.ExternalLoginAttempt.Purpose;
 import com.basewebapp.domain.User;
 import com.basewebapp.domain.UserExternalIdentity;
 import com.basewebapp.management.SecurityMetersService;
 import com.basewebapp.repository.UserAccessRepository;
 import com.basewebapp.security.DomainUserDetailsService.UserWithId;
 import com.basewebapp.security.access.UserAccessService;
+import com.basewebapp.service.dto.ExternalIdentityDTO;
+import com.basewebapp.service.externallogin.ExternalIdentityLinker.Link;
 import com.basewebapp.service.externallogin.ExternalLoginException.Reason;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.ConcurrencyFailureException;
@@ -17,12 +21,15 @@ import org.springframework.util.StringUtils;
 
 /**
  * Esito di un accesso con un provider esterno (B13), dal ritorno alla consegna. Ogni esito si conta una volta, dove si
- * decide: un accesso riuscito solo quando la pagina lo ritira. Non è transazionale: lo sono i servizi che usa.
+ * decide: un accesso riuscito solo quando la pagina lo ritira, un collegamento quando lo si conferma. Non è transazionale:
+ * lo sono i servizi che usa.
  */
 @Service
 public class ExternalLoginService {
 
     private static final Logger LOG = LoggerFactory.getLogger(ExternalLoginService.class);
+
+    private static final String CONCURRENT_CHANGE = "concurrent_change";
 
     private final ExternalLoginAttempts attempts;
 
@@ -49,8 +56,8 @@ public class ExternalLoginService {
     }
 
     /**
-     * Registra un'identità confermata dal provider. Se nel frattempo un'altra richiesta ha scritto gli stessi dati, per
-     * esempio una registrazione con la stessa email, decide di nuovo su ciò che c'è adesso.
+     * Registra un'identità confermata dal provider. Un accesso si decide subito. Un collegamento si conserva soltanto: al
+     * ritorno non si sa chi sta usando il browser, e lo deve confermare l'utente che lo ha avviato.
      *
      * @param attempt il tentativo, preso al ritorno
      * @param identity l'identità, con firma, scadenza e {@code nonce} già controllati
@@ -61,38 +68,43 @@ public class ExternalLoginService {
             fail(attempt, ExternalLoginOutcome.FAILED, "invalid_subject");
             return;
         }
-        ExternalLoginOutcome outcome;
-        try {
-            outcome = applyTwice(attempt, identity);
-        } catch (ExternalLoginException e) {
-            expire(attempt.authorization().provider());
-            return;
-        } catch (DataIntegrityViolationException | ConcurrencyFailureException e) {
-            fail(attempt, ExternalLoginOutcome.FAILED, "concurrent_change");
+        if (attempt.purpose() == Purpose.LINK) {
+            if (!attempts.holdLink(attempt.id(), subject)) {
+                expire(identity.provider());
+            }
             return;
         }
-        if (outcome == ExternalLoginOutcome.LINKED) {
-            track(identity.provider(), outcome);
-        } else if (outcome != ExternalLoginOutcome.SIGNED_IN) {
+        ExternalLoginOutcome outcome;
+        try {
+            outcome = tryTwice(() -> identityLinker.signIn(attempt, identity));
+        } catch (ExternalLoginException e) {
+            expire(identity.provider());
+            return;
+        } catch (DataIntegrityViolationException | ConcurrencyFailureException e) {
+            fail(attempt, ExternalLoginOutcome.FAILED, CONCURRENT_CHANGE);
+            return;
+        }
+        if (outcome != ExternalLoginOutcome.SIGNED_IN) {
             refuse(identity.provider(), outcome);
         }
     }
 
     /**
-     * Applica un'identità e, se si scontra con una modifica fatta insieme, ci riprova una volta.
+     * Esegue un'operazione e, se si scontra con una modifica fatta insieme, la ripete una volta su ciò che c'è adesso.
      *
-     * @param attempt il tentativo, preso al ritorno
-     * @param identity l'identità già verificata
-     * @return l'esito
-     * @throws ExternalLoginException se il tentativo non c'è più
+     * @param <T> il tipo del risultato
+     * @param operation un'operazione con una transazione sua, che in caso d'errore non lascia modifiche
+     * @return il risultato
+     * @throws DataIntegrityViolationException se anche la seconda volta un'altra richiesta ha scritto gli stessi dati
+     * @throws ConcurrencyFailureException se anche la seconda volta il database ha interrotto la transazione
      */
-    private ExternalLoginOutcome applyTwice(ReturningAttempt attempt, ExternalIdentity identity) {
+    private static <T> T tryTwice(Supplier<T> operation) {
         try {
-            return identityLinker.apply(attempt, identity);
+            return operation.get();
         } catch (DataIntegrityViolationException | ConcurrencyFailureException e) {
             // Senza l'eccezione: il messaggio del database può contenere l'email.
             LOG.debug("External login decided again after a concurrent change");
-            return identityLinker.apply(attempt, identity);
+            return operation.get();
         }
     }
 
@@ -105,11 +117,21 @@ public class ExternalLoginService {
      */
     public void fail(ReturningAttempt attempt, ExternalLoginOutcome outcome, String errorCode) {
         String provider = attempt.authorization().provider();
-        attempts.finish(attempt.id(), outcome.status(attempt.purpose()), null);
+        attempts.finish(attempt.id(), outcome.status(), null);
         if (outcome == ExternalLoginOutcome.FAILED) {
-            LOG.warn("External login failed: provider={} error={}", provider, errorCode);
+            warn(provider, errorCode);
         }
         track(provider, outcome);
+    }
+
+    /**
+     * Scrive la causa di un errore.
+     *
+     * @param provider identificatore del provider
+     * @param errorCode codice dell'errore, mai la sua descrizione
+     */
+    private static void warn(String provider, String errorCode) {
+        LOG.warn("External login failed: provider={} error={}", provider, errorCode);
     }
 
     /**
@@ -122,8 +144,8 @@ public class ExternalLoginService {
     }
 
     /**
-     * Consegna l'esito alla pagina, una volta sola. Chi entra si valuta con stato e ruoli di adesso, non con quelli del
-     * ritorno.
+     * Consegna l'esito alla pagina, una volta sola; un collegamento in attesa resta, per {@link #completeLink}. Chi entra
+     * si valuta con stato e ruoli di adesso, non con quelli del ritorno.
      *
      * @param ticket valore del cookie, {@code null} se manca
      * @return l'esito, se positivo
@@ -133,13 +155,57 @@ public class ExternalLoginService {
         FinishedAttempt attempt = attempts.consume(ticket).orElseThrow(() -> new ExternalLoginException(Reason.EXPIRED));
         return switch (attempt.status()) {
             case SIGNED_IN -> new ExternalLoginCompletion(attempt.provider(), signedInUser(attempt), attempt.rememberMe());
-            case LINKED -> new ExternalLoginCompletion(attempt.provider(), null, attempt.rememberMe());
+            case LINK_PENDING -> new ExternalLoginCompletion(attempt.provider(), null, attempt.rememberMe());
             case CANCELLED -> throw new ExternalLoginException(Reason.CANCELLED);
             case NOT_ALLOWED -> throw new ExternalLoginException(Reason.NOT_ALLOWED);
-            case IN_USE -> throw new ExternalLoginException(Reason.IN_USE);
-            case ALREADY_LINKED -> throw new ExternalLoginException(Reason.ALREADY_LINKED);
-            case ADMINISTRATOR -> throw new ExternalLoginException(Reason.ADMINISTRATOR);
             case FAILED, STARTED -> throw new ExternalLoginException(Reason.FAILED);
+        };
+    }
+
+    /**
+     * Conclude un collegamento, se a confermarlo è l'utente che lo ha avviato. Il tentativo si consuma comunque: su un
+     * computer condiviso, chi trova quello di un altro lo annulla.
+     *
+     * @param ticket valore del cookie, {@code null} se manca
+     * @param userId l'utente della richiesta
+     * @return l'account collegato
+     * @throws ExternalLoginException con il motivo del rifiuto
+     */
+    public ExternalIdentityDTO completeLink(String ticket, Long userId) {
+        PendingLink pending = attempts.consumeLink(ticket).orElseThrow(() -> new ExternalLoginException(Reason.EXPIRED));
+        String provider = pending.identity().provider();
+        if (!pending.userId().equals(userId)) {
+            refuse(provider, ExternalLoginOutcome.OTHER_USER);
+            throw new ExternalLoginException(Reason.OTHER_USER);
+        }
+        Link link;
+        try {
+            link = tryTwice(() -> identityLinker.link(userId, pending.identity()));
+        } catch (DataIntegrityViolationException | ConcurrencyFailureException e) {
+            warn(provider, CONCURRENT_CHANGE);
+            track(provider, ExternalLoginOutcome.FAILED);
+            throw new ExternalLoginException(Reason.FAILED);
+        }
+        if (link.outcome() != ExternalLoginOutcome.LINKED) {
+            refuse(provider, link.outcome());
+            throw new ExternalLoginException(linkRefusal(link.outcome()));
+        }
+        track(provider, link.outcome());
+        return new ExternalIdentityDTO(provider, link.linkedAt());
+    }
+
+    /**
+     * Il motivo da dire a chi non può collegare: è il suo utente, quindi si può essere precisi.
+     *
+     * @param outcome la causa
+     * @return il motivo
+     */
+    private static Reason linkRefusal(ExternalLoginOutcome outcome) {
+        return switch (outcome) {
+            case IN_USE -> Reason.IN_USE;
+            case ALREADY_LINKED -> Reason.ALREADY_LINKED;
+            case ADMINISTRATOR -> Reason.ADMINISTRATOR;
+            default -> Reason.NOT_ALLOWED;
         };
     }
 

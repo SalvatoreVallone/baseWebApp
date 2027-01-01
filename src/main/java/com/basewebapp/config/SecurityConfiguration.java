@@ -79,8 +79,9 @@ public class SecurityConfiguration {
 
     /**
      * Defines the main security chain: response headers, rate limits, access rules and JWT authentication, without session or
-     * cookies. The only other one, in {@link ExternalLoginConfiguration}, handles the return from an external provider. The first matching rule wins: the framework ones come first, then the
-     * {@link ApiAuthorizationCustomizer} beans, then the defaults for {@code /api/v1/**} and {@code /api/**}.
+     * cookies. The only other one, in {@link ExternalLoginConfiguration}, handles the return from an external provider.
+     * The first matching rule wins: the framework ones come first, then the {@link ApiAuthorizationCustomizer} beans, then the
+     * defaults for {@code /api/v1/**} and {@code /api/**}.
      *
      * @param http the builder of the chain, provided by Spring Security.
      * @return the security chain.

@@ -13,8 +13,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Log di audit di ruoli e assegnazioni (B9b) e di identità esterne (B13): una riga {@code INFO} per ogni modifica, scritta solo dopo il commit. Il
- * momento è quello della riga. Di personale c'è solo il login di chi modifica e dell'utente modificato.
+ * Log di audit di ruoli e assegnazioni (B9b) e di identità esterne (B13): una riga {@code INFO} per ogni modifica, scritta
+ * solo dopo il commit. Il momento è quello della riga. Di personale c'è solo il login di chi modifica e dell'utente modificato.
  */
 @Component
 public class AccessAudit {

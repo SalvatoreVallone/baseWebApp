@@ -62,6 +62,8 @@
             <column name="state" type="varchar(100)"/>
             <column name="nonce" type="varchar(200)"/>
             <column name="code_verifier" type="varchar(200)"/>
+            <!-- Identità verificata al ritorno, solo per un collegamento: aspetta la conferma di chi lo ha avviato. -->
+            <column name="subject" type="varchar(255)"/>
             <column name="redirect_uri" type="varchar(1000)">
                 <constraints nullable="false"/>
             </column>

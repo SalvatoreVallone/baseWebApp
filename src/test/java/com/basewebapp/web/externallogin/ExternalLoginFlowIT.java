@@ -189,6 +189,26 @@ class ExternalLoginFlowIT extends AbstractExternalLoginIT {
         assertSignedIn(victim.complete());
     }
 
+    /** AC6: il database non riceve mai un {@code state} che l'app non può aver generato. */
+    @ParameterizedTest
+    @MethodSource("foreignStates")
+    void shouldTreatAForeignStateAsMissing(String foreign) throws Exception {
+        Browser browser = new Browser();
+        String url = browser.start();
+        double expired = counted("expired");
+
+        browser.comeBack(Map.of("code", "code", "state", foreign));
+
+        assertThat(counted("expired")).isEqualTo(expired + 1);
+        assertThat(provider.requests()).isZero();
+        browser.comeBack(url, person(SUBJECT, "ada" + EMAIL_DOMAIN));
+        assertSignedIn(browser.complete());
+    }
+
+    static Stream<String> foreignStates() {
+        return Stream.of("\u0000", "state\u0000", "\uD83D\uDE00", "state with spaces", "a'b", "a".repeat(101), "a".repeat(5000), " ");
+    }
+
     /** AC6. */
     @Test
     void shouldRefuseAnExpiredAttempt() throws Exception {
@@ -551,6 +571,8 @@ class ExternalLoginFlowIT extends AbstractExternalLoginIT {
         );
         assertAll(
             () -> assertThat(statusOf(json(post(API + "/google/start"), "{\"langKey\":\"" + "x".repeat(11) + "\"}"))).isEqualTo(400),
+            // PostgreSQL non accetta il carattere zero.
+            () -> assertThat(statusOf(json(post(API + "/google/start"), "{\"langKey\":\"it\\u0000\"}"))).isEqualTo(400),
             // Solo JSON: un modulo inviato da un altro sito non passa.
             () ->
                 assertThat(

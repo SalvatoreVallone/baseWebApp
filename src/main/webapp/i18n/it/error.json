@@ -28,6 +28,13 @@
     "rolePermissionUnknown": "Questi permessi non esistono più: {{ permissions }}.",
     "rolePermissionNotInParent": "Il ruolo padre non ha questi permessi: {{ permissions }}.",
     "roleNotAssignable": "Puoi assegnare solo ruoli che stanno sotto il tuo.",
-    "rolesNotTogether": "Questi ruoli stanno sotto ruoli tuoi diversi: un utente deve averli tutti sotto lo stesso."
+    "rolesNotTogether": "Questi ruoli stanno sotto ruoli tuoi diversi: un utente deve averli tutti sotto lo stesso.",
+    "externalLoginExpired": "L'accesso è scaduto o non è valido. Si prega di riprovare.",
+    "externalLoginCancelled": "L'accesso è stato annullato.",
+    "externalLoginFailed": "L'accesso non è riuscito. Si prega di riprovare più tardi o di usare la password.",
+    "externalLoginNotAllowed": "Questo account non può essere usato per accedere. Se hai già un utente, accedere con la password e collegare l'account dalle Impostazioni.",
+    "externalIdentityInUse": "Questo account è già collegato a un altro utente.",
+    "externalIdentityAlreadyLinked": "Il tuo utente ha già un account collegato di questo tipo.",
+    "externalIdentityAdministrator": "Gli amministratori possono accedere solo con la password."
   }
 }

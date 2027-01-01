@@ -1,7 +1,6 @@
 package com.basewebapp.service.externallogin;
 
 import com.basewebapp.config.ApplicationProperties;
-import com.basewebapp.domain.ExternalLoginAttempt.Purpose;
 import com.basewebapp.domain.User;
 import com.basewebapp.domain.UserExternalIdentity;
 import com.basewebapp.repository.UserAccessRepository;
@@ -14,7 +13,9 @@ import com.basewebapp.service.UserService;
 import com.basewebapp.service.externallogin.ExternalLoginException.Reason;
 import java.nio.ByteBuffer;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,8 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Decide che cosa fa un'identità appena verificata (B13): entra, crea un utente, si collega o viene rifiutata. L'utente si
  * trova solo con provider e {@code subject}, mai con l'email: chi controlla una casella non prende l'utente che la usa.
  *
- * <p>Esito, identità e utente nuovo si scrivono in una transazione sola. I lock si prendono sempre nello stesso ordine:
- * identità, utente, tentativo; la cancellazione di un utente blocca l'utente e poi le sue righe.</p>
+ * <p>Di un accesso, esito, identità e utente nuovo si scrivono in una transazione sola. I lock si prendono sempre nello stesso
+ * ordine: identità, utente, tentativo; la cancellazione di un utente blocca l'utente e poi le sue righe.</p>
  */
 @Service
 @Transactional
@@ -41,7 +42,7 @@ public class ExternalIdentityLinker {
 
     private final AccessAudit accessAudit;
 
-    private final boolean signUp;
+    private final ApplicationProperties.Security.ExternalLogin config;
 
     public ExternalIdentityLinker(
         UserExternalIdentityRepository identityRepository,
@@ -58,26 +59,38 @@ public class ExternalIdentityLinker {
         this.userService = userService;
         this.attempts = attempts;
         this.accessAudit = accessAudit;
-        this.signUp = applicationProperties.getSecurity().getExternalLogin().allowsSignUp();
+        // Il valore si controlla all'avvio solo con un provider attivo, in GoogleClientRegistration: a funzione spenta non conta.
+        this.config = applicationProperties.getSecurity().getExternalLogin();
     }
 
     /**
-     * Applica un'identità al tentativo da cui viene, e ne scrive l'esito.
+     * Applica un'identità al tentativo di accesso da cui viene, e ne scrive l'esito.
      *
      * @param attempt il tentativo, preso al ritorno
      * @param identity l'identità, già verificata
      * @return l'esito, già scritto nel tentativo
      * @throws ExternalLoginException se il tentativo non c'è più: nessuna modifica resta
+     * @throws DataIntegrityViolationException se un'altra richiesta ha appena scritto gli stessi dati, per esempio una
+     *     registrazione con la stessa email: nessuna modifica resta e si può riprovare
      */
-    public ExternalLoginOutcome apply(ReturningAttempt attempt, ExternalIdentity identity) {
-        identityRepository.lockIdentity(identityKey(identity));
-        Optional<UserExternalIdentity> linked = identityRepository.findIdentity(identity.provider(), identity.subject());
-        Decision decision =
-            attempt.purpose() == Purpose.LINK ? link(attempt.userId(), identity, linked) : signIn(attempt.langKey(), identity, linked);
-        if (!attempts.finish(attempt.id(), decision.outcome().status(attempt.purpose()), decision.userId())) {
+    public ExternalLoginOutcome signIn(ReturningAttempt attempt, ExternalIdentity identity) {
+        Optional<UserExternalIdentity> linked = lockAndFind(identity);
+        Decision decision = decide(attempt.langKey(), identity, linked);
+        if (!attempts.finish(attempt.id(), decision.outcome().status(), decision.userId())) {
             throw new ExternalLoginException(Reason.EXPIRED);
         }
         return decision.outcome();
+    }
+
+    /**
+     * Mette in fila chi lavora sulla stessa identità, e la cerca.
+     *
+     * @param identity l'identità verificata
+     * @return il collegamento esistente, vuoto se non c'è
+     */
+    private Optional<UserExternalIdentity> lockAndFind(ExternalIdentity identity) {
+        identityRepository.lockIdentity(identityKey(identity));
+        return identityRepository.findIdentity(identity.provider(), identity.subject());
     }
 
     /**
@@ -88,14 +101,14 @@ public class ExternalIdentityLinker {
      * @param linked il collegamento esistente, vuoto se non c'è
      * @return la decisione, con l'utente se può entrare
      */
-    private Decision signIn(String langKey, ExternalIdentity identity, Optional<UserExternalIdentity> linked) {
+    private Decision decide(String langKey, ExternalIdentity identity, Optional<UserExternalIdentity> linked) {
         if (linked.isPresent()) {
             Long userId = linked.orElseThrow().getUserId();
             return refusal(userId)
                 .map(Decision::refused)
                 .orElseGet(() -> new Decision(ExternalLoginOutcome.SIGNED_IN, userId));
         }
-        if (!signUp) {
+        if (!config.allowsSignUp()) {
             return Decision.refused(ExternalLoginOutcome.NOT_LINKED);
         }
         return NewUserProfile.of(identity)
@@ -111,25 +124,27 @@ public class ExternalIdentityLinker {
     }
 
     /**
-     * L'esito di un collegamento. Stato e ruoli si rileggono con l'utente bloccato: nel frattempo può essere stato
-     * disattivato o promosso.
+     * Collega un'identità all'utente che lo ha chiesto e confermato. Stato e ruoli si rileggono con l'utente bloccato: nel
+     * frattempo può essere stato disattivato o promosso.
      *
-     * @param userId l'utente che ha chiesto il collegamento
+     * @param userId l'utente
      * @param identity l'identità verificata
-     * @param linked il collegamento esistente, vuoto se non c'è
-     * @return la decisione
+     * @return l'esito: collegata, o la causa del rifiuto
+     * @throws DataIntegrityViolationException se un'altra richiesta ha appena scritto gli stessi dati: nessuna modifica resta
+     *     e si può riprovare
      */
-    private Decision link(Long userId, ExternalIdentity identity, Optional<UserExternalIdentity> linked) {
+    public Link link(Long userId, ExternalIdentity identity) {
+        Optional<UserExternalIdentity> linked = lockAndFind(identity);
         Optional<User> user = userAccessRepository.lockUser(userId);
         if (user.isEmpty()) {
-            return Decision.refused(ExternalLoginOutcome.DEACTIVATED);
+            return Link.refused(ExternalLoginOutcome.DEACTIVATED);
         }
         Optional<ExternalLoginOutcome> refusal = refusal(userId);
         if (refusal.isPresent()) {
-            return Decision.refused(refusal.orElseThrow());
+            return Link.refused(refusal.orElseThrow());
         }
         if (linked.isPresent() && !linked.orElseThrow().getUserId().equals(userId)) {
-            return Decision.refused(ExternalLoginOutcome.IN_USE);
+            return Link.refused(ExternalLoginOutcome.IN_USE);
         }
         if (
             identityRepository
@@ -137,11 +152,11 @@ public class ExternalIdentityLinker {
                 .stream()
                 .anyMatch(other -> other.getProvider().equals(identity.provider()))
         ) {
-            return Decision.refused(ExternalLoginOutcome.ALREADY_LINKED);
+            return Link.refused(ExternalLoginOutcome.ALREADY_LINKED);
         }
-        saveIdentity(user.orElseThrow(), identity);
+        Instant linkedAt = saveIdentity(user.orElseThrow(), identity);
         accessAudit.externalIdentityLinked(user.orElseThrow().getLogin(), identity.provider());
-        return new Decision(ExternalLoginOutcome.LINKED, userId);
+        return new Link(ExternalLoginOutcome.LINKED, linkedAt);
     }
 
     /**
@@ -172,9 +187,12 @@ public class ExternalIdentityLinker {
      *
      * @param user l'utente, già nel database
      * @param identity l'identità verificata
+     * @return il momento salvato, con la precisione del database
      */
-    private void saveIdentity(User user, ExternalIdentity identity) {
-        identityRepository.saveAndFlush(new UserExternalIdentity(user.getId(), identity.provider(), identity.subject(), Instant.now()));
+    private Instant saveIdentity(User user, ExternalIdentity identity) {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        identityRepository.saveAndFlush(new UserExternalIdentity(user.getId(), identity.provider(), identity.subject(), now));
+        return now;
     }
 
     /**
@@ -189,10 +207,28 @@ public class ExternalIdentityLinker {
     }
 
     /**
-     * Un esito con l'utente a cui si riferisce.
+     * L'esito di un collegamento.
      *
      * @param outcome l'esito
-     * @param userId l'utente entrato o che ha collegato l'identità, {@code null} per un rifiuto
+     * @param linkedAt quando è stato collegato, {@code null} per un rifiuto
+     */
+    public record Link(ExternalLoginOutcome outcome, Instant linkedAt) {
+        /**
+         * Un rifiuto.
+         *
+         * @param outcome il motivo
+         * @return l'esito, senza data
+         */
+        static Link refused(ExternalLoginOutcome outcome) {
+            return new Link(outcome, null);
+        }
+    }
+
+    /**
+     * L'esito di un accesso, con l'utente a cui si riferisce.
+     *
+     * @param outcome l'esito
+     * @param userId l'utente entrato, {@code null} per un rifiuto
      */
     private record Decision(ExternalLoginOutcome outcome, Long userId) {
         /**

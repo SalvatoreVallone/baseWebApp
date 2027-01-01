@@ -1,6 +1,7 @@
 package com.basewebapp.web.externallogin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -18,6 +19,7 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.Cookie;
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -87,7 +89,7 @@ abstract class AbstractExternalLoginIT {
     private MeterRegistry meterRegistry;
 
     @Autowired
-    private TransactionTemplate transactionTemplate;
+    TransactionTemplate transactionTemplate;
 
     final FakeOidcProvider provider = FakeOidcProvider.INSTANCE;
 
@@ -170,6 +172,12 @@ abstract class AbstractExternalLoginIT {
             return send(json(post(API + "/complete"), "{}"));
         }
 
+        /** L'utente entrato con questo token conferma il collegamento; senza token, nessuno è entrato. */
+        MockHttpServletResponse completeLink(String token) throws Exception {
+            MockHttpServletRequestBuilder request = json(post(IDENTITIES + "/link/complete"), "{}");
+            return send(token == null ? request : request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+        }
+
         /** Tutto il giro, dal pulsante all'esito. */
         MockHttpServletResponse signIn(JWTClaimsSet person) throws Exception {
             comeBack(start(), person);
@@ -234,8 +242,9 @@ abstract class AbstractExternalLoginIT {
     User createLinkedUser(String login, String subject) throws Exception {
         User user = createUser(login);
         Browser browser = new Browser();
-        browser.comeBack(browser.startLink(loginWithPassword(login), PASSWORD), person(subject));
-        MockHttpServletResponse response = browser.complete();
+        String token = loginWithPassword(login);
+        browser.comeBack(browser.startLink(token, PASSWORD), person(subject));
+        MockHttpServletResponse response = browser.completeLink(token);
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
         return user;
     }
@@ -269,12 +278,26 @@ abstract class AbstractExternalLoginIT {
         assertThat(JsonPath.<String>read(response.getContentAsString(), "$.outcome")).isEqualTo("SIGNED_IN");
     }
 
+    static void assertLinkPending(MockHttpServletResponse response) throws Exception {
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+        assertThat(response.getContentAsString()).isEqualTo("{\"outcome\":\"LINK_PENDING\",\"provider\":\"google\"}");
+        assertThat(response.getHeader(HttpHeaders.SET_COOKIE)).isNull();
+    }
+
     static void assertProblem(MockHttpServletResponse response, int status, String message) throws Exception {
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(status);
         assertThat(response.getContentType()).startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         assertThat(JsonPath.<String>read(response.getContentAsString(), "$.message")).isEqualTo(message);
         assertThat(JsonPath.<String>read(response.getContentAsString(), "$.type")).endsWith("/external-login");
         assertThat(response.getContentAsString()).doesNotContain("id_token");
+    }
+
+    /** Aspetta che una transazione del database sia ferma su un lock di un'altra. */
+    void awaitBlockedTransaction() {
+        String waiting = "select count(*) from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'";
+        await()
+            .atMost(Duration.ofSeconds(10))
+            .until(() -> jdbcTemplate.queryForObject(waiting, Integer.class) > 0);
     }
 
     List<String> usersWithEmail(String email) {

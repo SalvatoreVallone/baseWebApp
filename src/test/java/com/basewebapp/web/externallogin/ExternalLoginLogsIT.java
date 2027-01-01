@@ -7,12 +7,17 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import ch.qos.logback.core.read.ListAppender;
+import com.basewebapp.config.DatabaseTestcontainer;
 import com.basewebapp.domain.ExternalLoginAttempt;
 import com.basewebapp.security.AuthoritiesConstants;
 import com.nimbusds.jwt.JWTClaimsSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,8 +76,15 @@ class ExternalLoginLogsIT extends AbstractExternalLoginIT {
         // Nuovo utente, rientro, collegamento, collegamento rifiutato, password sbagliata.
         secrets.add(idToken(travel(new Browser(), null, person)));
         secrets.add(idToken(travel(new Browser(), null, person)));
-        assertProblem(travel(new Browser(), token, person), 409, "error.externalIdentityInUse");
-        assertThat(travel(new Browser(), token, person(SUBJECT + "-linked", EMAIL)).getStatus()).isEqualTo(200);
+        Browser refused = new Browser();
+        assertLinkPending(travel(refused, token, person));
+        assertProblem(refused.completeLink(token), 409, "error.externalIdentityInUse");
+        Browser continued = new Browser();
+        assertLinkPending(travel(continued, token, person(SUBJECT + "-linked", EMAIL)));
+        assertProblem(continued.completeLink(otherToken), 400, "error.externalLoginExpired");
+        Browser linked = new Browser();
+        assertLinkPending(travel(linked, token, person(SUBJECT + "-linked", EMAIL)));
+        assertThat(linked.completeLink(token).getStatus()).isEqualTo(200);
         assertThat(new Browser().link(otherToken, PASSWORD + "-wrong").getStatus()).isEqualTo(400);
         // Utente cancellato ed email di un altro.
         assertProblem(travel(new Browser(), null, person(SUBJECT + "-new", EMAIL)), 403, "error.externalLoginNotAllowed");
@@ -103,11 +115,12 @@ class ExternalLoginLogsIT extends AbstractExternalLoginIT {
         );
         assertProblem(travel(new Browser(), null, person), 400, "error.externalLoginFailed");
 
-        List<String> messages = appender.list.stream().map(ExternalLoginLogsIT::textOf).toList();
+        List<String> messages = messages();
         assertThat(messages)
             .as("l'aspetto è attivo, e i log dicono l'esito")
             .anyMatch(message -> message.startsWith("Enter: confirm()"))
             .anyMatch(message -> message.startsWith("External login refused: provider=google cause=in-use"))
+            .anyMatch(message -> message.startsWith("External login refused: provider=google cause=other-user"))
             .anyMatch(message -> message.startsWith("External login refused: provider=google cause=expired"))
             .anyMatch(message -> message.startsWith("External login failed: provider=google error=invalid_grant"))
             .anyMatch(message -> message.startsWith("External login failed: provider=google error=invalid_nonce"))
@@ -116,6 +129,47 @@ class ExternalLoginLogsIT extends AbstractExternalLoginIT {
         for (String secret : secrets) {
             assertThat(messages).noneMatch(message -> message.contains(secret));
         }
+    }
+
+    /**
+     * Una registrazione con la stessa email, confermata mentre il primo accesso scrive la sua: l'errore del vincolo unico,
+     * che Hibernate scrive nei log, non contiene l'email.
+     */
+    @Test
+    void shouldNotLogTheEmailOfAConcurrentRegistration() throws Exception {
+        Browser browser = new Browser();
+        String url = browser.start();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<MockHttpServletResponse> returning = transactionTemplate.execute(status -> {
+                createUser("external-first");
+                jdbcTemplate.update("update jhi_user set email = ? where login = 'external-first'", EMAIL);
+                Future<MockHttpServletResponse> waiting = executor.submit(() -> browser.comeBack(url, person(SUBJECT, EMAIL)));
+                awaitBlockedTransaction();
+                return waiting;
+            });
+            returning.get(20, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertProblem(browser.complete(), 403, "error.externalLoginNotAllowed");
+        assertThat(usersWithEmail(EMAIL)).containsExactly("external-first");
+        assertThat(messages())
+            .as("c'è stato lo scontro, e Hibernate lo ha scritto")
+            .anyMatch(message -> message.startsWith("External login decided again after a concurrent change"))
+            .anyMatch(message -> message.contains("duplicate key value violates unique constraint"))
+            .noneMatch(message -> message.contains(EMAIL))
+            .noneMatch(message -> message.contains(SUBJECT));
+    }
+
+    /** I log dell'app, senza quelli del container del database, che nei test arrivano allo stesso posto. */
+    private List<String> messages() {
+        return List.copyOf(appender.list)
+            .stream()
+            .filter(event -> !DatabaseTestcontainer.class.getName().equals(event.getLoggerName()))
+            .map(ExternalLoginLogsIT::textOf)
+            .toList();
     }
 
     /** Tutto il giro, annotando i valori che non devono comparire. */

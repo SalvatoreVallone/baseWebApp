@@ -86,13 +86,15 @@ public class ExternalLoginResource {
     }
 
     /**
-     * {@code POST /api/v1/external-login/complete} : consegna, una volta sola, l'esito dell'accesso o del collegamento del
-     * browser che chiama. Accetta solo JSON, che una pagina di un altro sito non può inviare senza il permesso del CORS.
+     * {@code POST /api/v1/external-login/complete} : consegna, una volta sola, l'esito dell'accesso del browser che
+     * chiama. Un collegamento non lo conclude: dice solo che è da confermare, con {@link
+     * ExternalIdentityResource#completeLink}. Accetta solo JSON, che una pagina di un altro sito non può inviare senza il
+     * permesso del CORS.
      *
      * @param request la richiesta, con il cookie
      * @param response la risposta, che toglie il cookie se il tentativo è stato consumato
-     * @return {@code 200} con il token dell'app, o con il provider collegato
-     * @throws ExternalLoginException {@code 400}, {@code 403} o {@code 409} con il motivo
+     * @return {@code 200} con il token dell'app, o con il provider da collegare
+     * @throws ExternalLoginException {@code 400} o {@code 403} con il motivo
      */
     @PostMapping(path = "/complete", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ExternalLoginCompletionVM complete(HttpServletRequest request, HttpServletResponse response) {
@@ -106,11 +108,12 @@ public class ExternalLoginResource {
             // Con EXPIRED il cookie resta: può appartenere a un accesso ancora in corso.
             throw e;
         }
-        ExternalLoginCookie.clear(request, response);
         UserWithId user = completion.user();
         if (user == null) {
-            return new ExternalLoginCompletionVM(Outcome.LINKED, null, null, completion.provider());
+            // Il cookie serve ancora, per la conferma.
+            return new ExternalLoginCompletionVM(Outcome.LINK_PENDING, null, null, completion.provider());
         }
+        ExternalLoginCookie.clear(request, response);
         var authentication = UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities());
         String token = tokenIssuer.createToken(authentication, completion.rememberMe());
         return new ExternalLoginCompletionVM(Outcome.SIGNED_IN, token, completion.rememberMe(), null);

@@ -2,8 +2,11 @@ package com.basewebapp.web.rest.api;
 
 import com.basewebapp.service.InvalidPasswordException;
 import com.basewebapp.service.dto.ExternalIdentitiesDTO;
+import com.basewebapp.service.dto.ExternalIdentityDTO;
 import com.basewebapp.service.externallogin.ExternalIdentityService;
 import com.basewebapp.service.externallogin.ExternalLoginException;
+import com.basewebapp.service.externallogin.ExternalLoginService;
+import com.basewebapp.web.externallogin.ExternalLoginCookie;
 import com.basewebapp.web.externallogin.ExternalLoginStarter;
 import com.basewebapp.web.rest.vm.CurrentPasswordVM;
 import com.basewebapp.web.rest.vm.ExternalLoginAuthorizationVM;
@@ -11,6 +14,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,10 +32,17 @@ public class ExternalIdentityResource {
 
     private final ExternalIdentityService externalIdentityService;
 
+    private final ExternalLoginService externalLoginService;
+
     private final ExternalLoginStarter starter;
 
-    public ExternalIdentityResource(ExternalIdentityService externalIdentityService, ExternalLoginStarter starter) {
+    public ExternalIdentityResource(
+        ExternalIdentityService externalIdentityService,
+        ExternalLoginService externalLoginService,
+        ExternalLoginStarter starter
+    ) {
         this.externalIdentityService = externalIdentityService;
+        this.externalLoginService = externalLoginService;
         this.starter = starter;
     }
 
@@ -66,6 +77,33 @@ public class ExternalIdentityResource {
     ) {
         Long userId = externalIdentityService.checkLink(provider, confirmation.password());
         return new ExternalLoginAuthorizationVM(starter.startLink(provider, userId, request, response));
+    }
+
+    /**
+     * {@code POST /api/v1/external-identities/link/complete} : conclude il collegamento tornato dal provider in questo
+     * browser, se l'utente corrente è quello che lo ha avviato.
+     *
+     * @param request la richiesta, con il cookie
+     * @param response la risposta, che toglie il cookie se il tentativo è stato consumato
+     * @return {@code 200} con l'account collegato
+     * @throws ExternalLoginException {@code 400} se il collegamento non c'è, è scaduto o è di un altro utente, {@code 403} per
+     *     un amministratore, {@code 409} se l'account è di un altro utente o l'utente ne ha già uno di quel provider
+     */
+    @PostMapping(path = "/link/complete", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ExternalIdentityDTO completeLink(HttpServletRequest request, HttpServletResponse response) {
+        Long userId = externalIdentityService.currentUserId();
+        ExternalIdentityDTO identity;
+        try {
+            identity = externalLoginService.completeLink(ExternalLoginCookie.read(request).orElse(null), userId);
+        } catch (ExternalLoginException e) {
+            if (e.getReason() != ExternalLoginException.Reason.EXPIRED) {
+                ExternalLoginCookie.clear(request, response);
+            }
+            // Con EXPIRED il cookie resta: può appartenere a un accesso ancora in corso.
+            throw e;
+        }
+        ExternalLoginCookie.clear(request, response);
+        return identity;
     }
 
     /**

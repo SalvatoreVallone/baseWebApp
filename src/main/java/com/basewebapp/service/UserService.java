@@ -21,6 +21,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -221,6 +222,7 @@ public class UserService {
      * @param lastName the last name, null if unknown.
      * @param langKey the language, null if unknown; without a language of the application the default one is used.
      * @return the saved user, empty if the email belongs to an activated or deactivated account.
+     * @throws DataIntegrityViolationException if another request has just taken the login or the email.
      */
     public Optional<User> createExternalUser(String login, String email, String firstName, String lastName, String langKey) {
         boolean emailInUse = userAccessRepository

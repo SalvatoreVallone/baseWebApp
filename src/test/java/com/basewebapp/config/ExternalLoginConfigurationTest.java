@@ -1,11 +1,15 @@
 package com.basewebapp.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import com.basewebapp.security.ExternalLoginProviders;
+import com.basewebapp.service.externallogin.ExternalIdentityLinker;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -89,6 +93,34 @@ class ExternalLoginConfigurationTest {
         runner(Map.of(CLIENT_ID, "the-id", CLIENT_SECRET, "the-secret", SIGN_UP, "flase")).run(context ->
             assertThat(context).getFailure().hasStackTraceContaining(SIGN_UP)
         );
+    }
+
+    /** A funzione spenta una variabile sbagliata non conta. */
+    @Test
+    void shouldIgnoreAnInvalidSignUpWhenOff() {
+        expectOff(Map.of(SIGN_UP, "flase"));
+
+        var applicationProperties = new ApplicationProperties();
+        applicationProperties.getSecurity().getExternalLogin().setSignUp("flase");
+        assertThatCode(() ->
+            new ExternalIdentityLinker(null, null, null, null, null, null, applicationProperties)
+        ).doesNotThrowAnyException();
+    }
+
+    /** Gli errori del database non riportano i valori delle righe, in nessun profilo. */
+    @ParameterizedTest
+    @ValueSource(strings = { "application.yml", "application-dev.yml", "application-prod.yml" })
+    void shouldKeepTheRowsOutOfTheDatabaseErrors(String file) throws IOException {
+        String property = "spring.datasource.hikari.data-source-properties.logServerErrorDetail";
+        List<Object> values = new YamlPropertySourceLoader()
+            .load(file, new FileSystemResource("src/main/resources/config/" + file))
+            .stream()
+            .map(source -> source.getProperty(property))
+            .filter(Objects::nonNull)
+            .toList();
+
+        // Solo nel file comune: un profilo non deve cambiarlo.
+        assertThat(values).isEqualTo("application.yml".equals(file) ? List.of(false) : List.of());
     }
 
     private static ApplicationContextRunner runner(Map<String, Object> variables) {

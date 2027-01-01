@@ -11,8 +11,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.springframework.data.domain.Limit;
 import org.springframework.security.crypto.keygen.Base64StringKeyGenerator;
 import org.springframework.security.crypto.keygen.StringKeyGenerator;
@@ -37,6 +37,9 @@ public class ExternalLoginAttempts {
     private static final int CLEANUP_LIMIT = 100;
 
     private static final int TICKET_BYTES = 32;
+
+    /** La forma dei valori che l'app genera; altro non si cerca nemmeno: PostgreSQL rifiuta, per esempio, il carattere zero. */
+    private static final Pattern STATE = Pattern.compile("[A-Za-z0-9_=-]{1,100}");
 
     private final ExternalLoginAttemptRepository attemptRepository;
 
@@ -63,9 +66,6 @@ public class ExternalLoginAttempts {
             throw new IllegalArgumentException("Incomplete authorization request");
         }
         Instant now = Instant.now();
-        List<ExternalLoginAttempt> expired = attemptRepository.lockExpired(now, Limit.of(CLEANUP_LIMIT));
-        attemptRepository.deleteAllInBatch(expired);
-
         String ticket = ticketGenerator.generateKey();
         ExternalLoginAttempt attempt = new ExternalLoginAttempt();
         attempt.setTicketHash(hash(ticket));
@@ -79,7 +79,10 @@ public class ExternalLoginAttempts {
         attempt.setCodeVerifier(authorization.codeVerifier());
         attempt.setRedirectUri(authorization.redirectUri());
         attempt.setExpiresAt(now.plus(START_VALIDITY));
-        attemptRepository.save(attempt);
+        // Prima l'inserimento, che aspetta chi sta cancellando l'utente, poi la pulizia: al contrario, tenendo una riga scaduta
+        // dello stesso utente, i due si aspetterebbero a vicenda.
+        attemptRepository.saveAndFlush(attempt);
+        attemptRepository.deleteAllInBatch(attemptRepository.lockExpired(now, Limit.of(CLEANUP_LIMIT)));
         return ticket;
     }
 
@@ -93,7 +96,7 @@ public class ExternalLoginAttempts {
      * @return il tentativo, vuoto se non c'è, è scaduto, è già stato preso o è incompleto
      */
     public Optional<ReturningAttempt> take(String ticket, String state, String provider) {
-        if (ticket == null || state == null) {
+        if (ticket == null || state == null || !STATE.matcher(state).matches()) {
             return Optional.empty();
         }
         Instant now = Instant.now();
@@ -109,13 +112,7 @@ public class ExternalLoginAttempts {
                     attempt.getRedirectUri()
                 );
                 attempt.clearSecrets(now.plus(RETURN_VALIDITY));
-                return new ReturningAttempt(
-                    attempt.getId(),
-                    attempt.getPurpose(),
-                    attempt.getUserId(),
-                    attempt.getLangKey(),
-                    authorization
-                );
+                return new ReturningAttempt(attempt.getId(), attempt.getPurpose(), attempt.getLangKey(), authorization);
             })
             .filter(attempt -> attempt.authorization().isComplete());
     }
@@ -141,7 +138,25 @@ public class ExternalLoginAttempts {
     }
 
     /**
-     * Consegna l'esito e cancella il tentativo: la seconda volta non c'è più. Uno ancora in attesa del ritorno resta com'è.
+     * Conserva l'identità di un collegamento preso con {@link #take}, da confermare entro {@link #RETURN_VALIDITY}.
+     *
+     * @param attemptId id del tentativo
+     * @param subject identificatore della persona presso il provider, già verificato
+     * @return falso se il tentativo non c'è più, per esempio perché l'utente è stato cancellato
+     */
+    public boolean holdLink(Long attemptId, String subject) {
+        Optional<ExternalLoginAttempt> found = attemptRepository.lockById(attemptId);
+        found.ifPresent(attempt -> {
+            attempt.setStatus(Status.LINK_PENDING);
+            attempt.setSubject(subject);
+            attempt.setExpiresAt(Instant.now().plus(RETURN_VALIDITY));
+        });
+        return found.isPresent();
+    }
+
+    /**
+     * Consegna l'esito e cancella il tentativo: la seconda volta non c'è più. Restano com'è uno in attesa del ritorno e un
+     * collegamento da confermare con {@link #consumeLink}.
      *
      * @param ticket valore del cookie, {@code null} se manca
      * @return il tentativo finito, vuoto se non c'è, è scaduto o non è ancora finito
@@ -154,10 +169,39 @@ public class ExternalLoginAttempts {
             .lockByTicketHash(hash(ticket))
             .filter(attempt -> attempt.getStatus() != Status.STARTED)
             .filter(attempt -> {
+                boolean valid = attempt.getExpiresAt().isAfter(Instant.now());
+                if (!valid || attempt.getStatus() != Status.LINK_PENDING) {
+                    attemptRepository.delete(attempt);
+                }
+                return valid;
+            })
+            .map(attempt -> new FinishedAttempt(attempt.getProvider(), attempt.getStatus(), attempt.getUserId(), attempt.isRememberMe()));
+    }
+
+    /**
+     * Toglie un collegamento in attesa, chiunque lo chieda: il confronto con l'utente spetta a chi chiama. Un tentativo in un
+     * altro stato resta com'è.
+     *
+     * @param ticket valore del cookie, {@code null} se manca
+     * @return il collegamento, vuoto se non c'è o è scaduto
+     */
+    public Optional<PendingLink> consumeLink(String ticket) {
+        if (ticket == null) {
+            return Optional.empty();
+        }
+        return attemptRepository
+            .lockByTicketHash(hash(ticket))
+            .filter(attempt -> attempt.getStatus() == Status.LINK_PENDING)
+            .filter(attempt -> {
                 attemptRepository.delete(attempt);
                 return attempt.getExpiresAt().isAfter(Instant.now());
             })
-            .map(attempt -> new FinishedAttempt(attempt.getProvider(), attempt.getStatus(), attempt.getUserId(), attempt.isRememberMe()));
+            .map(attempt ->
+                new PendingLink(
+                    attempt.getUserId(),
+                    new ExternalIdentity(attempt.getProvider(), attempt.getSubject(), null, false, null, null)
+                )
+            );
     }
 
     /**

@@ -74,8 +74,7 @@ public class ExternalIdentityService {
     }
 
     /**
-     * Controlla che l'utente corrente possa iniziare un collegamento. Il ritorno dal provider ricontrolla tutto, tranne la
-     * password.
+     * Controlla che l'utente corrente possa iniziare un collegamento. La conferma ricontrolla tutto, tranne la password.
      *
      * @param provider identificatore del provider
      * @param currentPassword la password attuale
@@ -101,6 +100,17 @@ public class ExternalIdentityService {
             throw new ExternalLoginException(Reason.ALREADY_LINKED);
         }
         return user.userId();
+    }
+
+    /**
+     * L'utente corrente, per confermare un collegamento.
+     *
+     * @return il suo id
+     * @throws AuthenticationCredentialsNotFoundException se la richiesta non è di un utente attivo
+     */
+    @Transactional(readOnly = true)
+    public Long currentUserId() {
+        return currentUser().userId();
     }
 
     /**

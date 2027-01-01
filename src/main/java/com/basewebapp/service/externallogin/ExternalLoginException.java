@@ -11,6 +11,8 @@ public class ExternalLoginException extends RuntimeException {
         UNKNOWN_PROVIDER("Unknown provider"),
         /** Il tentativo non c'è, è scaduto o è già stato usato. */
         EXPIRED("The attempt is unknown, expired or already used"),
+        /** Il collegamento è di un altro utente ed è stato annullato. Chi chiama non deve distinguerlo da {@link #EXPIRED}. */
+        OTHER_USER("The attempt is unknown, expired or already used"),
         /** La persona ha annullato nella pagina del provider. */
         CANCELLED("The attempt was cancelled"),
         /** Il provider non ha risposto o la risposta non è valida. */

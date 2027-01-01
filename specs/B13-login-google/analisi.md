@@ -79,6 +79,10 @@ Con le credenziali impostate può entrare **chiunque abbia un account Google** (
 - **R8** `POST /api/v1/external-login/complete` consuma il tentativo, una volta sola, e cancella il cookie. Per un accesso restituisce lo
   stesso JWT del login con password, con la stessa durata: 24 ore, o 30 giorni con _Ricordami_. Dopo il ritorno da Google il
   tentativo dura altri 2 minuti. Token di Google mai conservati.
+- **R8b** Un **collegamento** non si conclude al ritorno né con il solo cookie. Il ritorno conserva nel tentativo l'identità verificata;
+  `complete` risponde `LINK_PENDING` senza consumarlo; il collegamento si scrive solo con `POST /api/v1/external-identities/link/complete`,
+  autenticato, se l'utente del JWT è quello che lo ha avviato scrivendo la password. Con un altro utente il tentativo si annulla e la
+  risposta è quella di un tentativo scaduto. Chiude il caso del computer condiviso trovato in revisione (2027-01-01).
 
 **Identità e utenti**
 
@@ -157,7 +161,8 @@ Con le credenziali impostate può entrare **chiunque abbia un account Google** (
 - **AC12** — Dato `EXTERNAL_LOGIN_SIGN_UP=false`, quando entra un'identità non collegata, anche con la stessa email di un utente, allora `403`
   `error.externalLoginNotAllowed`, nessun utente creato e nessun collegamento.
 - **AC13** — Dato un utente collegato ma disattivato, o amministratore (qualsiasi ruolo in radice), allora la stessa risposta di AC12. Un utente
-  disattivato, declassato o promosso **fra** ritorno e completamento è valutato con lo stato nuovo.
+  disattivato o promosso **fra** ritorno e completamento è rifiutato. Un rifiuto deciso al ritorno resta tale: chi viene declassato in
+  quel momento riprova.
 - **AC14** — Dato il default (`EXTERNAL_LOGIN_SIGN_UP` assente, vuota o `true`) e un'identità nuova con email verificata e libera, allora nasce un utente attivo con solo
   `ROLE_USER` e login valido per la regex e i 50 caratteri, anche con email lunga, con accenti o con un nome già usato. Al secondo accesso si
   ritrova lo stesso utente, anche se l'email su Google è cambiata.
@@ -171,6 +176,8 @@ Con le credenziali impostate può entrare **chiunque abbia un account Google** (
 
 - **AC18** — Dato un utente con la password giusta, quando collega Google e completa il flusso, allora _Impostazioni_ mostra "Collegato" con la
   data, e può uscire e rientrare con Google. Con la password sbagliata, `400` e nessun tentativo creato.
+- **AC18b** — Dato un collegamento avviato dall'utente A, quando sullo stesso browser lo prosegue l'utente B, o nessuno è entrato, allora
+  l'identità scelta non viene collegata ad A, né al ritorno né con `complete`, e il tentativo di A non è più utilizzabile da B.
 - **AC19** — Dato un account Google già collegato a un altro utente, allora il collegamento dà `409` `error.externalIdentityInUse` e nulla cambia.
   Chi ha già un'identità Google riceve `409` prima di andare su Google.
 - **AC20** — Dato un utente collegato, quando scollega con la password giusta, allora Google non lo fa più entrare e la password sì; con la
@@ -198,15 +205,16 @@ Con le credenziali impostate può entrare **chiunque abbia un account Google** (
 
 ### Endpoint
 
-| Metodo e percorso (`/api/v1`)                 | Accesso                      | Corpo → risposta                                                                        |
-| --------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------- |
-| `GET /external-login/providers`               | pubblico                     | → `[{"id"}]`                                                                            |
-| `POST /external-login/{provider}/start`       | pubblico                     | `{rememberMe, langKey}` → `{authorizationUrl}` e cookie                                 |
-| `GET /external-login/{provider}/callback`     | pubblico, catena separata    | → `302 /login/external`                                                                 |
-| `POST /external-login/complete`               | pubblico, con il cookie      | → `{outcome: "SIGNED_IN", id_token, rememberMe}` oppure `{outcome: "LINKED", provider}` |
-| `GET /external-identities`                    | autenticato                  | → `{linkAllowed, identities: [{provider, linkedAt}]}`                                   |
-| `POST /external-identities/{provider}/link`   | autenticato, utente corrente | `{password}` → `{authorizationUrl}` e cookie                                            |
-| `POST /external-identities/{provider}/unlink` | autenticato, utente corrente | `{password}` → `204`                                                                    |
+| Metodo e percorso (`/api/v1`)                 | Accesso                      | Corpo → risposta                                                                              |
+| --------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------- |
+| `GET /external-login/providers`               | pubblico                     | → `[{"id"}]`                                                                                  |
+| `POST /external-login/{provider}/start`       | pubblico                     | `{rememberMe, langKey}` → `{authorizationUrl}` e cookie                                       |
+| `GET /external-login/{provider}/callback`     | pubblico, catena separata    | → `302 /login/external`                                                                       |
+| `POST /external-login/complete`               | pubblico, con il cookie      | → `{outcome: "SIGNED_IN", id_token, rememberMe}` oppure `{outcome: "LINK_PENDING", provider}` |
+| `GET /external-identities`                    | autenticato                  | → `{linkAllowed, identities: [{provider, linkedAt}]}`                                         |
+| `POST /external-identities/{provider}/link`   | autenticato, utente corrente | `{password}` → `{authorizationUrl}` e cookie                                                  |
+| `POST /external-identities/link/complete`     | autenticato, con il cookie   | → `{provider, linkedAt}`                                                                      |
+| `POST /external-identities/{provider}/unlink` | autenticato, utente corrente | `{password}` → `204`                                                                          |
 
 Le regole stanno fra quelle di framework di `SecurityConfiguration`, prima dei customizer dei consumer. I tre endpoint pubblici
 dell'applicazione ignorano il token allegato. `unlink` è un `POST` perché porta la password nel corpo.
@@ -285,17 +293,25 @@ chiama l'endpoint _userinfo_: bastano i dati del token d'identità.
 Un changelog nuovo, `<timestamp>_updated_entity_UserExternalIdentity_login_esterno.xml`, prima della needle incrementale (`docs/guida-entita-jdl.md`
 §3.3). Entità scritte a mano, come `AppRole`: non vanno nel JDL, non hanno CRUD.
 
-| Tabella                  | Colonne                                                                                                                                                                           | Vincoli                                                                                                           |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `user_external_identity` | `id`, `user_id`, `provider` (20), `subject` (255), `created_date`                                                                                                                 | unico (`provider`, `subject`); unico (`user_id`, `provider`); chiave esterna a `jhi_user` con `ON DELETE CASCADE` |
-| `external_login_attempt` | `id`, `ticket_hash` (64), `provider` (20), `purpose`, `user_id` facoltativo, `remember_me`, `lang_key`, `state`, `nonce`, `code_verifier`, `redirect_uri`, `status`, `expires_at` | unico (`ticket_hash`); indice su `expires_at`; chiave esterna con `ON DELETE CASCADE`                             |
+| Tabella                  | Colonne                                                                                                                                                                                            | Vincoli                                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `user_external_identity` | `id`, `user_id`, `provider` (20), `subject` (255), `created_date`                                                                                                                                  | unico (`provider`, `subject`); unico (`user_id`, `provider`); chiave esterna a `jhi_user` con `ON DELETE CASCADE` |
+| `external_login_attempt` | `id`, `ticket_hash` (64), `provider` (20), `purpose`, `user_id` facoltativo, `remember_me`, `lang_key`, `state`, `nonce`, `code_verifier`, `subject` (255), `redirect_uri`, `status`, `expires_at` | unico (`ticket_hash`); indice su `expires_at`; chiave esterna con `ON DELETE CASCADE`                             |
 
 Nessuna cache: due letture per accesso, e una cache allungherebbe la vita di un'identità scollegata. Nessuna modifica a `jhi_user`. L'email di
 Google non si conserva nell'identità, per minimizzare i dati: il profilo mostra la data.
 
-Vita di un tentativo: `STARTED` → (ritorno, preso una sola volta cercando impronta del cookie **e** `state`; `state`, `nonce` e verificatore cancellati)
-→ esito `SIGNED_IN` con id utente, `LINKED`, `CANCELLED`, `FAILED`, `NOT_ALLOWED`, `IN_USE` → (`complete`) riga cancellata. Ogni passaggio prende il lock della riga. `complete` su un tentativo ancora `STARTED`
-risponde "scaduto" ma non cancella né riga né cookie (AC6).
+Vita di un tentativo: `STARTED` → (ritorno, preso una sola volta cercando impronta del cookie **e** `state`; `state`, `nonce` e verificatore
+cancellati) → `SIGNED_IN` con id utente, `LINK_PENDING`, `CANCELLED`, `FAILED` o `NOT_ALLOWED` → riga cancellata da `complete`, o da
+`link/complete` per `LINK_PENDING`. Ogni passaggio prende il lock della riga. `complete` su un tentativo ancora `STARTED` risponde "scaduto" ma
+non cancella né riga né cookie (AC6); su `LINK_PENDING` non cancella nulla.
+
+`subject` è pieno solo in `LINK_PENDING`: è l'identità verificata in attesa della conferma (R8b). Sparisce con la riga, alla conferma o alla pulizia
+dopo i 2 minuti; non va mai nei log. Stato, ruoli e identità già collegate si controllano solo alla conferma, quindi gli esiti di un
+collegamento (in uso, già collegata, amministratore) non hanno uno stato nel tentativo.
+
+Errori del database: `logServerErrorDetail=false` nel driver PostgreSQL, per tutta l'app. Senza, l'errore di un vincolo unico contiene l'email e
+Hibernate lo scrive nei log.
 
 ### S5 — Utenti senza password conosciuta
 
@@ -342,12 +358,12 @@ prova che Google accetti davvero la configurazione: serve la prova manuale U4.
 
 ### Configurazione
 
-| Variabile                                                                    | Default     | Segreto | Significato                                               |
-| ---------------------------------------------------------------------------- | ----------- | ------- | --------------------------------------------------------- |
-| `GOOGLE_LOGIN_CLIENT_ID`                                                     | vuota       | No      | Identificatore dell'app su Google                         |
-| `GOOGLE_LOGIN_CLIENT_SECRET`                                                 | vuota       | **Sì**  | Segreto dell'app. Su Cloud Run va in Secret Manager       |
-| `EXTERNAL_LOGIN_SIGN_UP`                                                     | `true`      | No      | `false`: entra solo chi ha già un utente collegato (D1)   |
-| `EXTERNAL_LOGIN_RATE_LIMIT_MAX_REQUESTS`, `EXTERNAL_LOGIN_RATE_LIMIT_WINDOW` | `30`, `10m` | No      | Limite degli avvii                                        |
+| Variabile                                                                    | Default     | Segreto | Significato                                             |
+| ---------------------------------------------------------------------------- | ----------- | ------- | ------------------------------------------------------- |
+| `GOOGLE_LOGIN_CLIENT_ID`                                                     | vuota       | No      | Identificatore dell'app su Google                       |
+| `GOOGLE_LOGIN_CLIENT_SECRET`                                                 | vuota       | **Sì**  | Segreto dell'app. Su Cloud Run va in Secret Manager     |
+| `EXTERNAL_LOGIN_SIGN_UP`                                                     | `true`      | No      | `false`: entra solo chi ha già un utente collegato (D1) |
+| `EXTERNAL_LOGIN_RATE_LIMIT_MAX_REQUESTS`, `EXTERNAL_LOGIN_RATE_LIMIT_WINDOW` | `30`, `10m` | No      | Limite degli avvii                                      |
 
 Il compose passa le prime tre all'app; `EXTERNAL_LOGIN_SIGN_UP` con il default esplicito `true`.
 

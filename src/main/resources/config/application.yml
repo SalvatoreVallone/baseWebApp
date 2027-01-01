@@ -93,6 +93,12 @@ management:
 spring:
   application:
     name: baseWebApp
+  datasource:
+    hikari:
+      data-source-properties:
+        # B13: senza, gli errori di PostgreSQL riportano i valori delle righe (per esempio l'email di un vincolo unico), e
+        # Hibernate li scrive nei log.
+        logServerErrorDetail: false
   docker:
     compose:
       enabled: true

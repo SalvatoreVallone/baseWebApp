@@ -35,20 +35,14 @@ public class ExternalLoginAttempt {
         STARTED,
         /** Identità riconosciuta: l'utente è in {@code userId}. */
         SIGNED_IN,
-        /** Identità collegata. */
-        LINKED,
+        /** Collegamento: identità verificata, in attesa che lo confermi l'utente che lo ha avviato. */
+        LINK_PENDING,
         /** Annullato dalla persona nella pagina del provider. */
         CANCELLED,
         /** Il provider non ha risposto o la risposta non è valida. */
         FAILED,
         /** Identità non utilizzabile per entrare: la causa precisa non si conserva. */
         NOT_ALLOWED,
-        /** Collegamento: l'identità è di un altro utente. */
-        IN_USE,
-        /** Collegamento: nel frattempo l'utente ha già collegato un account di quel provider. */
-        ALREADY_LINKED,
-        /** Collegamento: nel frattempo l'utente è diventato amministratore. */
-        ADMINISTRATOR,
     }
 
     public static final int REDIRECT_URI_MAX_LENGTH = 1000;
@@ -86,6 +80,10 @@ public class ExternalLoginAttempt {
 
     @Column(name = "code_verifier", length = 200)
     private String codeVerifier;
+
+    /** Identità verificata di un collegamento in attesa; vuota in ogni altro stato. */
+    @Column(name = "subject", length = UserExternalIdentity.SUBJECT_MAX_LENGTH)
+    private String subject;
 
     @Column(name = "redirect_uri", length = REDIRECT_URI_MAX_LENGTH, nullable = false)
     private String redirectUri;
@@ -185,6 +183,14 @@ public class ExternalLoginAttempt {
         this.codeVerifier = codeVerifier;
     }
 
+    public String getSubject() {
+        return subject;
+    }
+
+    public void setSubject(String subject) {
+        this.subject = subject;
+    }
+
     public String getRedirectUri() {
         return redirectUri;
     }
@@ -219,7 +225,7 @@ public class ExternalLoginAttempt {
         return getClass().hashCode();
     }
 
-    /** Senza impronta, {@code state}, {@code nonce} e verificatore, che nei log non devono comparire. */
+    /** Senza impronta, {@code state}, {@code nonce}, verificatore e {@code subject}, che nei log non devono comparire. */
     @Override
     public String toString() {
         return "ExternalLoginAttempt{id=" + id + ", provider=" + provider + ", purpose=" + purpose + ", status=" + status + "}";

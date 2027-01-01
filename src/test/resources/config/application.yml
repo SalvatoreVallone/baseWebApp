@@ -16,6 +16,12 @@
 spring:
   application:
     name: baseWebApp
+  datasource:
+    hikari:
+      data-source-properties:
+        # Come nell'application.yml dell'app (B13): senza, gli errori di PostgreSQL riportano i valori delle righe (per esempio l'email di un vincolo unico), e
+        # Hibernate li scrive nei log.
+        logServerErrorDetail: false
   # Replace by 'prod, faker' to add the faker context and have sample data loaded in production
   liquibase:
     contexts: test

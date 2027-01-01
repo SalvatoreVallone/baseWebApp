@@ -15,7 +15,8 @@ import org.springframework.http.ResponseCookie;
  * farebbe entrare la persona nell'utente di un aggressore. Contiene solo un valore casuale.
  *
  * <p>È l'unica classe dell'app che usa i cookie: {@code SecurityRulesTest} la esclude per nome. Non autentica le richieste
- * all'API, quindi la protezione CSRF resta inutile: lo leggono solo il ritorno e la consegna dell'esito, e con
+ * all'API, quindi la protezione CSRF resta inutile: lo leggono solo il ritorno, la consegna dell'esito e la conferma
+ * di un collegamento, che chiede anche il token dell'app; con
  * {@code SameSite=Lax} un {@code POST} da un altro sito non lo porta.</p>
  */
 public final class ExternalLoginCookie {

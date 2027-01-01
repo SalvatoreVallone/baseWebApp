@@ -28,6 +28,13 @@
     "rolePermissionUnknown": "These permissions no longer exist: {{ permissions }}.",
     "rolePermissionNotInParent": "The parent role doesn't have these permissions: {{ permissions }}.",
     "roleNotAssignable": "You can only assign roles below yours.",
-    "rolesNotTogether": "These roles are below different roles of yours: a user must have them all below the same one."
+    "rolesNotTogether": "These roles are below different roles of yours: a user must have them all below the same one.",
+    "externalLoginExpired": "The sign-in has expired or is not valid. Please try again.",
+    "externalLoginCancelled": "The sign-in was cancelled.",
+    "externalLoginFailed": "The sign-in did not succeed. Please try again later or use your password.",
+    "externalLoginNotAllowed": "This account can't be used to sign in. If you already have a user, sign in with your password and link the account from Settings.",
+    "externalIdentityInUse": "This account is already linked to another user.",
+    "externalIdentityAlreadyLinked": "Your user already has a linked account of this type.",
+    "externalIdentityAdministrator": "Administrators can sign in only with their password."
   }
 }

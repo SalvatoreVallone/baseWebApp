@@ -42,7 +42,7 @@ public class ExternalLoginRejectedException extends ErrorResponseException {
     private static HttpStatus status(ExternalLoginException.Reason reason) {
         return switch (reason) {
             case UNKNOWN_PROVIDER -> HttpStatus.NOT_FOUND;
-            case EXPIRED, CANCELLED, FAILED -> HttpStatus.BAD_REQUEST;
+            case EXPIRED, OTHER_USER, CANCELLED, FAILED -> HttpStatus.BAD_REQUEST;
             case NOT_ALLOWED, ADMINISTRATOR -> HttpStatus.FORBIDDEN;
             case IN_USE, ALREADY_LINKED -> HttpStatus.CONFLICT;
         };
@@ -57,7 +57,7 @@ public class ExternalLoginRejectedException extends ErrorResponseException {
     private static String messageKey(ExternalLoginException.Reason reason) {
         return switch (reason) {
             case UNKNOWN_PROVIDER -> ErrorConstants.ERR_NOT_FOUND;
-            case EXPIRED -> ErrorConstants.ERR_EXTERNAL_LOGIN_EXPIRED;
+            case EXPIRED, OTHER_USER -> ErrorConstants.ERR_EXTERNAL_LOGIN_EXPIRED;
             case CANCELLED -> ErrorConstants.ERR_EXTERNAL_LOGIN_CANCELLED;
             case FAILED -> ErrorConstants.ERR_EXTERNAL_LOGIN_FAILED;
             case NOT_ALLOWED -> ErrorConstants.ERR_EXTERNAL_LOGIN_NOT_ALLOWED;
