@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        B13: accesso con un provider esterno. UserExternalIdentity ed ExternalLoginAttempt sono scritte a mano, non stanno
+        nel JDL. Le righe di un utente spariscono con lui: la cancellazione di un utente non le conosce.
+    -->
+    <changeSet id="20270101161334-1" author="baseWebApp">
+        <createTable tableName="user_external_identity">
+            <column name="id" type="bigint">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="provider" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subject" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_date" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint columnNames="provider, subject"
+                             tableName="user_external_identity"
+                             constraintName="ux_user_external_identity_provider_subject"/>
+        <addUniqueConstraint columnNames="user_id, provider"
+                             tableName="user_external_identity"
+                             constraintName="ux_user_external_identity_user_id_provider"/>
+        <addForeignKeyConstraint baseColumnNames="user_id"
+                                 baseTableName="user_external_identity"
+                                 constraintName="fk_user_external_identity_user_id"
+                                 referencedColumnNames="id"
+                                 referencedTableName="jhi_user"
+                                 onDelete="CASCADE"/>
+
+        <createTable tableName="external_login_attempt">
+            <column name="id" type="bigint">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <!-- Impronta SHA-256 del valore del cookie, che qui non si conserva. -->
+            <column name="ticket_hash" type="varchar(64)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="ux_external_login_attempt_ticket_hash"/>
+            </column>
+            <column name="provider" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="purpose" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_id" type="bigint"/>
+            <column name="remember_me" type="boolean">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lang_key" type="varchar(10)"/>
+            <!-- Vuoti dopo il ritorno dal provider: valgono una volta sola. -->
+            <column name="state" type="varchar(100)"/>
+            <column name="nonce" type="varchar(200)"/>
+            <column name="code_verifier" type="varchar(200)"/>
+            <column name="redirect_uri" type="varchar(1000)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expires_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="external_login_attempt" indexName="ix_external_login_attempt_expires_at">
+            <column name="expires_at"/>
+        </createIndex>
+        <addForeignKeyConstraint baseColumnNames="user_id"
+                                 baseTableName="external_login_attempt"
+                                 constraintName="fk_external_login_attempt_user_id"
+                                 referencedColumnNames="id"
+                                 referencedTableName="jhi_user"
+                                 onDelete="CASCADE"/>
+    </changeSet>
+</databaseChangeLog>

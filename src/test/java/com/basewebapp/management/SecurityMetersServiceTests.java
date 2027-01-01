@@ -78,4 +78,15 @@ class SecurityMetersServiceTests {
 
         assertThat(meterRegistry.get(INVALID_TOKENS_METER_EXPECTED_NAME).tag("cause", "malformed").counter().count()).isEqualTo(1);
     }
+
+    @Test
+    void testExternalLoginsAreCountedByProviderAndOutcome() {
+        securityMetersService.trackExternalLogin("google", "signed-in");
+        securityMetersService.trackExternalLogin("google", "signed-in");
+        securityMetersService.trackExternalLogin("google", "cancelled");
+
+        String meterName = "security.authentication.external-logins";
+        assertThat(meterRegistry.get(meterName).tags("provider", "google", "outcome", "signed-in").counter().count()).isEqualTo(2);
+        assertThat(meterRegistry.get(meterName).tags("provider", "google", "outcome", "cancelled").counter().count()).isEqualTo(1);
+    }
 }

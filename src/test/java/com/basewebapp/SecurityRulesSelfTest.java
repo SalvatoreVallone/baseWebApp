@@ -3,6 +3,7 @@ package com.basewebapp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+import com.basewebapp.web.externallogin.ExternalLoginCookie;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
 import jakarta.persistence.EntityManager;
@@ -112,6 +113,14 @@ class SecurityRulesSelfTest {
         assertThatCode(() ->
             SecurityRulesTest.noCookiesOrSessions.check(new ClassFileImporter().importClasses(BodyController.class))
         ).doesNotThrowAnyException();
+    }
+
+    /** L'eccezione vale per una classe sola: né per le altre dello stesso package, né per una con lo stesso nome altrove. */
+    @Test
+    void onlyTheExternalLoginCookieIsExcluded() {
+        // Con una classe senza cookie: una regola che non trova nulla da controllare fallisce.
+        assertThat(violations(SecurityRulesTest.noCookiesOrSessions, ExternalLoginCookie.class, BodyController.class)).isEmpty();
+        assertThat(violations(SecurityRulesTest.noCookiesOrSessions, Nested.ExternalLoginCookie.class)).isNotEmpty();
     }
 
     private static List<String> violations(ArchRule rule, Class<?>... examples) {
@@ -262,6 +271,17 @@ class SecurityRulesSelfTest {
 
         Cookie create() {
             return new Cookie("a", "b");
+        }
+    }
+
+    static class Nested {
+
+        /** Stesso nome della classe esclusa, altrove. */
+        static class ExternalLoginCookie {
+
+            String read(HttpServletRequest request) {
+                return request.getCookies()[0].getValue();
+            }
         }
     }
 

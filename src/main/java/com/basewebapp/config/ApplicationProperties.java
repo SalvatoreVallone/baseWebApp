@@ -3,6 +3,7 @@ package com.basewebapp.config;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -54,6 +55,8 @@ public class ApplicationProperties {
 
         private final AccountRateLimit accountRateLimit = new AccountRateLimit();
 
+        private final ExternalLogin externalLogin = new ExternalLogin();
+
         /** Attesa minima fra due email di reset della password allo stesso account (B11); zero per non averne. */
         private Duration passwordResetInterval = Duration.ofMinutes(2);
 
@@ -69,6 +72,10 @@ public class ApplicationProperties {
 
         public AccountRateLimit getAccountRateLimit() {
             return accountRateLimit;
+        }
+
+        public ExternalLogin getExternalLogin() {
+            return externalLogin;
         }
 
         public Duration getPasswordResetInterval() {
@@ -150,8 +157,9 @@ public class ApplicationProperties {
         }
 
         /**
-         * Rate limit su registrazione, reset, cambio della password (B11) e creazione delegata degli utenti (B9c): conta ogni richiesta, anche
-         * riuscita, per client in una finestra temporale, separatamente dal login.
+         * Rate limit su registrazione, reset, cambio della password (B11), creazione delegata degli utenti (B9c) e
+         * collegamento di un account esterno (B13): conta ogni richiesta, anche riuscita, per client in una finestra
+         * temporale, separatamente dal login.
          */
         public static class AccountRateLimit {
 
@@ -175,7 +183,10 @@ public class ApplicationProperties {
                     "/api/account/reset-password/finish",
                     "/api/account/change-password",
                     // B9c: la creazione manda un'email e dice se login ed email sono già usati.
-                    "/api/v1/managed-users"
+                    "/api/v1/managed-users",
+                    // B13: confrontano la password attuale, come il cambio della password.
+                    "/api/v1/external-identities/*/link",
+                    "/api/v1/external-identities/*/unlink"
                 )
             );
 
@@ -217,6 +228,130 @@ public class ApplicationProperties {
 
             public void setPaths(List<String> paths) {
                 this.paths = paths;
+            }
+        }
+
+        /**
+         * Accesso con un provider esterno (B13). Un provider è attivo solo con entrambe le credenziali; con una sola l'app
+         * non parte. I valori arrivano dall'ambiente, mai da un file del repository.
+         */
+        public static class ExternalLogin {
+
+            /**
+             * {@code true} se un account sconosciuto crea un utente, {@code false} per far entrare solo chi lo ha già
+             * collegato. È un testo perché una variabile d'ambiente vuota vale il default: un {@code Boolean} fermerebbe l'app.
+             */
+            private String signUp = "true";
+
+            private final Credentials google = new Credentials();
+
+            private final RateLimit rateLimit = new RateLimit();
+
+            public String getSignUp() {
+                return signUp;
+            }
+
+            public void setSignUp(String signUp) {
+                this.signUp = signUp;
+            }
+
+            /**
+             * Dice se un account sconosciuto crea un utente.
+             *
+             * @return il valore configurato, vero se è vuoto
+             * @throws IllegalStateException se non è né {@code true} né {@code false}: un refuso non deve aprire l'app
+             */
+            public boolean allowsSignUp() {
+                String value = signUp == null ? "" : signUp.strip().toLowerCase(Locale.ENGLISH);
+                return switch (value) {
+                    case "", "true" -> true;
+                    case "false" -> false;
+                    default -> throw new IllegalStateException(
+                        "EXTERNAL_LOGIN_SIGN_UP (application.security.external-login.sign-up) must be true or false"
+                    );
+                };
+            }
+
+            public Credentials getGoogle() {
+                return google;
+            }
+
+            public RateLimit getRateLimit() {
+                return rateLimit;
+            }
+
+            /** Credenziali dell'app presso un provider; vuote o di soli spazi valgono come assenti. */
+            public static class Credentials {
+
+                /** Identificatore dell'app presso il provider. */
+                private String clientId;
+
+                /** Segreto dell'app presso il provider. */
+                private String clientSecret;
+
+                public String getClientId() {
+                    return clientId;
+                }
+
+                public void setClientId(String clientId) {
+                    this.clientId = clientId;
+                }
+
+                public String getClientSecret() {
+                    return clientSecret;
+                }
+
+                public void setClientSecret(String clientSecret) {
+                    this.clientSecret = clientSecret;
+                }
+            }
+
+            /** Rate limit degli avvii, che scrivono nel database anche per un anonimo: conta ogni richiesta, per client. */
+            public static class RateLimit {
+
+                /** Attiva o disattiva il rate limit (utile per test e ambienti di sviluppo). */
+                private boolean enabled = true;
+
+                /** Avvii consentiti per client nella finestra, prima del 429. */
+                private int maxRequests = 30;
+
+                /** Ampiezza della finestra di conteggio. */
+                private Duration window = Duration.ofMinutes(10);
+
+                /** Tetto ai client tracciati in memoria, a protezione dell'occupazione di heap. */
+                private int maxTrackedClients = 10_000;
+
+                public boolean isEnabled() {
+                    return enabled;
+                }
+
+                public void setEnabled(boolean enabled) {
+                    this.enabled = enabled;
+                }
+
+                public int getMaxRequests() {
+                    return maxRequests;
+                }
+
+                public void setMaxRequests(int maxRequests) {
+                    this.maxRequests = maxRequests;
+                }
+
+                public Duration getWindow() {
+                    return window;
+                }
+
+                public void setWindow(Duration window) {
+                    this.window = window;
+                }
+
+                public int getMaxTrackedClients() {
+                    return maxTrackedClients;
+                }
+
+                public void setMaxTrackedClients(int maxTrackedClients) {
+                    this.maxTrackedClients = maxTrackedClients;
+                }
             }
         }
     }

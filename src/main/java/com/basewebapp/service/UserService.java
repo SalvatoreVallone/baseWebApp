@@ -211,6 +211,43 @@ public class UserService {
     }
 
     /**
+     * Creates the user of the first sign-in with an external provider (B13): already activated, because the provider verified
+     * the email, with only {@code ROLE_USER} and a random password that nobody knows. A registration never confirmed with the
+     * same email is deleted.
+     *
+     * @param login the login, in lower case and accepted by the application.
+     * @param email the email verified by the provider, in lower case.
+     * @param firstName the first name, null if unknown.
+     * @param lastName the last name, null if unknown.
+     * @param langKey the language, null if unknown; without a language of the application the default one is used.
+     * @return the saved user, empty if the email belongs to an activated or deactivated account.
+     */
+    public Optional<User> createExternalUser(String login, String email, String firstName, String lastName, String langKey) {
+        boolean emailInUse = userAccessRepository
+            .lockUserByEmail(email)
+            .filter(existingUser -> !removeNonActivatedUser(existingUser))
+            .isPresent();
+        if (emailInUse) {
+            return Optional.empty();
+        }
+        User newUser = new User();
+        newUser.setLogin(login);
+        newUser.setPassword(passwordEncoder.encode(RandomUtil.generatePassword()));
+        newUser.setFirstName(firstName);
+        newUser.setLastName(lastName);
+        newUser.setEmail(email);
+        newUser.setLangKey(supportedLanguages.resolve(langKey));
+        newUser.setActivated(true);
+        Set<Authority> authorities = new HashSet<>();
+        authorityRepository.findById(AuthoritiesConstants.USER).ifPresent(authorities::add);
+        newUser.setAuthorities(authorities);
+        userRepository.saveAndFlush(newUser);
+        this.clearUserCaches(newUser);
+        LOG.debug("Created Information for User: {}", newUser);
+        return Optional.of(newUser);
+    }
+
+    /**
      * Libera login ed email di una registrazione mai confermata. Un account disattivato dall'admin non ha
      * la chiave di attivazione e resta: altrimenti chiunque potrebbe cancellarlo registrandosi al suo
      * posto (B9, docs/sicurezza.md §4.2).

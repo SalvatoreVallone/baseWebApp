@@ -22,7 +22,7 @@ import tech.jhipster.config.JHipsterConstants;
 /**
  * Aspect for logging execution of service and repository Spring components.
  *
- * By default, it only runs with the "dev" profile. Passwords, keys and tokens are recognized by the name of the argument, or of
+ * By default, it only runs with the "dev" profile. Passwords, keys, tokens and emails are recognized by the name of the argument, or of
  * the method that returns them, and replaced with {@code ***} (B11).
  */
 @Aspect
@@ -30,8 +30,23 @@ public class LoggingAspect {
 
     private static final String MASK = "***";
 
-    /** {@code content} è il testo di un'email, che contiene il link con la chiave. */
-    private static final List<String> SENSITIVE_WORDS = List.of("password", "key", "token", "secret", "content");
+    /**
+     * {@code content} è il testo di un'email, che contiene il link con la chiave. Da {@code state} in poi: i valori di un
+     * accesso con un provider esterno (B13).
+     */
+    private static final List<String> SENSITIVE_WORDS = List.of(
+        "password",
+        "key",
+        "token",
+        "secret",
+        "content",
+        "state",
+        "nonce",
+        "verifier",
+        "ticket",
+        "subject",
+        "email"
+    );
 
     private final Environment env;
 

@@ -2,7 +2,9 @@ package com.basewebapp.config;
 
 import com.basewebapp.management.SecurityMetersService;
 import com.basewebapp.security.AccountRateLimiter;
+import com.basewebapp.security.ExternalLoginRateLimiter;
 import com.basewebapp.security.LoginRateLimiter;
+import com.basewebapp.security.TokenIssuer;
 import com.basewebapp.security.access.PermissionCatalog;
 import com.basewebapp.security.access.TestUserAccessService;
 import com.basewebapp.web.rest.AuthenticateController;
@@ -32,6 +34,9 @@ import tech.jhipster.config.JHipsterProperties;
     TestUserAccessService.class,
     // B9b: i permessi dichiarati dal test, che la matrice degli accessi confronta con le sue eccezioni.
     PermissionCatalog.class,
+    // B13: limite degli avvii con un provider esterno, ed emissione del token comune ai due accessi.
+    ExternalLoginRateLimiter.class,
+    TokenIssuer.class,
     AuthenticateController.class,
 })
 public final class SecurityConfigurationSlice {

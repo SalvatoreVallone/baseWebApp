@@ -6,6 +6,7 @@ import com.basewebapp.management.SecurityMetersService;
 import com.basewebapp.security.*;
 import com.basewebapp.security.access.BasePermissions;
 import com.basewebapp.web.filter.AccountRateLimitFilter;
+import com.basewebapp.web.filter.ExternalLoginRateLimitFilter;
 import com.basewebapp.web.filter.LoginRateLimitFilter;
 import com.basewebapp.web.filter.SpaWebFilter;
 import com.basewebapp.web.rest.errors.ProblemAccessDeniedHandler;
@@ -16,7 +17,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer.FrameOptionsConfig;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,7 +25,7 @@ import org.springframework.security.oauth2.server.resource.web.BearerTokenResolv
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
-import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -41,6 +41,8 @@ public class SecurityConfiguration {
 
     private final AccountRateLimiter accountRateLimiter;
 
+    private final ExternalLoginRateLimiter externalLoginRateLimiter;
+
     private final SecurityMetersService securityMetersService;
 
     private final ObjectProvider<ApiAuthorizationCustomizer> apiAuthorizationCustomizers;
@@ -51,6 +53,7 @@ public class SecurityConfiguration {
         JHipsterProperties jHipsterProperties,
         LoginRateLimiter loginRateLimiter,
         AccountRateLimiter accountRateLimiter,
+        ExternalLoginRateLimiter externalLoginRateLimiter,
         SecurityMetersService securityMetersService,
         ObjectProvider<ApiAuthorizationCustomizer> apiAuthorizationCustomizers,
         JwtAuthenticationConverter jwtAuthenticationConverter
@@ -58,6 +61,7 @@ public class SecurityConfiguration {
         this.jHipsterProperties = jHipsterProperties;
         this.loginRateLimiter = loginRateLimiter;
         this.accountRateLimiter = accountRateLimiter;
+        this.externalLoginRateLimiter = externalLoginRateLimiter;
         this.securityMetersService = securityMetersService;
         this.apiAuthorizationCustomizers = apiAuthorizationCustomizers;
         this.jwtAuthenticationConverter = jwtAuthenticationConverter;
@@ -74,8 +78,8 @@ public class SecurityConfiguration {
     }
 
     /**
-     * Defines the only security chain: response headers, rate limits, access rules and JWT authentication, without
-     * session or cookies. The first matching rule wins: the framework ones come first, then the
+     * Defines the main security chain: response headers, rate limits, access rules and JWT authentication, without session or
+     * cookies. The only other one, in {@link ExternalLoginConfiguration}, handles the return from an external provider. The first matching rule wins: the framework ones come first, then the
      * {@link ApiAuthorizationCustomizer} beans, then the defaults for {@code /api/v1/**} and {@code /api/**}.
      *
      * @param http the builder of the chain, provided by Spring Security.
@@ -93,19 +97,17 @@ public class SecurityConfiguration {
             // Hardening B11: registrazione, reset, cambio password e creazione delegata degli utenti (B9c), con un
             // conteggio separato dal login.
             .addFilterAfter(new AccountRateLimitFilter(accountRateLimiter, securityMetersService), BasicAuthenticationFilter.class)
+            // B13: avvii con un provider esterno, con un conteggio solo loro.
+            .addFilterAfter(
+                new ExternalLoginRateLimitFilter(externalLoginRateLimiter, securityMetersService),
+                BasicAuthenticationFilter.class
+            )
             .headers(headers ->
-                headers
-                    .contentSecurityPolicy(csp -> csp.policyDirectives(jHipsterProperties.getSecurity().getContentSecurityPolicy()))
-                    .frameOptions(FrameOptionsConfig::sameOrigin)
-                    .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
-                    .permissionsPolicyHeader(permissions ->
-                        permissions.policy(
-                            "camera=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), sync-xhr=()"
-                        )
-                    )
-                    // HSTS esplicito: forza HTTPS per 1 anno (attivo solo su connessioni sicure).
-                    // Hardening B2 — vedi docs/sicurezza.md.
-                    .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31_536_000))
+                SecurityHeaders.apply(
+                    headers,
+                    jHipsterProperties.getSecurity().getContentSecurityPolicy(),
+                    ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN
+                )
             )
             .authorizeHttpRequests(authz -> {
                 // prettier-ignore
@@ -133,6 +135,12 @@ public class SecurityConfiguration {
                     .requestMatchers("/api/v1/roles/**", "/api/v1/permissions/**").hasAuthority(AuthoritiesConstants.ADMIN)
                     // B9c: gestione delegata degli utenti, chiusa agli altri qualunque sia il customizer di un consumer.
                     .requestMatchers("/api/v1/managed-users/**").hasAuthority(BasePermissions.USERS_MANAGE)
+                    // B13: accesso con un provider esterno. Il ritorno dal provider sta in ExternalLoginConfiguration; senza
+                    // provider attivi quel percorso cade nei default, come uno che non esiste.
+                    .requestMatchers(HttpMethod.GET, "/api/v1/external-login/providers").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/external-login/*/start").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/external-login/complete").permitAll()
+                    .requestMatchers("/api/v1/external-identities/**").authenticated()
                     // Hardening B7: documentazione OpenAPI e actuator prima delle regole dei consumer,
                     // che quindi non possono aprirli. Vedi docs/sicurezza.md.
                     .requestMatchers("/v3/api-docs/**").hasAuthority(AuthoritiesConstants.ADMIN)
@@ -172,7 +180,7 @@ public class SecurityConfiguration {
     }
 
     /**
-     * B9: login, registrazione, attivazione e reset della password ignorano il token. Il frontend lo
+     * B9: login, anche con un provider esterno (B13), registrazione, attivazione e reset della password ignorano il token. Il frontend lo
      * allega a ogni richiesta: senza, un token non più valido (scaduto, utente disattivato o
      * cancellato) farebbe rispondere {@code 401} anche a chi sta facendo un nuovo login.
      *
@@ -186,7 +194,10 @@ public class SecurityConfiguration {
             paths.matcher("/api/register"),
             paths.matcher("/api/activate"),
             paths.matcher("/api/account/reset-password/init"),
-            paths.matcher("/api/account/reset-password/finish")
+            paths.matcher("/api/account/reset-password/finish"),
+            paths.matcher(HttpMethod.GET, "/api/v1/external-login/providers"),
+            paths.matcher(HttpMethod.POST, "/api/v1/external-login/*/start"),
+            paths.matcher(HttpMethod.POST, "/api/v1/external-login/complete")
         );
         var defaultResolver = new DefaultBearerTokenResolver();
         return request -> ignoresToken.matches(request) ? null : defaultResolver.resolve(request);

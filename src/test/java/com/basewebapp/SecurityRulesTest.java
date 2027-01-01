@@ -95,9 +95,14 @@ class SecurityRulesTest {
         .should()
         .beMetaAnnotatedWith(describe("@Query(nativeQuery = true)", SecurityRulesTest::isNativeQuery));
 
-    /** L'app non usa la protezione CSRF proprio perché nessun cookie autentica: docs/sicurezza.md §3.3. */
+    /**
+     * L'app non usa la protezione CSRF proprio perché nessun cookie autentica: docs/sicurezza.md §3.3. L'unica eccezione,
+     * per nome, è il cookie che lega al browser un accesso con un provider esterno (B13): non autentica l'API.
+     */
     @ArchTest
     static final ArchRule noCookiesOrSessions = noClasses()
+        .that()
+        .doNotHaveFullyQualifiedName("com.basewebapp.web.externallogin.ExternalLoginCookie")
         .should()
         .dependOnClassesThat()
         .belongToAnyOf(Cookie.class, ResponseCookie.class, CookieValue.class, HttpSession.class);

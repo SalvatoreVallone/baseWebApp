@@ -146,7 +146,11 @@ public abstract class AbstractApiAuthorizationMatrixIT {
         AccessRule.of(HttpMethod.GET, "/api/users", Access.ADMIN),
         AccessRule.anyMethod("/api/v1/roles/**", Access.ADMIN),
         AccessRule.anyMethod("/api/v1/permissions/**", Access.ADMIN),
-        AccessRule.withPermission(null, "/api/v1/managed-users/**", BasePermissions.USERS_MANAGE)
+        AccessRule.withPermission(null, "/api/v1/managed-users/**", BasePermissions.USERS_MANAGE),
+        AccessRule.of(HttpMethod.GET, "/api/v1/external-login/providers", Access.PUBLIC),
+        AccessRule.of(HttpMethod.POST, "/api/v1/external-login/*/start", Access.PUBLIC),
+        AccessRule.of(HttpMethod.POST, "/api/v1/external-login/complete", Access.PUBLIC),
+        AccessRule.anyMethod("/api/v1/external-identities/**", Access.AUTHENTICATED)
     );
 
     /** Default di {@code SecurityConfiguration}, valutati dopo le eccezioni. */

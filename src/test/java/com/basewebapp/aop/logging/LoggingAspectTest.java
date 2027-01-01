@@ -87,6 +87,17 @@ class LoggingAspectTest {
         );
     }
 
+    /** B13: i valori di un accesso con un provider esterno, e l'email della persona. */
+    @Test
+    void logAroundMasksTheValuesOfAnExternalLogin() throws Throwable {
+        mockSignature("take", "provider", "ticket", "state", "nonce", "codeVerifier", "subject", "email");
+        when(joinPoint.getArgs()).thenReturn(new Object[] { "google", "s1", "s2", "s3", "s4", "s5", "s6" });
+
+        aspect.logAround(joinPoint);
+
+        assertThat(messages()).contains("Enter: take() with argument[s] = [google, ***, ***, ***, ***, ***, ***]");
+    }
+
     @Test
     void logAroundMasksEveryArgumentWithoutNames() throws Throwable {
         mockSignature("find", (String[]) null);
