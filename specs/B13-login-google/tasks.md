@@ -43,7 +43,7 @@ Spec **approvata** il 2027-01-01 con D1 = B (chiunque, di partenza), D2 = A, D3 
 
 | Id  | Cosa                                                                                                    | Prima di | Nota                                                                                        |
 | --- | ------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------- |
-| U0  | Consegnare il logo ufficiale del pulsante, o autorizzare l'accesso a `developers.google.com`            | T13      | Da questo ambiente il sito è bloccato                                                       |
+| U0  | Consegnare il logo ufficiale del pulsante, o autorizzare l'accesso a `developers.google.com`            | T13      | Fatto il 2027-01-01: sito autorizzato                                                       |
 | U1  | Progetto e schermata di consenso su Google Cloud                                                        | U4       | Procedura nell'analisi                                                                      |
 | U2  | Credenziale _Web application_ con gli indirizzi di ritorno                                              | U4       |                                                                                             |
 | U3  | Credenziali nell'ambiente                                                                               | U4       | Mai in git né in chat                                                                       |

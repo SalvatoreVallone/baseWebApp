@@ -343,7 +343,12 @@ presente.
   prima o alla home; dopo un collegamento torna a _Impostazioni_. In caso di errore mostra il messaggio e un link al login. Gli errori si mostrano nella
   pagina, senza l'avviso globale (`SKIP_ERROR_ALERT`).
 - **Impostazioni**: sezione _Accesso con Google_ con stato, _Collega_ o _Scollega_, campo password.
-- **Logo**: file SVG in `content/images/`, scaricato dal materiale ufficiale di Google e non ridisegnato. `img-src 'self'` basta.
+- **Logo**: `content/images/google-g.png`, la "G" ritagliata senza ritocchi dal PNG ufficiale 4x (_signin-assets.zip_); l'SVG usa
+  `foreignObject`, che come immagine non è affidabile in tutti i browser. Si mostra a 20×20. `img-src 'self'` basta.
+- **Pulsante** (regole di Google lette il 2027-01-01, ultimo aggiornamento 2026-07-07): tema chiaro, fondo `#FFFFFF`, bordo interno 1px
+  `#747775`, testo `#1F1F1F` 14/20 peso 500, altezza 40, spazi 12 – logo – 10 – testo – 12, logo a colori su fondo bianco, visibilità pari
+  almeno agli altri accessi. Il testo si può tradurre. Carattere: `'Google Sans', Roboto, Arial, sans-serif`; Google Sans non si distribuisce
+  con l'app, quindi di solito si vede il ripiego.
 - **Service worker**: oggi spento (`app.config.ts:56`). Un consumer che lo accende deve escludere `/api/**` dalle navigazioni, altrimenti il ritorno
   da Google riceve `index.html`. Si documenta.
 
@@ -464,11 +469,10 @@ Chiavi dinamiche: `externalLogin.button.<provider>` (oggi solo `google`) e `erro
 
 ### Da verificare
 
-Non raggiungibili da qui: `developers.google.com` e `docs.spring.io`. I fatti su Spring vengono dai sorgenti pubblicati, gli endpoint da
+Verificati il 2027-01-01 su `developers.google.com`: regole del pulsante, `prompt=select_account`, `sub` fino a 255 caratteri ASCII,
+`email_verified` presente con `email`, nome non garantito. Non raggiungibile da qui: `docs.spring.io`. I fatti su Spring vengono dai sorgenti pubblicati, gli endpoint da
 `accounts.google.com/.well-known/openid-configuration`, quelli su Apple da `developer.apple.com`. Restano da verificare prima dei task indicati:
 
-- linee guida del pulsante: logo, colori, carattere, testi ammessi in italiano (T13);
-- `prompt=select_account`, lunghezza massima del `sub`, presenza di `email_verified` e del nome nel token d'identità (T5, T7);
 - regole di Google su app in prova, pubblicazione, domini autorizzati e indirizzi `localhost` (U1–U3);
 - comportamento dei cookie su `localhost` in Safari (T12).
 
