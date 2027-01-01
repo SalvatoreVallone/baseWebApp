@@ -128,8 +128,25 @@ Gli errori sono `application/problem+json`:
   | 403 | `error.rolesNotTogether` | — | `/api/v1/managed-users`: i ruoli stanno sotto ruoli propri diversi |
 
   In più `error.lastAdmin` e, con una `version` vecchia o assente, `error.concurrencyFailure` (entrambi `409`).
-- **`429 Too Many Requests`**: restituito dal rate limit sui tentativi di autenticazione e da quello su registrazione, reset,
-  cambio password (B11) e creazione delegata degli utenti (`POST /api/v1/managed-users`, B9c), con type `.../problem/too-many-requests`, `message` `error.http.429` e header **`Retry-After`** in secondi. I client — web e
+- **Accesso con un provider esterno** (type `.../problem/external-login`, B13; `/api/v1/external-login` e
+  `/api/v1/external-identities`, [`sicurezza.md`](sicurezza.md) §4.5):
+
+  | Stato | `message` | Quando |
+  |-------|-----------|--------|
+  | 404 | `error.http.404` | provider sconosciuto o spento |
+  | 400 | `error.externalLoginExpired` | cookie assente, tentativo sconosciuto, scaduto, già usato o avviato da un altro utente |
+  | 400 | `error.externalLoginCancelled` | la persona ha annullato dal provider |
+  | 400 | `error.externalLoginFailed` | il provider non risponde o la sua risposta non è valida |
+  | 403 | `error.externalLoginNotAllowed` | identità non collegata, utente disattivato o amministratore, email non utilizzabile: la risposta non dice quale |
+  | 409 | `error.externalIdentityInUse` | l'account è già collegato a un altro utente |
+  | 409 | `error.externalIdentityAlreadyLinked` | l'utente ha già un account di quel provider |
+  | 403 | `error.externalIdentityAdministrator` | un amministratore prova a collegare |
+
+  Gli endpoint pubblici non rispondono mai `401`, che farebbe uscire l'utente. Una password sbagliata dà il `400` di tipo
+  `.../problem/invalid-password`.
+- **`429 Too Many Requests`**: restituito dal rate limit sui tentativi di autenticazione, da quello su registrazione, reset,
+  cambio password (B11), creazione delegata degli utenti (`POST /api/v1/managed-users`, B9c) e collegamento di un account esterno (B13), e da
+  quello sugli avvii dell'accesso esterno (B13), con type `.../problem/too-many-requests`, `message` `error.http.429` e header **`Retry-After`** in secondi. I client — web e
   nativi — devono trattarlo come errore temporaneo: messaggio dedicato e **nessun** ritentativo
   prima di `Retry-After`. Vedi [`sicurezza.md`](sicurezza.md) §4.1.
 

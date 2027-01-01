@@ -1,0 +1,60 @@
+.separator {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid currentcolor;
+    opacity: 0.25;
+  }
+}
+
+/* Linee guida di Google per il pulsante, tema chiaro: colori, misure e carattere non si cambiano, nemmeno con un tema scuro. */
+.provider-button {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 40px;
+  max-width: 100%;
+  /* 12px dal bordo esterno: il bordo di 1px sta dentro. */
+  padding: 0 11px;
+  gap: 10px;
+  border: 1px solid #747775;
+  border-radius: 4px;
+  background-color: #fff;
+  color: #1f1f1f;
+  font-family: 'Google Sans', Roboto, Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+
+  img {
+    flex: none;
+  }
+
+  &:hover:not(:disabled) {
+    box-shadow:
+      0 1px 2px 0 rgba(60, 64, 67, 0.3),
+      0 1px 3px 1px rgba(60, 64, 67, 0.15);
+  }
+
+  /* Anello doppio, visibile su fondo chiaro e scuro. */
+  &:focus-visible {
+    outline: 2px solid #0b57d0;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #fff;
+  }
+
+  &:disabled {
+    border-color: rgba(31, 31, 31, 0.12);
+    cursor: default;
+
+    img,
+    span {
+      opacity: 0.38;
+    }
+  }
+}

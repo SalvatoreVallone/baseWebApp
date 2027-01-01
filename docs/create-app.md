@@ -133,6 +133,8 @@ dell'utente (`sviluppo-autonomo.md` §3.2).
       se serve, dalle impostazioni del pacchetto.
 - [ ] Environment e segreti di deploy (`deploy.md`), mai nel repository. Al primo avvio in produzione serve anche
       `INITIAL_ADMIN_PASSWORD`, in ogni ambiente con un proprio database (`deploy.md` §1.5).
+- [ ] Accesso con Google, facoltativo e spento finché mancano le credenziali: ogni app ha il proprio progetto Google e sceglie
+      `EXTERNAL_LOGIN_SIGN_UP` (`false` per un'app riservata) prima di accenderlo (`deploy.md` §1.9).
 - [ ] Verifica locale: `npm ci`, poi `./mvnw -ntp -Dskip.installnodenpm -Dskip.npm verify` (con Docker).
 - [ ] Licenza del consumer: `LICENSE` non è copiata; il README riporta l'attribuzione alla base.
 - [ ] `.claude/`: compilare la sezione *Consumer* di `skills/leggi-docs/indice.md` e, se servono, le
@@ -209,6 +211,17 @@ nel manifest e cancella i file temporanei.
 - **`/api/v1/admin/**` riservato agli admin (B12).** Una facciata del consumer sotto quel percorso che
   serviva a utenti non admin riceve `403` finché un `ApiAuthorizationCustomizer` non apre la sua area
   (`convenzioni-api.md` §7).
+- **Primo aggiornamento con l'accesso con Google (B13).** Senza credenziali non cambia nulla per gli utenti: arrivano due tabelle
+  vuote e i nuovi endpoint, che rispondono come spenti. Da controllare nella stessa PR:
+  - **una sola radice `application:` in `application.yml`.** La base ora ne ha una in fondo al file. Se il consumer ha già la sua, il merge
+    può dare un conflitto oppure lasciarle **tutte e due senza segnalarlo**: l'app allora non parte (`found duplicate key application`), e i
+    test **non se ne accorgono**, perché usano il proprio `application.yml`. Il controllo
+    `grep -c '^application:' src/main/resources/config/application.yml` deve dare `1`. Si uniscono spostando `external-login:` sotto il proprio `security:`;
+  - un proprio elenco `account-rate-limit.paths` va completato con `/api/v1/external-identities/*/link` e
+    `/api/v1/external-identities/*/unlink` (`sicurezza.md` §4.1);
+  - `AuthenticateController.createToken` non c'è più: chi lo chiamava usa `TokenIssuer`;
+  - un test o una regola del consumer che vieta i cookie deve escludere `ExternalLoginCookie` (`sicurezza.md` §3.3);
+  - sul server, prima di impostare le credenziali, si aggiorna `src/main/docker/prod/` (`deploy.md` §1.9).
 
 ### 5.1 Conflitti ricorrenti
 
@@ -219,6 +232,8 @@ nel manifest e cancella i file temporanei.
 | `src/main/resources/config/liquibase/master.xml` | Changelog della base e del consumer, in coda: mai riscrivere quelli già applicati (append-only) |
 | `src/main/java/<package>/config/CacheConfiguration.java` | A ogni consumer con entità (B12 ha cambiato la struttura del file). Si tiene la versione della base (`git checkout --theirs <file>`), si riportano prima di `// jhipster-needle-ehcache-add-entry` le righe `createCache(cm, …)` delle proprie entità e collezioni, poi si esegue `completa-generato.mjs` (`guida-entita-jdl.md` §3), che sistema gli import |
 | `src/main/webapp/app/entities/entity.routes.ts` | Al primo aggiornamento con B9b, in un consumer con entità. Si tengono le rotte delle proprie entità e il commento `jhipster-needle-add-entity-route`; si toglie solo il blocco `path: 'authority'`, che la pagina *Ruoli* sostituisce. Se il blocco resta, `app.routes.spec.ts` fallisce |
+| `src/main/resources/config/application.yml` | Con B13, se il consumer ha una propria radice `application:`: in fondo al file o al posto del blocco commentato dà conflitto, in un altro punto **si duplica senza conflitto** (§5). Resta una radice sola, con il contenuto di entrambe |
+| `login.html`, `settings.html` | Se il consumer ha cambiato le righe accanto. Con B13 la base aggiunge una sola riga a ciascuna: `<jhi-external-login-buttons … />` dopo il form di accesso, `<jhi-external-identities />` dopo quello delle impostazioni |
 | File di framework modificati dal consumer | Meglio non modificarli: il consumer estende con i punti previsti (`ApiAuthorizationCustomizer`, `@ApiV1`, documenti propri). Se capita, si riporta la propria modifica sopra quella della base |
 
 ## 6. Agganciare un consumer copiato a mano

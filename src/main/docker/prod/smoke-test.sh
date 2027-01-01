@@ -138,6 +138,9 @@ echo "Smoke test di $base_url"
 request GET "$base_url/"
 [ "$status" = 200 ] || fail "GET / risponde 200 (ricevuto $status)"
 ok "GET / risponde 200"
+# B13: l'unico cookie dell'app nasce quando si avvia un accesso con un provider esterno.
+[ -z "$(header set-cookie)" ] || fail "GET / senza cookie"
+ok "GET / senza cookie"
 csp="$(header content-security-policy)"
 [ "$csp" = "$expected_csp" ] || fail "Content-Security-Policy uguale a quella di application-prod.yml (ricevuta: '${csp}')"
 ok "Content-Security-Policy uguale a quella di application-prod.yml"
@@ -201,6 +204,18 @@ for path in /management/env /v3/api-docs /management /management/jhimetrics /man
     [[ "$status" =~ ^40[14]$ ]] || fail "$path senza token risponde 401 o 404 (ricevuto $status)"
     ok "$path senza token: $status"
 done
+
+# B13: accesso con provider esterni. I controlli valgono sia a funzione spenta ([]) sia accesa.
+request GET "$base_url/api/v1/external-login/providers"
+[ "$status" = 200 ] || fail "elenco dei provider esterni risponde 200 (ricevuto $status)"
+providers="$(cat "$tmp/body")"
+[[ "$providers" =~ ^\[(\{\"id\":\"[a-z]+\"\}(,\{\"id\":\"[a-z]+\"\})*)?\]$ ]] ||
+    fail "elenco dei provider esterni con i soli identificatori (ricevuto: '${providers}')"
+ok "elenco dei provider esterni leggibile: $providers"
+request POST "$base_url/api/v1/external-login/smoke-test/start" -H 'Content-Type: application/json' --data-binary '{}'
+[ "$status" = 404 ] || fail "avvio con un provider sconosciuto risponde 404 (ricevuto $status)"
+[ -z "$(header set-cookie)" ] || fail "avvio con un provider sconosciuto senza cookie"
+ok "avvio con un provider sconosciuto: 404, senza cookie"
 
 # Login: POST /api/authenticate. Ogni esito non 2xx conta come tentativo fallito nel rate limit.
 failures=0

@@ -46,6 +46,11 @@ services:
       JHIPSTER_MAIL_BASE_URL: https://${SITE_ADDRESS}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
       CORS_ALLOWED_ORIGIN_PATTERNS: ${CORS_ALLOWED_ORIGIN_PATTERNS:-}
+      # Accesso con Google (B13): spento finché mancano le credenziali. Chi le imposta sceglie anche chi può entrare
+      # (.env.example, docs/deploy.md §1.9).
+      GOOGLE_LOGIN_CLIENT_ID: ${GOOGLE_LOGIN_CLIENT_ID:-}
+      GOOGLE_LOGIN_CLIENT_SECRET: ${GOOGLE_LOGIN_CLIENT_SECRET:-}
+      EXTERNAL_LOGIN_SIGN_UP: ${EXTERNAL_LOGIN_SIGN_UP:-true}
       # Heap in proporzione al limite del container (mem_limit); motivazione e misure in docs/deploy.md.
       JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError}
     mem_limit: ${APP_MEM_LIMIT:-1g}

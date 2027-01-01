@@ -1,0 +1,28 @@
+{
+  "externalLogin": {
+    "or": "oppure",
+    "button": {
+      "google": "Accedi con Google"
+    },
+    "startFailed": "<strong>L'accesso con {{ provider }} non è al momento disponibile.</strong> Si prega di riprovare o di usare la password.",
+    "return": {
+      "title": "Operazione in corso",
+      "wait": "Completamento dell'operazione, si prega di attendere…",
+      "errorTitle": "Operazione non completata",
+      "backToLogin": "Torna all'accesso",
+      "backToSettings": "Torna alle impostazioni"
+    },
+    "settings": {
+      "title": "Accesso con {{ provider }}",
+      "notLinked": "Collegando il tuo account {{ provider }} si può accedere senza scrivere la password.",
+      "linkedSince": "Collegato dal {{ date }}.",
+      "administrator": "Gli amministratori possono accedere solo con la password.",
+      "passwordHint": "Serve la tua password attuale. Se non è mai stata impostata, usare \"Password dimenticata?\" nella pagina di accesso.",
+      "link": "Collega {{ provider }}",
+      "unlink": "Scollega {{ provider }}",
+      "linked": "<strong>Account {{ provider }} collegato!</strong>",
+      "unlinked": "<strong>Account {{ provider }} scollegato!</strong>",
+      "wrongPassword": "La password non è corretta."
+    }
+  }
+}

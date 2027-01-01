@@ -80,6 +80,13 @@ Resta vero finché nessun cookie o sessione autentica, il token non si accetta d
 CORS elenca solo origini fidate. `SecurityRulesTest` vieta `Cookie`, `ResponseCookie`, `@CookieValue` e `HttpSession`;
 `TokenAuthenticationIT` verifica che un token valido in un cookie o nell'indirizzo riceva `401`,
 `AuthenticateControllerIT` che il login non imposti cookie.
+
+**Un'eccezione (B13).** `ExternalLoginCookie` è l'unica classe che usa un cookie: `SecurityRulesTest` la esclude per nome, e
+`SecurityRulesSelfTest` prova che un'altra classe fallisce ancora. Il cookie lega al browser un accesso con Google in corso:
+contiene solo un valore casuale, dura 10 minuti, è `HttpOnly`, `SameSite=Lax` e, su HTTPS, `Secure` con il prefisso `__Host-`. **Non
+autentica le richieste all'API**, quindi il CSRF resta non applicabile: con `SameSite=Lax` un `POST` da un altro sito non lo porta, la
+consegna dell'esito accetta solo JSON e non è leggibile da un'altra origine, il collegamento di un account chiede anche il token.
+
 > ⚠️ **Se** si passa ad auth basata su cookie, il CSRF **va riattivato** (token CSRF + `SameSite`).
 
 ### 3.4 Regola per ogni endpoint (B12)
@@ -109,6 +116,7 @@ login del percorso (solo admin, comportamento di JHipster).
 | Dipendenze | Profilo Maven `security` (OWASP dependency-check) + script `npm audit` + workflow CI | `pom.xml`, `package.json`, `.github/workflows/security.yml` |
 | Brute-force login *(B2b)* | Rate limit dei tentativi di autenticazione falliti per client: oltre soglia `429` con `Retry-After` | `security/LoginRateLimiter.java`, `web/filter/LoginRateLimitFilter.java` (§4.1) |
 | Effetto immediato dei ruoli *(B9)* | Ruoli e stato dell'account dal database a ogni richiesta con token; `409` se si toglie l'ultimo admin attivo | `security/access/`, `service/UserService.java` (§4.2) |
+| Accesso con Google *(B13)* | Flusso dal server, spento senza credenziali; utente trovato solo dall'identificatore di Google, mai dall'email; amministratori esclusi | `config/ExternalLoginConfiguration.java`, `service/externallogin/`, `web/externallogin/` (§4.5) |
 | Ruoli e permessi configurabili *(B9b)* | Catalogo dei permessi definito dal codice, albero dei ruoli gestito dall'amministratore, audit di ogni modifica | `security/access/`, `service/RoleService.java`, `web/rest/api/RoleResource.java` (§4.3) |
 
 **Endpoint dell'actuator e pagine di amministrazione (B4d).** Il menu *Amministrazione* mostra
@@ -223,13 +231,25 @@ non le fermerebbe. Stessa finestra a lunghezza fissa, stesso `429` con `Retry-Af
 | `max-requests` | `10` | `ACCOUNT_RATE_LIMIT_MAX_REQUESTS` | Richieste consentite per client nella finestra, in totale fra i percorsi |
 | `window` | `10m` | `ACCOUNT_RATE_LIMIT_WINDOW` | Ampiezza della finestra di conteggio |
 | `max-tracked-clients` | `10000` | `ACCOUNT_RATE_LIMIT_MAX_TRACKED_CLIENTS` | Tetto ai client tracciati in memoria |
-| `paths` | `/api/register`, `/api/account/reset-password/init`, `/api/account/reset-password/finish`, `/api/account/change-password`, `/api/v1/managed-users` (B9c) | — | Percorsi POST protetti: un elenco proprio **sostituisce** il default |
+| `paths` | `/api/register`, `/api/account/reset-password/init`, `/api/account/reset-password/finish`, `/api/account/change-password`, `/api/v1/managed-users` (B9c), `/api/v1/external-identities/*/link` e `/api/v1/external-identities/*/unlink` (B13) | — | Percorsi POST protetti: un elenco proprio **sostituisce** il default |
 
 - Un percorso scritto in tutti e due gli elenchi segue solo il limite di registrazione e reset, anche quando quel limite è
   spento. Il confronto è fra testi uguali: un percorso con caratteri jolly fra quelli del login (es. `/api/**`) non è
   escluso, e vale con entrambi i limiti.
 - Un percorso non valido in uno dei due elenchi, per esempio senza `/` iniziale, **ferma l'avvio** con un errore che lo
   nomina: prima faceva fallire ogni `POST` dell'app.
+
+**Un elenco `paths` proprio va completato a ogni percorso nuovo.** Collegare e scollegare Google chiedono la password: un consumer con
+un proprio `account-rate-limit.paths` senza le due voci di B13 permette di provarla senza limite, a chi ha una sessione aperta.
+
+**Avvio dell'accesso con Google (B13).** Un terzo limite, con un conteggio proprio: ogni avvio scrive una riga nel database. Non
+sta in quello del login, che una risposta riuscita azzera: chi prova password lo userebbe per ricominciare da capo. Stesso `429` con
+`Retry-After` e stessa metrica. In `application.security.external-login.rate-limit.*`:
+
+| Proprietà | Default | Env | Significato |
+|-----------|---------|-----|-------------|
+| `max-requests` | `30` | `EXTERNAL_LOGIN_RATE_LIMIT_MAX_REQUESTS` | Avvii consentiti per client nella finestra |
+| `window` | `10m` | `EXTERNAL_LOGIN_RATE_LIMIT_WINDOW` | Ampiezza della finestra di conteggio |
 
 **Una email di reset ogni 2 minuti per account (B11).** Il limite per indirizzo non ferma chi ne usa molti. Una nuova
 richiesta di reset entro `application.security.password-reset-interval` (default `2m`, env `PASSWORD_RESET_INTERVAL`, `0`
@@ -441,6 +461,65 @@ controlla l'email.
 
 **Rigenerazione di JHipster.** In più rispetto a §4.3 sono modificati `ErrorConstants`, `app.routes.ts` e, per le caselle dei ruoli in
 comune, `user-management-update`.
+
+### 4.5 Accesso con Google (B13)
+
+Google dice solo **chi è** la persona. Utenti, ruoli, permessi e token restano quelli dell'app, e l'accesso con password resta.
+Spento finché mancano `GOOGLE_LOGIN_CLIENT_ID` e `GOOGLE_LOGIN_CLIENT_SECRET`: come accenderlo è in [`deploy.md`](deploy.md) §1.9.
+
+**Il percorso.** La pagina chiede l'avvio e va da Google; Google rimanda al server, che controlla la risposta e porta a
+`/login/external`; quella pagina chiede l'esito con un `POST` e riceve il token nel corpo JSON.
+
+- **Niente nell'indirizzo.** Né il token né l'esito passano dall'indirizzo, quindi non restano in cronologia, log o `Referer`. Un link
+  costruito da altri non può far comparire un messaggio falso.
+- **Nessun codice di Google nelle pagine.** Il pulsante e il logo sono dell'app, la CSP è quella di prima. La pagina va solo a un
+  indirizzo `https`.
+- **Legato al browser.** Il tentativo sta nel database (`external_login_attempt`), il browser ha un cookie con un valore casuale (§3.3) e nel
+  database c'è solo la sua impronta. Vale una volta, 10 minuti per andare e tornare e 2 per ritirare l'esito.
+- **Controlli sul token di Google**: firma RS256, emittente, destinatario, scadenza e `nonce`; PKCE e `state`; tempi massimi di 2 e 5
+  secondi. I token di Google non si conservano. Gli endpoint sono fissi nel codice: un deploy non li può cambiare.
+- **Catena di sicurezza separata**, solo per il ritorno e solo a funzione accesa.
+
+**Chi entra.**
+
+- L'utente si trova **solo** con l'identificatore che Google dà alla persona (`sub`), mai con l'email. Chi ha già un utente entra
+  con la password e collega Google da *Impostazioni*.
+- Con `EXTERNAL_LOGIN_SIGN_UP=true`, il valore di partenza, un'identità nuova crea un utente attivo con il solo `ROLE_USER`, se l'email è
+  verificata e libera. Con `false` Google non crea utenti.
+- **Gli amministratori entrano solo con la password**: un account Google rubato non apre l'amministrazione. Chi è nato da Google
+  e diventa amministratore deve avere **prima** una password.
+- Utente disattivato, amministratore, identità sconosciuta ed email già usata danno la **stessa** risposta (`403`
+  `error.externalLoginNotAllowed`); la causa è solo nel log.
+- Stato e ruoli si leggono dal database quando si emette il token, e poi a ogni richiesta (§4.2).
+
+**Collegare e scollegare** chiedono la password attuale e contano nel limite di §4.1. Un collegamento si conclude solo con il token
+dell'utente che lo ha avviato: su un computer condiviso chi arriva dopo non lega il proprio account Google all'utente di prima.
+Scollegare non chiude le sessioni aperte, come un cambio di password (§6).
+
+**Audit, metriche e log.** `External identity linked`, `External identity unlinked` e `User created by external login` in `AccessAudit`;
+contatore `security.authentication.external-logins` per `provider` e `outcome`. Nei log dell'app non vanno mai `sub`, email di Google,
+codice, `state`, `nonce`, verificatore, cookie o token, nemmeno a `DEBUG`.
+
+- Il driver PostgreSQL ha `logServerErrorDetail: false` in `application.yml`, per tutta l'app: senza, l'errore di un vincolo unico contiene
+  l'email e Hibernate la scrive nei log.
+- **Il server PostgreSQL ha i propri log**, e quell'impostazione non li tocca: per un valore duplicato può scrivere la riga `DETAIL`
+  con l'email o il `sub`. I log del database si trattano come dati personali; `log_error_verbosity = terse` sul server toglie quel
+  dettaglio.
+
+**Limiti noti.**
+
+- Chi è nato da Google e non ha mai impostato una password dipende da Google: senza un server SMTP non può impostarne una.
+- Due schede insieme: il secondo avvio sostituisce il primo, che risponde «scaduto».
+- Frontend e API devono stare sulla stessa origine: un client di un'altra origine, o nativo, non può usare questo flusso.
+- **Service worker**: oggi è spento (`app.config.ts`). Chi lo accende esclude `/api/**` dalle navigazioni (`navigationUrls` di
+  `ngsw-config.json`), altrimenti il ritorno da Google riceve `index.html` e l'accesso non si conclude.
+
+**`TokenIssuer` emette i token di tutti e due gli accessi.** `AuthenticateController.createToken` non c'è più: il codice di un consumer
+che lo chiamava usa `TokenIssuer.createToken`, con gli stessi parametri.
+
+**Rigenerazione di JHipster.** In più rispetto a §4.4 sono modificati `AuthenticateController`, `application.yml` (blocco `application:` in fondo e
+`logServerErrorDetail`), `User` (niente email in `toString()`), le pagine `login` e `settings` (una riga ciascuna, più l'import) e
+`app.routes.ts` (`login/external`, prima di `login`).
 
 ## 5. Scansione delle dipendenze e dell'immagine
 
@@ -755,6 +834,8 @@ Controlli **aggiuntivi** che un consumer deve implementare quando tratta dati pe
   accesso negato cross-utente. Prerequisito prima di usare l'AI sui dati degli utenti.
 - **Revoca dell'accesso** (B9): togliere un ruolo o disattivare l'account ha effetto dalla richiesta
   successiva (§4.2). I dati già scaricati dal client non si revocano.
+- **Accesso con Google** (B13): chi lo accende cita Google nella propria informativa. L'app conserva l'identificatore di
+  Google (`sub`) e la data del collegamento e, per un utente nuovo, email, nome e cognome. Con l'utente si cancella tutto.
 - **Minimizzazione**: raccogliere solo i dati necessari; niente PII né segreti nei log.
 - **Cifratura at-rest** dei dati sensibili dove previsto; cifratura in transito (TLS).
 - **Audit degli accessi** ai dati sensibili (chi, cosa, quando).
@@ -778,7 +859,7 @@ Da verificare a **ogni** step (vedi [`sviluppo-autonomo.md`](sviluppo-autonomo.m
       `@PreAuthorize`); default `ROLE_ADMIN` su `/api/**` e `/api/v1/admin/**`, autenticato sul resto
       di `/api/v1/**`.
 - [ ] `SecurityRulesTest` verde: corpi validati, `@PreAuthorize` su tutti gli endpoint del controller o su
-      nessuno, niente SQL grezzo, niente cookie (§3, B12).
+      nessuno, niente SQL grezzo, niente cookie (§3, B12) fuori da `ExternalLoginCookie` (§3.3, B13).
 - [ ] Endpoint con `Sort`/`Pageable` aperto a non admin: elenco ammesso delle proprietà (§3.1).
 - [ ] Test della matrice degli accessi verde; ogni endpoint con accesso diverso dal default (aperto
       con un customizer o chiuso con `@PreAuthorize`) è dichiarato fra le eccezioni della sottoclasse

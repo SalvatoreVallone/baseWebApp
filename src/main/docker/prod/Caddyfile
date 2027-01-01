@@ -21,5 +21,9 @@
 	# reverse_proxy). `trusted_proxies` NON va aggiunto: renderebbe falsificabile la chiave del
 	# rate limit del login. Lo verifica smoke-test.sh (X-Forwarded-For inventati).
 	# X-Forwarded-Proto: https, da cui Tomcat ricava la richiesta sicura e quindi l'header HSTS.
-	reverse_proxy app:8080
+	# X-Forwarded-Host: anche questo Caddy lo scrive da sé; da lì nasce l'indirizzo di ritorno del login con Google (B13).
+	# X-Forwarded-Port: Caddy non lo scrive e lascerebbe passare quello del client, che finirebbe nello stesso indirizzo.
+	reverse_proxy app:8080 {
+		header_up -X-Forwarded-Port
+	}
 }

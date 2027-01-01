@@ -5,6 +5,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { LANGUAGES } from 'app/config';
 import { Account, AccountService } from 'app/core/auth';
+import ExternalIdentities from 'app/external-login/external-identities';
 import { AlertError } from 'app/shared/alert';
 import { FindLanguageFromKeyPipe, TranslateDirective } from 'app/shared/language';
 
@@ -12,7 +13,7 @@ const initialAccount: Account = {} as Account;
 
 @Component({
   selector: 'jhi-settings',
-  imports: [TranslateDirective, TranslatePipe, FindLanguageFromKeyPipe, AlertError, ReactiveFormsModule],
+  imports: [TranslateDirective, TranslatePipe, FindLanguageFromKeyPipe, AlertError, ReactiveFormsModule, ExternalIdentities],
   templateUrl: './settings.html',
 })
 export default class Settings implements OnInit {

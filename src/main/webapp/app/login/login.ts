@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { AccountService } from 'app/core/auth';
+import ExternalLoginButtons from 'app/external-login/external-login-buttons';
 import { LoginService } from 'app/login/login.service';
 import { TranslateDirective } from 'app/shared/language';
 
@@ -14,7 +15,7 @@ const TOO_MANY_REQUESTS: number = HttpStatusCode.TooManyRequests;
 
 @Component({
   selector: 'jhi-login',
-  imports: [TranslateDirective, TranslatePipe, ReactiveFormsModule, RouterLink],
+  imports: [TranslateDirective, TranslatePipe, ReactiveFormsModule, RouterLink, ExternalLoginButtons],
   templateUrl: './login.html',
 })
 export default class Login implements OnInit, AfterViewInit {

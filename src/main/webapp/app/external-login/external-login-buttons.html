@@ -1,0 +1,26 @@
+@if (providers().length > 0) {
+  <div class="my-3" data-cy="externalLogin">
+    <div class="separator mb-3"><span jhiTranslate="externalLogin.or">or</span></div>
+    @if (error(); as failure) {
+      <div
+        class="alert alert-warning"
+        role="alert"
+        data-cy="externalLoginError"
+        [jhiTranslate]="failure.key"
+        [translateValues]="{ provider: failure.provider }"
+      ></div>
+    }
+    @for (provider of providers(); track provider.id) {
+      <button
+        type="button"
+        class="provider-button"
+        [disabled]="starting()"
+        [attr.data-cy]="'externalLogin-' + provider.id"
+        (click)="start(provider)"
+      >
+        <img [src]="provider.logo" alt="" width="20" height="20" />
+        <span [jhiTranslate]="provider.buttonKey"></span>
+      </button>
+    }
+  </div>
+}

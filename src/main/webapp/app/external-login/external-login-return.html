@@ -1,0 +1,16 @@
+<div class="d-flex justify-content-center">
+  <div class="col-lg-6 col-md-8 col-sm-10">
+    @if (errorKey(); as key) {
+      <h1 jhiTranslate="externalLogin.return.errorTitle">Operation not completed</h1>
+      <div class="alert alert-danger" role="alert" data-cy="externalLoginReturnError" [jhiTranslate]="key"></div>
+      @if (accountService.account()) {
+        <a [routerLink]="settingsUrl" data-cy="backToSettings" jhiTranslate="externalLogin.return.backToSettings">Back to settings</a>
+      } @else {
+        <a routerLink="/login" data-cy="backToLogin" jhiTranslate="externalLogin.return.backToLogin">Back to sign in</a>
+      }
+    } @else {
+      <h1 jhiTranslate="externalLogin.return.title">Operation in progress</h1>
+      <p role="status" jhiTranslate="externalLogin.return.wait">Completing the operation, please wait…</p>
+    }
+  </div>
+</div>

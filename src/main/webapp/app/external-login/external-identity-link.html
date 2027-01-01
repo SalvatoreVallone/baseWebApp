@@ -1,0 +1,70 @@
+@let providerName = { provider: provider().name };
+<section class="mt-5" [attr.aria-labelledby]="'external-identity-' + provider().id" [attr.data-cy]="'externalIdentity-' + provider().id">
+  <h3 [id]="'external-identity-' + provider().id" jhiTranslate="externalLogin.settings.title" [translateValues]="providerName">
+    Sign in with {{ provider().name }}
+  </h3>
+
+  @if (alert(); as outcome) {
+    <div
+      #alertElement
+      class="alert"
+      [class.alert-success]="outcome.type === 'success'"
+      [class.alert-danger]="outcome.type === 'danger'"
+      role="alert"
+      tabindex="-1"
+      data-cy="externalIdentityAlert"
+      [jhiTranslate]="outcome.key"
+      [translateValues]="providerName"
+    ></div>
+  }
+
+  @if (!linkAllowed()) {
+    <p data-cy="externalIdentityAdministrator" jhiTranslate="externalLogin.settings.administrator">
+      Administrators can sign in only with their password.
+    </p>
+  }
+  @if (identity(); as linked) {
+    <p
+      data-cy="externalIdentityLinked"
+      jhiTranslate="externalLogin.settings.linkedSince"
+      [translateValues]="{ date: linked.linkedAt | formatMediumDate }"
+    >
+      Linked since {{ linked.linkedAt | formatMediumDate }}.
+    </p>
+  } @else if (linkAllowed()) {
+    <p jhiTranslate="externalLogin.settings.notLinked" [translateValues]="providerName">
+      Link your {{ provider().name }} account to sign in without typing your password.
+    </p>
+  }
+
+  @if (identity() || linkAllowed()) {
+    <form (ngSubmit)="send()" [formGroup]="passwordForm" novalidate>
+      <div class="mb-3">
+        <label class="form-label" [for]="'external-password-' + provider().id" jhiTranslate="global.form.currentpassword.label"
+          >Current password</label
+        >
+        <input
+          type="password"
+          class="form-control"
+          autocomplete="current-password"
+          [id]="'external-password-' + provider().id"
+          [attr.aria-describedby]="'external-password-hint-' + provider().id"
+          placeholder="{{ 'global.form.currentpassword.placeholder' | translate }}"
+          formControlName="password"
+          data-cy="externalIdentityPassword"
+        />
+        <small class="form-text" [id]="'external-password-hint-' + provider().id" jhiTranslate="externalLogin.settings.passwordHint"
+          >Your current password is required.</small
+        >
+      </div>
+
+      <button type="submit" class="btn btn-primary" [disabled]="passwordForm.invalid || sending()" data-cy="externalIdentitySubmit">
+        @if (identity()) {
+          <span jhiTranslate="externalLogin.settings.unlink" [translateValues]="providerName">Unlink {{ provider().name }}</span>
+        } @else {
+          <span jhiTranslate="externalLogin.settings.link" [translateValues]="providerName">Link {{ provider().name }}</span>
+        }
+      </button>
+    </form>
+  }
+</section>

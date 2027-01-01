@@ -114,6 +114,12 @@ describe('App routes (B7)', () => {
     expect(await navigateAs(user, url)).toBe('/accessdenied');
   });
 
+  it('should open the return page of the external login, not the login page (B13)', async () => {
+    await navigateAs(null, '/login/external');
+
+    expect(TestBed.inject(Router).routerState.snapshot.root.firstChild?.routeConfig?.path).toBe('login/external');
+  });
+
   // B9c: la rotta sta prima del ramo delle entità, che la chiuderebbe a chi non è amministratore.
   describe('managed users', () => {
     const manager: Account = { ...user, permissions: ['users.manage'] };
