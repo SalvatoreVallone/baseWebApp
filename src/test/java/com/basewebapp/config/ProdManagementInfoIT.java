@@ -115,6 +115,11 @@ class ProdManagementInfoIT {
                 .andExpect(jsonPath("$.activeProfiles[0]").value("info-test"))
                 .andExpect(jsonPath("$.display-ribbon-on-profiles").value("dev"));
         }
+
+        @Test
+        void aTokenNoLongerValidShouldNotMatter() throws Exception {
+            mvc.perform(get("/management/info").header("Authorization", "Bearer not-valid")).andExpect(status().isOk());
+        }
     }
 
     /** Con la sola configurazione comune, cioè dev: git e build restano (AC4). */

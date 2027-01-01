@@ -56,6 +56,13 @@
         <small class="form-text" [id]="'external-password-hint-' + provider().id" jhiTranslate="externalLogin.settings.passwordHint"
           >Your current password is required.</small
         >
+        <a
+          class="d-block small"
+          routerLink="/account/reset/request"
+          data-cy="externalIdentitySetPassword"
+          jhiTranslate="externalLogin.settings.setPassword"
+          >Never set a password? Receive a link by email</a
+        >
       </div>
 
       <button type="submit" class="btn btn-primary" [disabled]="passwordForm.invalid || sending()" data-cy="externalIdentitySubmit">

@@ -25,7 +25,7 @@
 - Costruita da **Jib** (nessun Dockerfile), base `eclipse-temurin:25-jre-noble`, utente `1000`,
   porta `8080`, entrypoint `src/main/docker/jib/entrypoint.sh` (legge `JAVA_OPTS`).
 - **Multi-arch**: `linux/amd64` (Cloud Run) e `linux/arm64` (Ampere A1), nello stesso manifest.
-- Pubblicata su **GHCR** dal workflow `image.yml`, job _Pubblicazione su GHCR_, a ogni push su
+- Pubblicata su **GHCR** dal workflow `image.yml`, job *Pubblicazione su GHCR*, a ogni push su
   `main` **dopo** che il workflow `ci` è verde sullo stesso commit:
   - `ghcr.io/<owner>/basewebapp:sha-<7 caratteri>` — il tag da usare nei deploy;
   - `ghcr.io/<owner>/basewebapp:main` — mobile, solo per comodità: **mai** nei deploy.
@@ -51,44 +51,44 @@ Tabella unica per i due target. **Obbl.** = obbligatoria, **Fac.** = facoltativa
 usa su quel target. Le variabili dell'app sono lette da Spring (relaxed binding) o dai placeholder
 di `application-prod.yml`; quelle del solo compose servono a `compose.yml` e a Caddy.
 
-| Variabile                                                      | Server (compose)                                | Cloud (Cloud Run)                                    | Default                                                              | Segreto | Note                                                                                                                                                                                                                                                                                                                                                  |
-| -------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SPRING_PROFILES_ACTIVE`                                       | Obbl. (fissata a `prod` nel compose)            | Obbl.                                                | —                                                                    | No      | Solo `prod`: **mai** `secret-samples` né `api-docs`. Se è vuota l'entrypoint usa `prod`                                                                                                                                                                                                                                                               |
-| `SPRING_DATASOURCE_URL`                                        | Obbl. (fissata nel compose)                     | Obbl.                                                | `jdbc:postgresql://localhost:5432/baseWebApp`                        | No      | Cloud: endpoint **diretto** di Neon con TLS (§3.3)                                                                                                                                                                                                                                                                                                    |
-| `SPRING_DATASOURCE_USERNAME`                                   | Obbl. (fissata: `baseWebApp`)                   | Obbl.                                                | —                                                                    | No      |                                                                                                                                                                                                                                                                                                                                                       |
-| `SPRING_DATASOURCE_PASSWORD`                                   | Obbl. (da `POSTGRES_PASSWORD`)                  | Obbl. (Secret Manager)                               | —                                                                    | **Sì**  | L'entrypoint accetta anche `SPRING_DATASOURCE_PASSWORD_FILE`                                                                                                                                                                                                                                                                                          |
-| `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE`                   | Fac.                                            | Fac. (consigliata `5`)                               | `10` (Hikari)                                                        | No      | Da ridurre sui DB gestiti con poche connessioni                                                                                                                                                                                                                                                                                                       |
-| `JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET`           | Obbl.                                           | Obbl. (Secret Manager)                               | nessuno: senza valore l'app **non parte**                            | **Sì**  | `openssl rand -base64 64 \| tr -d '\n'`. Se cambia, i token emessi decadono                                                                                                                                                                                                                                                                           |
-| `INITIAL_ADMIN_PASSWORD`                                       | Obbl. al primo avvio (`.env`), poi si toglie    | Obbl. al primo avvio (Secret Manager), poi si toglie | vuota                                                                | **Sì**  | Prima password di `admin`, da 12 caratteri a 72 byte: `openssl rand -hex 16`. Se serve e manca, l'app **non parte** (§1.5). Senza caratteri di controllo. L'entrypoint accetta anche `INITIAL_ADMIN_PASSWORD_FILE` e toglie il fine riga finale                                                                                                       |
-| `JHIPSTER_MAIL_BASE_URL`                                       | Fac. (il compose usa `https://${SITE_ADDRESS}`) | Fac. (URL `run.app`)                                 | segnaposto                                                           | No      | Nessun SMTP in prod (§1.7)                                                                                                                                                                                                                                                                                                                            |
-| `CORS_ALLOWED_ORIGINS`                                         | Fac.                                            | Fac.                                                 | vuota = CORS disattivato                                             | No      | Origini separate da virgole                                                                                                                                                                                                                                                                                                                           |
-| `CORS_ALLOWED_ORIGIN_PATTERNS`                                 | Fac.                                            | Fac.                                                 | vuota                                                                | No      |                                                                                                                                                                                                                                                                                                                                                       |
-| `LOGIN_RATE_LIMIT_ENABLED`                                     | Fac. (\*)                                       | Fac.                                                 | `true`                                                               | No      | Rate limit del login, `sicurezza.md` §4.1                                                                                                                                                                                                                                                                                                             |
-| `LOGIN_RATE_LIMIT_MAX_ATTEMPTS`                                | Fac. (\*)                                       | Fac.                                                 | `5`                                                                  | No      | Lo smoke test va lanciato con lo stesso valore (`--max-attempts`)                                                                                                                                                                                                                                                                                     |
-| `LOGIN_RATE_LIMIT_WINDOW`                                      | Fac. (\*)                                       | Fac.                                                 | `5m`                                                                 | No      |                                                                                                                                                                                                                                                                                                                                                       |
-| `LOGIN_RATE_LIMIT_MAX_TRACKED_CLIENTS`                         | Fac. (\*)                                       | Fac.                                                 | `10000`                                                              | No      |                                                                                                                                                                                                                                                                                                                                                       |
-| `ACCOUNT_RATE_LIMIT_ENABLED`                                   | Fac. (\*)                                       | Fac.                                                 | `true`                                                               | No      | Limite su registrazione, reset, cambio password e creazione delegata degli utenti, `sicurezza.md` §4.1                                                                                                                                                                                                                                                |
-| `ACCOUNT_RATE_LIMIT_MAX_REQUESTS`                              | Fac. (\*)                                       | Fac.                                                 | `10`                                                                 | No      | Conta anche le richieste riuscite. Molti utenti dietro lo stesso indirizzo (una scuola, un ufficio) lo condividono: se si registrano insieme, alzarlo                                                                                                                                                                                                 |
-| `ACCOUNT_RATE_LIMIT_WINDOW`                                    | Fac. (\*)                                       | Fac.                                                 | `10m`                                                                | No      |                                                                                                                                                                                                                                                                                                                                                       |
-| `ACCOUNT_RATE_LIMIT_MAX_TRACKED_CLIENTS`                       | Fac. (\*)                                       | Fac.                                                 | `10000`                                                              | No      |                                                                                                                                                                                                                                                                                                                                                       |
-| `PASSWORD_RESET_INTERVAL`                                      | Fac. (\*)                                       | Fac.                                                 | `2m`                                                                 | No      | Attesa minima fra due email di reset allo stesso account; `0` per non averne                                                                                                                                                                                                                                                                          |
-| `GOOGLE_LOGIN_CLIENT_ID`                                       | Fac. (`.env`)                                   | Fac.                                                 | vuota = accesso con Google spento                                    | No      | Procedura in §1.9. Con una sola delle due credenziali l'app **non parte** e nomina quella che manca                                                                                                                                                                                                                                                   |
-| `GOOGLE_LOGIN_CLIENT_SECRET`                                   | Fac. (`.env`)                                   | Fac. (Secret Manager)                                | vuota                                                                | **Sì**  | Come sopra                                                                                                                                                                                                                                                                                                                                            |
-| `EXTERNAL_LOGIN_SIGN_UP`                                       | Fac. (`.env`)                                   | Fac.                                                 | `true`                                                               | No      | Da scegliere **insieme** alle credenziali. `true`: chiunque abbia un account Google ottiene un utente; `false`, per le app riservate: entra solo chi ha già un utente e lo ha collegato (§1.9)                                                                                                                                                        |
-| `EXTERNAL_LOGIN_RATE_LIMIT_MAX_REQUESTS`                       | Fac. (\*)                                       | Fac.                                                 | `30`                                                                 | No      | Avvii dell'accesso con Google per client, `sicurezza.md` §4.1                                                                                                                                                                                                                                                                                         |
-| `EXTERNAL_LOGIN_RATE_LIMIT_WINDOW`                             | Fac. (\*)                                       | Fac.                                                 | `10m`                                                                | No      |                                                                                                                                                                                                                                                                                                                                                       |
-| `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES`                      | — (Caddy è su rete privata, già fidata)         | Fac., da decidere in B4a                             | default di Tomcat: loopback, link-local, reti private                | No      | Proxy fidati: elenco CIDR separato da virgole (es. `203.0.113.0/24`) oppure espressione regolare; **sostituisce** il default                                                                                                                                                                                                                          |
-| `SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES`                       | —                                               | Fac., da decidere in B4a                             | vuota                                                                | No      | Proxy intermedi fidati quando compaiono in `X-Forwarded-For`: **espressione regolare**, non CIDR (es. `203\.0\.113\.\d+`) (§3.7)                                                                                                                                                                                                                      |
-| `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE`                    | Fac. (\*)                                       | Fac.                                                 | `health,info,prometheus,metrics,jhimetrics` (`application-prod.yml`) | No      | Endpoint dell'actuator esposti (sotto ADMIN, salvo health e info). **Sostituisce** la lista: va ripetuta per intero, altrimenti spariscono health (healthcheck del compose) e prometheus. Es. per la pagina Logs: `health,info,prometheus,metrics,jhimetrics,loggers`. Rischi e endpoint da non esporre mai (`env`, `configprops`): `sicurezza.md` §4 |
-| `MANAGEMENT_INFO_GIT_ENABLED`, `MANAGEMENT_INFO_BUILD_ENABLED` | Fac. (\*), sconsigliate                         | Fac., sconsigliate                                   | `false` (`application-prod.yml`)                                     | No      | Con `true` `/management/info`, pubblico, torna a mostrare a chiunque commit e branch (`git`) o artifact e versione (`build`). La versione in esecuzione si ricava dall'immagine (§1.1). Rischi: `sicurezza.md` §4                                                                                                                                     |
-| `JAVA_OPTS`                                                    | Fac.                                            | Fac.                                                 | compose: `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError`       | No      | Letta dall'entrypoint                                                                                                                                                                                                                                                                                                                                 |
-| `PORT`                                                         | —                                               | Impostata da Cloud Run (`--port=8080`)               | —                                                                    | No      | L'app ascolta comunque su `8080` (`server.port`)                                                                                                                                                                                                                                                                                                      |
-| `APP_IMAGE`                                                    | Obbl. (`.env`)                                  | —                                                    | —                                                                    | No      | `ghcr.io/<owner>/basewebapp:sha-<7>`                                                                                                                                                                                                                                                                                                                  |
-| `SITE_ADDRESS`                                                 | Obbl. (`.env`)                                  | —                                                    | —                                                                    | No      | Nome del sito per Caddy                                                                                                                                                                                                                                                                                                                               |
-| `ACME_CA`                                                      | Obbl. (`.env`)                                  | —                                                    | —                                                                    | No      | CA di staging o di produzione di Let's Encrypt (§2.4)                                                                                                                                                                                                                                                                                                 |
-| `ACME_EMAIL`                                                   | Obbl. (`.env`)                                  | —                                                    | —                                                                    | No      | Account ACME                                                                                                                                                                                                                                                                                                                                          |
-| `POSTGRES_PASSWORD`                                            | Obbl. (`.env`)                                  | —                                                    | —                                                                    | **Sì**  | Usata da Postgres e passata all'app                                                                                                                                                                                                                                                                                                                   |
-| `APP_MEM_LIMIT`                                                | Fac. (`.env`)                                   | —                                                    | `1g`                                                                 | No      | Limite di memoria del container `app` (§1.8)                                                                                                                                                                                                                                                                                                          |
+| Variabile | Server (compose) | Cloud (Cloud Run) | Default | Segreto | Note |
+|-----------|------------------|-------------------|---------|---------|------|
+| `SPRING_PROFILES_ACTIVE` | Obbl. (fissata a `prod` nel compose) | Obbl. | — | No | Solo `prod`: **mai** `secret-samples` né `api-docs`. Se è vuota l'entrypoint usa `prod` |
+| `SPRING_DATASOURCE_URL` | Obbl. (fissata nel compose) | Obbl. | `jdbc:postgresql://localhost:5432/baseWebApp` | No | Cloud: endpoint **diretto** di Neon con TLS (§3.3) |
+| `SPRING_DATASOURCE_USERNAME` | Obbl. (fissata: `baseWebApp`) | Obbl. | — | No | |
+| `SPRING_DATASOURCE_PASSWORD` | Obbl. (da `POSTGRES_PASSWORD`) | Obbl. (Secret Manager) | — | **Sì** | L'entrypoint accetta anche `SPRING_DATASOURCE_PASSWORD_FILE` |
+| `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE` | Fac. | Fac. (consigliata `5`) | `10` (Hikari) | No | Da ridurre sui DB gestiti con poche connessioni |
+| `JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET` | Obbl. | Obbl. (Secret Manager) | nessuno: senza valore l'app **non parte** | **Sì** | `openssl rand -base64 64 \| tr -d '\n'`. Se cambia, i token emessi decadono |
+| `INITIAL_ADMIN_PASSWORD` | Obbl. al primo avvio (`.env`), poi si toglie | Obbl. al primo avvio (Secret Manager), poi si toglie | vuota | **Sì** | Prima password di `admin`, da 12 caratteri a 72 byte: `openssl rand -hex 16`. Se serve e manca, l'app **non parte** (§1.5). Senza caratteri di controllo. L'entrypoint accetta anche `INITIAL_ADMIN_PASSWORD_FILE` e toglie il fine riga finale |
+| `JHIPSTER_MAIL_BASE_URL` | Fac. (il compose usa `https://${SITE_ADDRESS}`) | Fac. (URL `run.app`) | segnaposto | No | Nessun SMTP in prod (§1.7) |
+| `CORS_ALLOWED_ORIGINS` | Fac. | Fac. | vuota = CORS disattivato | No | Origini separate da virgole |
+| `CORS_ALLOWED_ORIGIN_PATTERNS` | Fac. | Fac. | vuota | No | |
+| `LOGIN_RATE_LIMIT_ENABLED` | Fac. (\*) | Fac. | `true` | No | Rate limit del login, `sicurezza.md` §4.1 |
+| `LOGIN_RATE_LIMIT_MAX_ATTEMPTS` | Fac. (\*) | Fac. | `5` | No | Lo smoke test va lanciato con lo stesso valore (`--max-attempts`) |
+| `LOGIN_RATE_LIMIT_WINDOW` | Fac. (\*) | Fac. | `5m` | No | |
+| `LOGIN_RATE_LIMIT_MAX_TRACKED_CLIENTS` | Fac. (\*) | Fac. | `10000` | No | |
+| `ACCOUNT_RATE_LIMIT_ENABLED` | Fac. (\*) | Fac. | `true` | No | Limite su registrazione, reset, cambio password e creazione delegata degli utenti, `sicurezza.md` §4.1 |
+| `ACCOUNT_RATE_LIMIT_MAX_REQUESTS` | Fac. (\*) | Fac. | `10` | No | Conta anche le richieste riuscite. Molti utenti dietro lo stesso indirizzo (una scuola, un ufficio) lo condividono: se si registrano insieme, alzarlo |
+| `ACCOUNT_RATE_LIMIT_WINDOW` | Fac. (\*) | Fac. | `10m` | No | |
+| `ACCOUNT_RATE_LIMIT_MAX_TRACKED_CLIENTS` | Fac. (\*) | Fac. | `10000` | No | |
+| `PASSWORD_RESET_INTERVAL` | Fac. (\*) | Fac. | `2m` | No | Attesa minima fra due email di reset allo stesso account; `0` per non averne |
+| `GOOGLE_LOGIN_CLIENT_ID` | Fac. (`.env`) | Fac. | vuota = accesso con Google spento | No | Procedura in §1.9. Con una sola delle due credenziali l'app **non parte** e nomina quella che manca |
+| `GOOGLE_LOGIN_CLIENT_SECRET` | Fac. (`.env`) | Fac. (Secret Manager) | vuota | **Sì** | Come sopra |
+| `EXTERNAL_LOGIN_SIGN_UP` | Fac. (`.env`) | Fac. | `true` | No | Da scegliere **insieme** alle credenziali. `true`: chiunque abbia un account Google ottiene un utente; `false`, per le app riservate: entra solo chi ha già un utente e lo ha collegato (§1.9) |
+| `EXTERNAL_LOGIN_RATE_LIMIT_MAX_REQUESTS` | Fac. (\*) | Fac. | `30` | No | Avvii dell'accesso con Google per client, `sicurezza.md` §4.1 |
+| `EXTERNAL_LOGIN_RATE_LIMIT_WINDOW` | Fac. (\*) | Fac. | `10m` | No | |
+| `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | — (Caddy è su rete privata, già fidata) | Fac., da decidere in B4a | default di Tomcat: loopback, link-local, reti private | No | Proxy fidati: elenco CIDR separato da virgole (es. `203.0.113.0/24`) oppure espressione regolare; **sostituisce** il default |
+| `SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES` | — | Fac., da decidere in B4a | vuota | No | Proxy intermedi fidati quando compaiono in `X-Forwarded-For`: **espressione regolare**, non CIDR (es. `203\.0\.113\.\d+`) (§3.7) |
+| `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE` | Fac. (\*) | Fac. | `health,info,prometheus,metrics,jhimetrics` (`application-prod.yml`) | No | Endpoint dell'actuator esposti (sotto ADMIN, salvo health e info). **Sostituisce** la lista: va ripetuta per intero, altrimenti spariscono health (healthcheck del compose) e prometheus. Es. per la pagina Logs: `health,info,prometheus,metrics,jhimetrics,loggers`. Rischi e endpoint da non esporre mai (`env`, `configprops`): `sicurezza.md` §4 |
+| `MANAGEMENT_INFO_GIT_ENABLED`, `MANAGEMENT_INFO_BUILD_ENABLED` | Fac. (\*), sconsigliate | Fac., sconsigliate | `false` (`application-prod.yml`) | No | Con `true` `/management/info`, pubblico, torna a mostrare a chiunque commit e branch (`git`) o artifact e versione (`build`). La versione in esecuzione si ricava dall'immagine (§1.1). Rischi: `sicurezza.md` §4 |
+| `JAVA_OPTS` | Fac. | Fac. | compose: `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` | No | Letta dall'entrypoint |
+| `PORT` | — | Impostata da Cloud Run (`--port=8080`) | — | No | L'app ascolta comunque su `8080` (`server.port`) |
+| `APP_IMAGE` | Obbl. (`.env`) | — | — | No | `ghcr.io/<owner>/basewebapp:sha-<7>` |
+| `SITE_ADDRESS` | Obbl. (`.env`) | — | — | No | Nome del sito per Caddy |
+| `ACME_CA` | Obbl. (`.env`) | — | — | No | CA di staging o di produzione di Let's Encrypt (§2.4) |
+| `ACME_EMAIL` | Obbl. (`.env`) | — | — | No | Account ACME |
+| `POSTGRES_PASSWORD` | Obbl. (`.env`) | — | — | **Sì** | Usata da Postgres e passata all'app |
+| `APP_MEM_LIMIT` | Fac. (`.env`) | — | `1g` | No | Limite di memoria del container `app` (§1.8) |
 
 (\*) Il compose non le passa all'app: per cambiarle, aggiungerle alla sezione `environment` del
 servizio `app` in `compose.yml`. Non vanno passate vuote: una variabile vuota sostituisce il
@@ -112,7 +112,7 @@ default di `application-prod.yml` e l'avvio fallisce.
 ### 1.4 Dominio e HSTS
 
 - **Sottodominio gratuito, solo per le prove** (target server, D2), da un servizio di DNS dinamico.
-  - Let's Encrypt limita i certificati per _dominio registrato_, che individua con la Public
+  - Let's Encrypt limita i certificati per *dominio registrato*, che individua con la Public
     Suffix List: fino a **50 certificati ogni 7 giorni** per dominio registrato, e **5 ogni 7
     giorni** per lo stesso insieme di nomi (pagina "Rate Limits" di Let's Encrypt, letta il
     2026-12-05). Se il dominio del servizio DNS dinamico **non** è nella Public Suffix List, il
@@ -138,13 +138,13 @@ default di `application-prod.yml` e l'avvio fallisce.
 Il changelog iniziale di Liquibase crea **sempre** `admin`/`admin` e `user`/`user`, che in sviluppo servono. In
 produzione (`prod`) un controllo a ogni avvio, **prima di aprire la porta**, non li lascia mai attivi:
 
-| Situazione                                                              | Cosa fa l'app                                                                                  |
-| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `admin` ha ancora la password predefinita, `INITIAL_ADMIN_PASSWORD` c'è | `admin` riceve quella password e resta attivo                                                  |
-| Come sopra, ma la variabile manca e non ci sono altri admin attivi      | **Non parte**: `The administrator still has the default password: set INITIAL_ADMIN_PASSWORD…` |
-| Come sopra, ma un altro admin attivo ha una password propria            | Parte; `admin` viene disattivato                                                               |
-| `user` ha ancora la password predefinita                                | Password casuale e account disattivato: si può eliminare da _Gestione utenti_                  |
-| Le password sono già state cambiate                                     | Nulla: la variabile viene ignorata, anche se non è valida                                      |
+| Situazione | Cosa fa l'app |
+|------------|---------------|
+| `admin` ha ancora la password predefinita, `INITIAL_ADMIN_PASSWORD` c'è | `admin` riceve quella password e resta attivo |
+| Come sopra, ma la variabile manca e non ci sono altri admin attivi | **Non parte**: `The administrator still has the default password: set INITIAL_ADMIN_PASSWORD…` |
+| Come sopra, ma un altro admin attivo ha una password propria | Parte; `admin` viene disattivato |
+| `user` ha ancora la password predefinita | Password casuale e account disattivato: si può eliminare da *Gestione utenti* |
+| Le password sono già state cambiate | Nulla: la variabile viene ignorata, anche se non è valida |
 
 Il controllo riconosce i due account anche se sono stati rinominati. Se l'app non parte non cambia nulla nel
 database: basta impostare la variabile e riavviare.
@@ -156,7 +156,7 @@ database: basta impostare la variabile e riavviare.
    un valore che contiene `${INITIAL_ADMIN_PASSWORD}` fa fallire l'avvio con un errore che lo può mostrare.
 2. Avviare **una sola istanza**: due insieme su un database vuoto possono scontrarsi mentre Liquibase crea le
    sue tabelle, e una delle due esce.
-3. Accedere come `admin` con quella password e cambiarla (pagina _Account → Password_), con una generata e
+3. Accedere come `admin` con quella password e cambiarla (pagina *Account → Password*), con una generata e
    conservata in un password manager. Chi amministra il server può leggere la variabile.
 4. Togliere la variabile (server: svuotare la riga di `.env` e ripetere `docker compose up -d`; cloud: §3.6).
 5. Verifica: `smoke-test.sh <url> --default-accounts` (entrambi i login predefiniti devono fallire).
@@ -176,7 +176,7 @@ resta fermo finché non la si imposta o non si torna al tag precedente (§1.3).
 token che vale fino a 30 giorni. Oltre alla variabile:
 
 - cambiare `JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64_SECRET`: tutte le sessioni si chiudono e tutti rifanno il login;
-- cercare amministratori sconosciuti in _Amministrazione → Gestione utenti_.
+- cercare amministratori sconosciuti in *Amministrazione → Gestione utenti*.
 
 **Recupero della password di un amministratore** (in produzione non c'è un server di posta, §1.7). L'account deve
 essere attivo e avere `ROLE_ADMIN` o un altro ruolo senza padre (`sicurezza.md` §4.3).
@@ -191,7 +191,6 @@ essere attivo e avere `ROLE_ADMIN` o un altro ruolo senza padre (`sicurezza.md` 
    ```
 
    Deve rispondere `UPDATE 1`. Da qui nessuno accede con la password di quell'account.
-
 3. **Subito dopo** riavviare con la variabile (server: `docker compose up -d`; cloud: `gcloud run services update` di §3.6).
    Nel frattempo gli altri usano l'app solo finché resta accesa: un avvio senza la variabile fallisce con
    `An administrator is waiting for a new password: set INITIAL_ADMIN_PASSWORD…`. Sul cloud, con `--min-instances=0`,
@@ -218,6 +217,9 @@ src/main/docker/prod/smoke-test.sh <url-base> [--insecure] [--no-http-redirect] 
 ```
 
 `--max-attempts` accetta valori da 1 a 250 (default 5).
+
+Lo script va preso dalla **stessa versione dell'immagine** da provare: con un'immagine precedente (per esempio dopo un
+rollback) i controlli aggiunti in seguito falliscono.
 
 Controlla, una riga per controllo, fermandosi al primo fallimento (exit code ≠ 0):
 
@@ -261,16 +263,16 @@ Il profilo `prod` non ha un server SMTP configurato. Conseguenze:
 
 ### 1.8 Memoria e avvio: misure
 
-| Misura                                                                             | Valore                                | Dove, quando                                     |
-| ---------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------ |
-| Memoria del container `app` dopo l'avvio (scenario server)                         | 311 MiB su limite 1 GiB               | locale, Docker 29, x86-64, 2026-12-05            |
-| Memoria del container `app` dopo lo smoke test                                     | 347 MiB                               | idem                                             |
-| Avvio del container `app` → `/management/health` UP, DB vuoto (Liquibase completo) | 8,4 s                                 | idem                                             |
-| Scenario cloud (Postgres con TLS): memoria dopo l'avvio                            | 334 MiB su limite 1 GiB               | idem                                             |
-| Scenario cloud: avvio → health UP                                                  | 8,7 s                                 | idem                                             |
-| Valori del runner di CI (`ubuntu-latest`)                                          | **da riportare dopo il run della PR** | riepilogo del job _Immagine e scenari di deploy_ |
+| Misura | Valore | Dove, quando |
+|--------|--------|--------------|
+| Memoria del container `app` dopo l'avvio (scenario server) | 311 MiB su limite 1 GiB | locale, Docker 29, x86-64, 2026-12-05 |
+| Memoria del container `app` dopo lo smoke test | 347 MiB | idem |
+| Avvio del container `app` → `/management/health` UP, DB vuoto (Liquibase completo) | 8,4 s | idem |
+| Scenario cloud (Postgres con TLS): memoria dopo l'avvio | 334 MiB su limite 1 GiB | idem |
+| Scenario cloud: avvio → health UP | 8,7 s | idem |
+| Valori del runner di CI (`ubuntu-latest`) | **da riportare dopo il run della PR** | riepilogo del job *Immagine e scenari di deploy* |
 
-Il riepilogo di ogni run del job _Immagine e scenari di deploy_ di `image.yml` riporta le stesse
+Il riepilogo di ogni run del job *Immagine e scenari di deploy* di `image.yml` riporta le stesse
 misure sul runner di CI (più lento: i tempi crescono). Da questi numeri:
 
 - **limite del container 1 GiB** e `-XX:MaxRAMPercentage=75` (heap massimo circa 768 MiB): la JVM
@@ -402,15 +404,15 @@ File in `src/main/docker/prod/`: `compose.yml`, `Caddyfile`, `.env.example`, `sm
 
 ### 2.3 Firewall: provider **e** sistema operativo
 
-Su Oracle servono entrambi: la _security list_ (o il network security group) della VCN e il
+Su Oracle servono entrambi: la *security list* (o il network security group) della VCN e il
 firewall della VM (le immagini Oracle hanno regole `iptables`/`firewalld` restrittive di default).
 
-| Porta      | Aperta a           | Perché                                                        |
-| ---------- | ------------------ | ------------------------------------------------------------- |
-| 22/tcp     | solo il proprio IP | SSH                                                           |
-| 80/tcp     | tutti              | challenge ACME HTTP-01 e redirect a HTTPS                     |
-| 443/tcp    | tutti              | sito                                                          |
-| 8080, 5432 | **nessuno**        | il compose non le pubblica; restano chiuse anche nel firewall |
+| Porta | Aperta a | Perché |
+|-------|----------|--------|
+| 22/tcp | solo il proprio IP | SSH |
+| 80/tcp | tutti | challenge ACME HTTP-01 e redirect a HTTPS |
+| 443/tcp | tutti | sito |
+| 8080, 5432 | **nessuno** | il compose non le pubblica; restano chiuse anche nel firewall |
 
 Chi sceglie il primo avvio non esposto (§2.6, facoltativo) tiene chiuse 80 e 443 anche nella security list.
 
@@ -555,7 +557,7 @@ vuoto, `pg_restore` come sopra su `baseWebApp`, poi `docker compose start app`.
 ### 3.3 Neon: endpoint diretto e TLS
 
 - Usare l'endpoint **diretto** (hostname **senza** `-pooler`). Neon indica il pooler (PgBouncer in
-  modalità _transaction_) per la maggior parte delle app, ma il diretto per migrazioni dello schema
+  modalità *transaction*) per la maggior parte delle app, ma il diretto per migrazioni dello schema
   e lavoro che richiede una sessione continua: Liquibase gira all'avvio sulla stessa datasource.
   Con una sola istanza e un pool piccolo le connessioni dirette bastano.
 - URL JDBC con verifica completa del certificato tramite il truststore della JVM:
@@ -567,7 +569,6 @@ vuoto, `pg_restore` come sopra su `baseWebApp`, poi `docker compose start app`.
   `DefaultJavaSSLFactory` (presente nel driver pgjdbc 42.7) usa i certificati radice della JRE
   invece di `~/.postgresql/root.crt`. Da verificare in B4a; ripiego documentato:
   `sslmode=require` (cifrato, senza verifica del certificato: è la modalità provata in CI).
-
 - Pool piccolo: `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5`.
 - Username nell'URL o in `SPRING_DATASOURCE_USERNAME`; la password **solo** in Secret Manager.
 
@@ -585,10 +586,9 @@ vuoto, `pg_restore` come sopra su `baseWebApp`, poi `docker compose start app`.
   # idem per basewebapp-db-password e basewebapp-initial-admin
   ```
 
-  _Scartato_: variabili in chiaro nella configurazione del servizio, visibili a chiunque possa
+  *Scartato*: variabili in chiaro nella configurazione del servizio, visibili a chiunque possa
   leggerlo. `read -rs` chiede la password senza mostrarla e senza lasciarla nella cronologia della
   shell; `printf` è un builtin di bash, quindi il valore non compare tra gli argomenti dei processi.
-
 - **Origine dell'immagine**: Cloud Run fa pull da Artifact Registry (il pull diretto da GHCR
   risulta non supportato, da verificare). Percorso proposto: repository **remoto** di Artifact
   Registry che fa da proxy a GHCR (upstream personalizzato, supportato da
@@ -602,7 +602,7 @@ vuoto, `pg_restore` come sopra su `baseWebApp`, poi `docker compose start app`.
   #   <REGION>-docker.pkg.dev/<PROJECT_ID>/ghcr/<owner>/basewebapp:sha-<7>
   ```
 
-  _Scartato_: push da GitHub Actions ad Artifact Registry, perché richiederebbe credenziali GCP in
+  *Scartato*: push da GitHub Actions ad Artifact Registry, perché richiederebbe credenziali GCP in
   GitHub per un rilascio che resta manuale (D4). Se il repository remoto non è disponibile o non è
   gratuito, il ripiego si decide in B4a con l'utente.
 
@@ -652,7 +652,7 @@ gcloud run deploy basewebapp \
 
 4. Accesso pubblico, concedendo il ruolo di invoker a tutti:
    `gcloud run services add-iam-policy-binding basewebapp --region=<REGION> --member=allUsers
---role=roles/run.invoker` (oppure un nuovo deploy con `--allow-unauthenticated`). Un vincolo
+   --role=roles/run.invoker` (oppure un nuovo deploy con `--allow-unauthenticated`). Un vincolo
    dell'organizzazione sulla condivisione per dominio può impedirlo: da verificare in B4a.
 5. `smoke-test.sh https://<servizio>.run.app --no-http-redirect --default-accounts`.
 

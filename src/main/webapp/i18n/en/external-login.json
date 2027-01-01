@@ -6,6 +6,7 @@
     },
     "startFailed": "<strong>{{ provider }} sign-in is not available right now.</strong> Please try again or use your password.",
     "return": {
+      "pageTitle": "External account",
       "title": "Operation in progress",
       "wait": "Completing the operation, please wait…",
       "errorTitle": "Operation not completed",
@@ -17,7 +18,8 @@
       "notLinked": "Link your {{ provider }} account to sign in without typing your password.",
       "linkedSince": "Linked since {{ date }}.",
       "administrator": "Administrators can sign in only with their password.",
-      "passwordHint": "Your current password is required. If you have never set one, use \"Did you forget your password?\" on the sign-in page.",
+      "passwordHint": "Your current password is required.",
+      "setPassword": "Never set a password? Receive a link by email",
       "link": "Link {{ provider }}",
       "unlink": "Unlink {{ provider }}",
       "linked": "<strong>{{ provider }} account linked!</strong>",

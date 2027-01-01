@@ -33,7 +33,7 @@ const routes: Routes = [
     // B13: prima di `login`, che ne è un prefisso.
     path: 'login/external',
     loadComponent: () => import('./external-login/external-login-return'),
-    title: 'externalLogin.return.title',
+    title: 'externalLogin.return.pageTitle',
   },
   {
     path: 'login',

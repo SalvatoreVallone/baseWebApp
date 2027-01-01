@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, effect, inject, input, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 
 import { TranslateService } from '@ngx-translate/core';
@@ -26,8 +26,14 @@ export default class ExternalLoginButtons implements OnInit {
   readonly starting = signal(false);
   readonly error = signal<{ key: string; provider: string } | null>(null);
 
+  private readonly errorElement = viewChild<ElementRef<HTMLElement>>('errorElement');
   private readonly externalLoginService = inject(ExternalLoginService);
   private readonly translateService = inject(TranslateService);
+
+  constructor() {
+    // Il pulsante premuto, disabilitato durante l'avvio, ha perso il focus.
+    effect(() => this.errorElement()?.nativeElement.focus());
+  }
 
   ngOnInit(): void {
     this.externalLoginService.providers().subscribe(providers => this.providers.set(providers));

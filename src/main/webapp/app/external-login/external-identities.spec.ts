@@ -1,6 +1,7 @@
 import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { provideTranslateService } from '@ngx-translate/core';
 import dayjs from 'dayjs/esm';
@@ -45,7 +46,7 @@ describe('ExternalIdentities', () => {
       unlink: vi.fn(() => of(null)),
     };
     TestBed.configureTestingModule({
-      providers: [provideTranslateService(), { provide: ExternalLoginService, useValue: service }],
+      providers: [provideTranslateService(), provideRouter([]), { provide: ExternalLoginService, useValue: service }],
     });
   });
 
@@ -77,6 +78,12 @@ describe('ExternalIdentities', () => {
     // Anche con un'altra password: la prima richiesta è ancora in corso.
     send('fake-password');
     expect(service.link).toHaveBeenCalledOnce();
+  });
+
+  it('should lead whoever has no password to set one', () => {
+    open([]);
+
+    expect(find('externalIdentitySetPassword')?.getAttribute('href')).toBe('/account/reset/request');
   });
 
   it('should show when the account was linked and unlink it', () => {

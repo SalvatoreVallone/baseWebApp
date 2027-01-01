@@ -1,6 +1,7 @@
 import { Component, ElementRef, OnInit, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -25,7 +26,7 @@ function toErrorKey(error: unknown): string {
 /** Collega o scollega un provider esterno, con la password attuale (B13). */
 @Component({
   selector: 'jhi-external-identity-link',
-  imports: [TranslateDirective, TranslatePipe, FormatMediumDatePipe, ReactiveFormsModule],
+  imports: [TranslateDirective, TranslatePipe, FormatMediumDatePipe, ReactiveFormsModule, RouterLink],
   templateUrl: './external-identity-link.html',
   // Chi torna indietro dal provider può ritrovare la pagina com'era, con il pulsante ancora disabilitato.
   host: { '(window:pageshow)': 'sending.set(false)' },

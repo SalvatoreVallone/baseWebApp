@@ -3,8 +3,10 @@
     <div class="separator mb-3"><span jhiTranslate="externalLogin.or">or</span></div>
     @if (error(); as failure) {
       <div
+        #errorElement
         class="alert alert-warning"
         role="alert"
+        tabindex="-1"
         data-cy="externalLoginError"
         [jhiTranslate]="failure.key"
         [translateValues]="{ provider: failure.provider }"

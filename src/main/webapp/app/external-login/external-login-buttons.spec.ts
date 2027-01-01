@@ -86,6 +86,7 @@ describe('ExternalLoginButtons', () => {
     fixture.detectChanges();
 
     expect(error()?.textContent).toBe(expected);
+    expect(document.activeElement).toBe(error());
     expect(button()?.disabled).toBe(false);
   });
 });

@@ -181,7 +181,7 @@ public class SecurityConfiguration {
     }
 
     /**
-     * B9: login, anche con un provider esterno (B13), registrazione, attivazione e reset della password ignorano il token. Il frontend lo
+     * B9: login, anche con un provider esterno (B13), registrazione, attivazione, reset della password e informazioni pubbliche ignorano il token. Il frontend lo
      * allega a ogni richiesta: senza, un token non più valido (scaduto, utente disattivato o
      * cancellato) farebbe rispondere {@code 401} anche a chi sta facendo un nuovo login.
      *
@@ -198,7 +198,9 @@ public class SecurityConfiguration {
             paths.matcher("/api/account/reset-password/finish"),
             paths.matcher(HttpMethod.GET, "/api/v1/external-login/providers"),
             paths.matcher(HttpMethod.POST, "/api/v1/external-login/*/start"),
-            paths.matcher(HttpMethod.POST, "/api/v1/external-login/complete")
+            paths.matcher(HttpMethod.POST, "/api/v1/external-login/complete"),
+            // La pagina lo legge all'apertura: un 401 porterebbe al login chi torna dal provider, senza l'esito.
+            paths.matcher(HttpMethod.GET, "/management/info")
         );
         var defaultResolver = new DefaultBearerTokenResolver();
         return request -> ignoresToken.matches(request) ? null : defaultResolver.resolve(request);

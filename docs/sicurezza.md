@@ -304,8 +304,9 @@ o cancellato restavano validi fino alla scadenza (24 ore, 30 giorni con *Ricorda
   frontend cancellerebbe un token ancora valido.
 - Il claim **`auth` resta nel token** per compatibilità, ma non decide nulla: non va letto né nel
   backend né nei client, che usano `authorities` di `GET /api/account`.
-- Login, registrazione, attivazione e reset della password **ignorano il token**: il frontend lo allega
-  a ogni richiesta, e un token non più valido bloccherebbe anche un nuovo login.
+- Login, registrazione, attivazione, reset della password, accesso con Google e `GET /management/info`
+  **ignorano il token**: il frontend lo allega a ogni richiesta, e un token non più valido bloccherebbe
+  anche un nuovo login.
 
 **Cache.** Cache Ehcache `userAccess`, per id utente, **60 secondi**: al massimo una lettura al minuto
 per utente attivo. `UserService` la svuota a ogni modifica, **dopo la fine della transazione**; una
